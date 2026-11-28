@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
+import { nextAsk } from '../brief';
+import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
 
 const statusTone = { empty: 'neutral', idea: 'info', ready: 'good', posted: 'good' } as const;
 const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Ready', posted: 'Posted' } as const;
 const stickerLabel = { poll: 'Poll', addyours: 'Add Yours', question: 'Question box' } as const;
+/** A post written by Plan my week (or saved before Check passed): it has a package but isn't Ready yet. */
+const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 
 export function PlanTab({ settings, posts, onCreate }: { settings: Settings; posts: Post[]; onCreate: (date: string) => void }) {
   const today = todayIST();
@@ -49,6 +53,8 @@ export function PlanTab({ settings, posts, onCreate }: { settings: Settings; pos
         </Button>
       </div>
 
+      <BatchCard week={week} settings={settings} posts={live} today={today} />
+
       {warnings.length > 0 && (
         <div className="rounded-xl border border-warn/40 bg-warn/10 p-3 flex flex-col gap-1">
           {warnings.map((w) => (
@@ -69,6 +75,70 @@ export function PlanTab({ settings, posts, onCreate }: { settings: Settings; pos
   );
 }
 
+function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string }) {
+  const batch = useBatch();
+  const jobs = batchJobs(week, today, nextAsk(posts, today));
+  const inThisWeek = batch.items.length > 0 && week.some((d) => d.date === batch.items[0].job.date);
+
+  if (inThisWeek) {
+    const done = batch.items.filter((i) => i.status === 'done').length;
+    const failed = batch.items.filter((i) => i.status === 'failed').length;
+    return (
+      <Card className="border-socia/40">
+        <CardHeader
+          title={batch.running ? `Planning the week · ${done} of ${batch.items.length}` : `Week planned · ${done} written${failed ? `, ${failed} failed` : ''}`}
+          right={
+            !batch.running && (
+              <Button variant="quiet" aria-label="Dismiss" className="px-2" onClick={clearBatch}>
+                <X size={18} aria-hidden="true" />
+              </Button>
+            )
+          }
+        />
+        <ul className="m-0 p-0 list-none flex flex-col gap-1.5" aria-live="polite">
+          {batch.items.map((it) => (
+            <li key={`${it.job.date}-${it.job.format}`} className="flex items-start gap-2 text-[13px]">
+              {it.status === 'done' ? (
+                <Check size={16} className="text-good mt-0.5 shrink-0" aria-label="Done" />
+              ) : it.status === 'writing' ? (
+                <LoaderCircle size={16} className="text-accent mt-0.5 shrink-0 animate-spin" aria-label="Writing" />
+              ) : it.status === 'failed' ? (
+                <X size={16} className="text-bad mt-0.5 shrink-0" aria-label="Failed" />
+              ) : (
+                <span className="w-4 h-4 mt-0.5 shrink-0 rounded-full border border-line" aria-label="Waiting" />
+              )}
+              <span className="flex-1 min-w-0">
+                {jobLabel(it.job)}
+                {it.error && <span className="block text-xs text-bad">{it.error}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {!batch.running && done > 0 && (
+          <p className="m-0 text-xs text-muted">Drafts are in the week below. Tap Review on each to check and edit it, then save it as Ready.</p>
+        )}
+      </Card>
+    );
+  }
+
+  if (jobs.length === 0) return null;
+  const reels = jobs.filter((j) => j.format === 'reel').length;
+  const stories = jobs.length - reels;
+  const parts = [reels && `${reels} reel${reels > 1 ? 's' : ''}`, stories && `${stories} story sticker${stories > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+  return (
+    <Card>
+      <CardHeader title="Plan my week" />
+      <p className="m-0 text-sm text-ink-soft">
+        Writes drafts for {parts} in one go, each in your voice and different from the others. You review each one before it is Ready.
+      </p>
+      <Button variant="primary" disabled={batch.running} onClick={() => runBatch(jobs, settings, posts)}>
+        <Sparkles size={16} aria-hidden="true" />
+        {batch.running ? 'Another week is being planned…' : `Write ${jobs.length} draft${jobs.length > 1 ? 's' : ''}`}
+      </Button>
+    </Card>
+  );
+}
+
 function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: (d: string) => void; onOpen: (p: Post) => void }) {
   if (!day.slot) {
     return (
@@ -81,11 +151,16 @@ function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: (d: stri
   const status = day.post?.status ?? 'empty';
   return (
     <Card className="border-accent/40">
-      <CardHeader title={`Today · ${day.slot.time} ${day.slot.format === 'image' ? 'Image' : 'Reel'}`} right={<Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>} />
+      <CardHeader
+        title={`Today · ${day.slot.time} ${day.slot.format === 'image' ? 'Image' : 'Reel'}`}
+        right={<Badge tone={statusTone[status]}>{isDraft(day.post) ? 'Draft' : statusLabel[status]}</Badge>}
+      />
       <p className="m-0 text-[15px] font-medium leading-snug">{day.post?.firstLine ?? day.slot.theme}</p>
       <div className="flex gap-2">
         {status === 'empty' || status === 'idea' ? (
-          <Button variant="primary" className="flex-1" onClick={() => onCreate(day.date)}>Write today's post</Button>
+          <Button variant="primary" className="flex-1" onClick={() => onCreate(day.date)}>
+            {isDraft(day.post) ? "Review today's draft" : "Write today's post"}
+          </Button>
         ) : (
           <>
             {day.post?.pkg && <Button className="flex-1" onClick={() => onOpen(day.post!)}>Open package</Button>}
@@ -129,6 +204,11 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
           <div className="flex items-center gap-2">
             {missed ? (
               <Badge>Not posted</Badge>
+            ) : isDraft(day.post) ? (
+              <>
+                <Badge tone="info">Draft</Badge>
+                <Button className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>Review</Button>
+              </>
             ) : status === 'empty' || status === 'idea' ? (
               <>
                 {status === 'idea' && <Badge tone="info">Idea</Badge>}
@@ -145,29 +225,38 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
           </div>
         )}
       </div>
-      {day.slot && day.post && (
+      {day.slot && (day.post || day.story) && (
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted border-t border-line pt-2">
-          <label className="flex items-center gap-2">
-            Story
-            <select
-              value={tier}
-              onChange={(e) => upsertPost({ ...day.post!, storyTier: e.target.value as StoryTier })}
-              className="rounded-md border border-line bg-ground px-2 py-1 text-xs"
-            >
-              <option value="minimum">Minimum · reshare</option>
-              <option value="normal">Normal · + sticker</option>
-              <option value="bonus">Bonus · extra frame</option>
-            </select>
-          </label>
+          {day.post && (
+            <label className="flex items-center gap-2">
+              Story
+              <select
+                value={tier}
+                onChange={(e) => upsertPost({ ...day.post!, storyTier: e.target.value as StoryTier })}
+                className="rounded-md border border-line bg-ground px-2 py-1 text-xs"
+              >
+                <option value="minimum">Minimum · reshare</option>
+                <option value="normal">Normal · + sticker</option>
+                <option value="bonus">Bonus · extra frame</option>
+              </select>
+            </label>
+          )}
           {day.slot.sticker && (
             <span>
               {stickerLabel[day.slot.sticker]}: {day.slot.stickerText}
             </span>
           )}
-          <label className="flex items-center gap-2 ml-auto min-h-8">
-            <input type="checkbox" checked={!!day.post.storyDone} onChange={(e) => upsertPost({ ...day.post!, storyDone: e.target.checked })} />
-            Story done
-          </label>
+          {day.story?.pkg && (
+            <Button className="min-h-8 px-3 text-xs" onClick={() => onOpen(day.story!)}>
+              Frames
+            </Button>
+          )}
+          {day.post && (
+            <label className="flex items-center gap-2 ml-auto min-h-8">
+              <input type="checkbox" checked={!!day.post.storyDone} onChange={(e) => upsertPost({ ...day.post!, storyDone: e.target.checked })} />
+              Story done
+            </label>
+          )}
         </div>
       )}
     </div>

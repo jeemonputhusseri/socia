@@ -1,0 +1,146 @@
+import { useSyncExternalStore } from 'react';
+import { createPackage } from './api';
+import { buildRequest, slotFor, type AskKey, type Format } from './brief';
+import { composeCaption } from './check';
+import { newId, upsertPost, type Post } from './db';
+import { shortLabel, yearOf } from './dates';
+import type { Settings } from './settings';
+import type { DayPlan } from './week';
+
+/** "Plan my week": fill every open slot of a week with a draft package, one Gemini call at a time. */
+
+export interface BatchJob {
+  date: string;
+  format: Format;
+  ask?: AskKey;
+  idea?: string;
+  /** Reuse this post's id, so an Idea or an old empty row is filled rather than duplicated. */
+  existingId?: string;
+}
+
+const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question box' } as const;
+
+/**
+ * The jobs for one week: a reel for every reel slot from today on that has no package yet,
+ * and the sticker story frame for each sticker day. Asks alternate, starting with `firstAsk`.
+ * Image Thursdays are left out until Create can write images.
+ */
+export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey): BatchJob[] {
+  const jobs: BatchJob[] = [];
+  let ask = firstAsk;
+  for (const day of week) {
+    if (day.date < today || !day.slot || day.slot.format !== 'reel') continue;
+    const p = day.post;
+    if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg)) {
+      jobs.push({ date: day.date, format: 'reel', ask, idea: p?.idea, existingId: p?.id });
+      ask = ask === 'send' ? 'save' : 'send';
+    }
+    const { sticker, stickerText } = day.slot;
+    if (sticker && !day.story?.pkg) {
+      jobs.push({ date: day.date, format: 'story', idea: `${stickerName[sticker]} sticker: ${stickerText ?? ''}`.trim(), existingId: day.story?.id });
+    }
+  }
+  return jobs;
+}
+
+export function jobLabel(job: BatchJob): string {
+  return `${shortLabel(job.date).slice(0, 6)} · ${job.format === 'reel' ? 'Reel' : 'Story sticker'}`;
+}
+
+/* ---------- runner: module-level, so it keeps going if you switch tabs ---------- */
+
+export type ItemStatus = 'waiting' | 'writing' | 'done' | 'failed';
+export interface BatchState {
+  running: boolean;
+  items: { job: BatchJob; status: ItemStatus; error?: string }[];
+}
+
+let state: BatchState = { running: false, items: [] };
+const listeners = new Set<() => void>();
+const emit = (next: BatchState) => {
+  state = next;
+  listeners.forEach((l) => l());
+};
+const setItem = (i: number, status: ItemStatus, error?: string) =>
+  emit({ ...state, items: state.items.map((it, j) => (j === i ? { ...it, status, error } : it)) });
+
+export function useBatch(): BatchState {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+  );
+}
+
+export function clearBatch(): void {
+  if (!state.running) emit({ running: false, items: [] });
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Errors that will fail every job the same way: stop instead of trying the rest. */
+const isFatal = (msg: string) => /passcode|not set|401|403/i.test(msg);
+
+export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post[], pauseMs = 10_000): Promise<void> {
+  if (state.running || jobs.length === 0) return;
+  emit({ running: true, items: jobs.map((job) => ({ job, status: 'waiting' })) });
+  const written: string[] = [];
+
+  for (let i = 0; i < jobs.length; i++) {
+    const job = jobs[i];
+    const slot = slotFor(job.date, settings);
+    setItem(i, 'writing');
+    const req = buildRequest({ format: job.format, date: job.date, settings, posts, ask: job.ask ?? 'send', idea: job.idea, extraFirstLines: written });
+    try {
+      let out;
+      try {
+        out = await createPackage(req);
+      } catch (e) {
+        if (isFatal((e as Error).message)) throw e;
+        await wait(pauseMs); // usually a busy or rate-limited moment: one retry
+        out = await createPackage(req);
+      }
+      if (out.kind === 'reel') {
+        const caption = composeCaption(out.caption, settings, req.hashtags, yearOf(job.date));
+        const firstLine = caption.split('\n').find((l) => l.trim())?.trim();
+        if (firstLine) written.push(firstLine);
+        await upsertPost({
+          id: job.existingId ?? newId(),
+          date: job.date,
+          time: slot?.time ?? '07:00',
+          format: 'reel',
+          theme: slot?.theme ?? 'Reel',
+          status: 'idea', // a draft: you review it in Create and save it as Ready
+          idea: job.idea,
+          firstLine,
+          caption,
+          ask: job.ask,
+          hashtags: req.hashtags,
+          pkg: out,
+        });
+      } else {
+        await upsertPost({
+          id: job.existingId ?? newId(),
+          date: job.date,
+          time: slot?.time ?? '07:00',
+          format: 'story',
+          theme: 'Story',
+          status: 'ready',
+          idea: job.idea,
+          firstLine: job.idea,
+          pkg: out,
+        });
+      }
+      setItem(i, 'done');
+    } catch (e) {
+      const msg = (e as Error).message;
+      setItem(i, 'failed', msg);
+      if (isFatal(msg)) {
+        for (let j = i + 1; j < jobs.length; j++) setItem(j, 'failed', 'Skipped: fix the error above first.');
+        break;
+      }
+    }
+  }
+  emit({ ...state, running: false });
+}

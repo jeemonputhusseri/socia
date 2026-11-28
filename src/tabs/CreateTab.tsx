@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { CreateRequest, CreateResponse } from '../contracts';
+import type { CreateResponse } from '../contracts';
 import { Button, Card } from '../ui';
 import { createPackage } from '../api';
+import { buildRequest, hashtagsFor, nextAsk, type AskKey, type Format } from '../brief';
 import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
 import { newId, upsertPost, type Post } from '../db';
-import { addDays, daysBetween, shortLabel, todayIST, WEEKDAYS, weekdayOf, yearOf } from '../dates';
+import { addDays, shortLabel, todayIST, weekdayOf, yearOf } from '../dates';
 import type { Settings } from '../settings';
-
-type Format = 'reel' | 'story';
 
 interface Props {
   settings: Settings;
@@ -48,21 +47,31 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [pkg, setPkg] = useState<CreateResponse | null>(null);
   const [caption, setCaption] = useState('');
 
+  const [draftAsk, setDraftAsk] = useState<AskKey | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null); // the draft open for review, if any
+
   useEffect(() => {
     if (target?.date) setDate(target.date);
     if (target?.remakeOf) setRemakeOf(target.remakeOf);
+    // A draft from "Plan my week" opens here for review: its package, caption and ask come with it.
+    const draft = target?.date ? live.find((p) => p.date === target.date && p.format === 'reel' && p.status === 'idea' && p.pkg) : undefined;
+    if (draft?.pkg) {
+      setFormat('reel');
+      setPkg(draft.pkg);
+      setCaption(draft.caption ?? '');
+      setIdea(draft.idea ?? '');
+      setDraftAsk(draft.ask === 'send' || draft.ask === 'save' ? draft.ask : null);
+      setDraftId(draft.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new target arrives
   }, [target]);
 
   const slot = upcoming.find((u) => u.date === date);
-  const weekday = weekdayOf(date);
-  const hashtags = settings.hashtagSets[(slot?.set ?? 'sat') as keyof Settings['hashtagSets']];
+  const hashtags = hashtagsFor(date, settings);
   const existing = live.find((p) => p.date === date && p.format === format);
 
-  // Alternate the ask: use whichever was used less in the last 14 days
-  const recent = live.filter((p) => daysBetween(p.date, today) <= 14);
-  const sends = recent.filter((p) => p.ask === 'send').length;
-  const saves = recent.filter((p) => p.ask === 'save').length;
-  const askKey: 'send' | 'save' = sends > saves ? 'save' : 'send';
+  // Alternate the ask: whichever was used less in the last 14 days (a reviewed draft keeps its own)
+  const askKey: AskKey = draftAsk ?? nextAsk(live, today);
 
   const results = caption
     ? checkCaption(caption, { morning: (slot?.time ?? '07:00') < '12:00', hashtagSet: hashtags, hardDay: /hard|heal/i.test(slot?.theme ?? ''), year: yearOf(date) }, settings)
@@ -72,25 +81,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   async function write() {
     setBusy(true);
     setError('');
-    const req: CreateRequest = {
-      format,
-      date,
-      weekday: WEEKDAYS[weekday],
-      time: slot?.time ?? '07:00',
-      theme: slot?.theme ?? 'Calm morning',
-      greeting: `Good morning. Wishing you a gentle ${WEEKDAYS[weekday]} ${weekday === 1 ? '☕' : '☀️'}`,
-      hashtags,
-      idea: idea || undefined,
-      remakeOf: remakeOf || undefined,
-      ask: settings.asks[askKey],
-      voice: settings.voice,
-      captionTemplate: settings.captionTemplate,
-      signOff: settings.signOff,
-      avoid: [...settings.bannedEmoji, ...settings.stockPhrases],
-      recentFirstLines: live.filter((p) => p.firstLine).slice(-30).map((p) => p.firstLine!),
-      promptTemplate: settings.promptTemplate,
-      negativePrompt: settings.negativePrompt,
-    };
+    const req = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf });
+    setDraftId(null); // a rewrite is no longer the saved draft
     try {
       const out = await createPackage(req);
       setPkg(out);
@@ -128,6 +120,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     setCaption('');
     setIdea('');
     setRemakeOf('');
+    setDraftAsk(null);
+    setDraftId(null);
     onSaved();
   }
 
@@ -158,7 +152,11 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
               key={u.date}
               type="button"
               aria-pressed={date === u.date}
-              onClick={() => setDate(u.date)}
+              onClick={() => {
+                setDate(u.date);
+                setDraftAsk(null);
+                setDraftId(null);
+              }}
               className={`shrink-0 min-h-11 rounded-xl border px-3 text-[13px] ${date === u.date ? 'border-accent bg-raised font-semibold' : 'border-line text-muted'}`}
             >
               {shortLabel(u.date).slice(0, 6)}
@@ -199,7 +197,16 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             </select>
           </>
         )}
-        {existing && existing.status !== 'empty' && <p className="m-0 text-xs text-warn">This day already has a {existing.status} {format}; saving replaces it.</p>}
+        {existing && pkg && draftId === existing.id ? (
+          <p className="m-0 text-xs text-muted">Reviewing this day's draft. Edit the caption if you like, then save it to make it Ready.</p>
+        ) : (
+          existing &&
+          existing.status !== 'empty' && (
+            <p className="m-0 text-xs text-warn">
+              This day already has {existing.status === 'idea' ? (existing.pkg ? 'a draft' : 'an idea') : `a ${existing.status}`} {format}; saving replaces it.
+            </p>
+          )
+        )}
         <Button variant="primary" onClick={write} disabled={busy}>
           {busy ? 'Writing…' : pkg ? 'Write again' : 'Write'}
         </Button>

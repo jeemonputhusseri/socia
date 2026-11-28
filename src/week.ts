@@ -7,6 +7,8 @@ export interface DayPlan {
   weekday: number;
   slot: (Slot & { format: 'reel' | 'image' }) | null;
   post: Post | undefined;
+  /** The day's story frames, if any were written. */
+  story: Post | undefined;
 }
 
 /** The 7 days starting at `monday`, each with its slot (if any) and the post filling it. */
@@ -21,7 +23,8 @@ export function buildWeek(monday: string, settings: Settings, posts: Post[]): Da
       slot = { weekday, time: settings.imageThursday.time, theme: 'Single image (every other Thursday)', set: 'sat', format: 'image' };
     }
     const post = posts.find((p) => p.date === date && !p.deleted_at && p.format !== 'story');
-    return { date, weekday, slot, post };
+    const story = posts.find((p) => p.date === date && !p.deleted_at && p.format === 'story');
+    return { date, weekday, slot, post, story };
   });
 }
 
