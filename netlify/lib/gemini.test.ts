@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { bestFlash } from './gemini';
+
+describe('bestFlash: which model to use when the configured one is gone', () => {
+  it('takes the newest stable gemini-N-flash', () => {
+    expect(bestFlash(['gemini-2.5-flash', 'gemini-3-flash', 'gemini-3-pro', 'gemini-3-flash-lite'])).toBe('gemini-3-flash');
+    expect(bestFlash(['gemini-2.0-flash', 'gemini-2.5-flash'])).toBe('gemini-2.5-flash');
+  });
+
+  it('falls back to a dated, -latest or preview Flash, never lite, image, tts or live', () => {
+    expect(bestFlash(['gemini-3.5-flash-preview-11-2026', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-image', 'gemini-2.0-pro'])).toBe('gemini-3.5-flash-preview-11-2026');
+    expect(bestFlash(['gemini-flash-latest', 'gemini-pro-latest'])).toBe('gemini-flash-latest');
+    expect(bestFlash(['gemini-3-flash-tts', 'gemini-3-flash-live', 'gemini-3-pro'])).toBe('gemini-3-pro');
+  });
+
+  it('gives up cleanly when nothing fits', () => {
+    expect(bestFlash([])).toBeNull();
+    expect(bestFlash(['text-embedding-004'])).toBeNull();
+  });
+});

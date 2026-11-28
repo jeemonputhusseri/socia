@@ -2,6 +2,7 @@ import { CarouselPackage, CreateRequest, ImagePackage, ReelPackage, StoryPackage
 import { sampleCarousel, sampleImage, sampleReel, sampleStory } from '../lib/sample';
 import { authError, json } from '../lib/http';
 import { FORMULAS } from '../../src/hooks';
+import { configuredModel, recoverModel } from '../lib/gemini';
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -18,14 +19,22 @@ export default async (req: Request): Promise<Response> => {
 
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: 'GEMINI_API_KEY is not set. Add it to .env.local, or set MOCK_AI=1.' }, 500);
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  let model = configuredModel();
 
   const schema = { reel: ReelPackage, image: ImagePackage, carousel: CarouselPackage, story: StoryPackage }[brief.format];
   const system = systemPrompt(brief);
   let user = { reel: reelPrompt, image: imagePrompt, carousel: carouselPrompt, story: storyPrompt }[brief.format](brief);
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const text = await callGemini(key, model, system, user);
+    let text = await callGemini(key, model, system, user);
+    // 404 = the model is retired or misspelt: switch to the newest available Flash model once.
+    if (text instanceof Response && text.status === 404) {
+      const next = await recoverModel(key, model).catch(() => null);
+      if (!next) return json({ error: `Gemini has no model called "${model}", and no replacement was found. Check GEMINI_MODEL in Netlify.` }, 502);
+      console.log(`create: model ${model} not found; using ${next}`);
+      model = next;
+      text = await callGemini(key, model, system, user);
+    }
     if (text instanceof Response) return text;
     let candidate: unknown;
     try {
@@ -56,7 +65,8 @@ async function callGemini(key: string, model: string, system: string, user: stri
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    return json({ error: `Gemini returned ${res.status}.`, detail: detail.slice(0, 300) }, 502);
+    // Keep Gemini's own status on a 404, so the caller can recover by switching models.
+    return json({ error: `Gemini returned ${res.status} for model ${model}.`, detail: detail.slice(0, 300) }, res.status === 404 ? 404 : 502);
   }
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');

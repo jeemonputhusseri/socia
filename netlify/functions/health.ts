@@ -1,4 +1,5 @@
 import { dbHint, serverDb } from '../lib/db';
+import { modelStatus } from '../lib/gemini';
 
 /**
  * GET /api/health: is the server set up? Reports only yes/no per part and a fix to try,
@@ -10,6 +11,19 @@ export default async (): Promise<Response> => {
     passcode: process.env.APP_PASSCODE ? 'set' : 'off',
     login: process.env.ALLOWED_EMAIL && process.env.SUPABASE_PUBLISHABLE_KEY ? 'ready' : process.env.ALLOWED_EMAIL ? 'needs SUPABASE_PUBLISHABLE_KEY' : 'needs ALLOWED_EMAIL',
   };
+
+  // Does the Gemini model exist for this key? (Listing models is free; the key is never shown.)
+  const key = process.env.GEMINI_API_KEY;
+  if (key && process.env.MOCK_AI !== '1') {
+    const st = await modelStatus(key).catch(() => null);
+    out.geminiModel = !st
+      ? 'could not check'
+      : st.ok
+        ? `${st.model} · ok`
+        : st.fallback
+          ? `${st.model} not found · Create switches to ${st.fallback}`
+          : `${st.model} not reachable · check GEMINI_API_KEY`;
+  }
 
   const db = serverDb();
   if (!db) {
