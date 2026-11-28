@@ -18,3 +18,15 @@ describe('bestFlash: which model to use when the configured one is gone', () => 
     expect(bestFlash(['text-embedding-004'])).toBeNull();
   });
 });
+
+describe('rankModels: the order Create tries after a 404', () => {
+  it('lists stable Flash newest first, then the rest, without special models', async () => {
+    const { rankModels } = await import('./gemini');
+    expect(rankModels(['gemini-2.5-flash', 'gemini-3-flash', 'gemini-3-flash-lite', 'gemini-flash-latest', 'gemini-3-pro', 'gemini-2.5-flash-image'])).toEqual([
+      'gemini-3-flash',
+      'gemini-2.5-flash',
+      'gemini-flash-latest',
+      'gemini-3-pro',
+    ]);
+  });
+});

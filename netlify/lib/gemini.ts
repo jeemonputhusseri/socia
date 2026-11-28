@@ -35,27 +35,32 @@ const version = (name: string) => Number(/^gemini-(\d+(?:\.\d+)?)/.exec(name)?.[
 const SPECIAL = /lite|image|tts|audio|live|thinking|exp|embedding|vision|learnlm|nano/i;
 
 /**
- * The best text model for Create: the newest stable "gemini-N-flash", else a dated or
- * "-latest" Flash, else "gemini-flash-latest", else any plain Flash, else any Gemini. Pure.
+ * Text models for Create, best first: stable "gemini-N-flash" (newest first), then dated,
+ * "-latest" or preview Flash, then "gemini-flash-latest", then any plain Flash, then any
+ * other Gemini text model. Never lite, image, tts, live or embedding models. Pure.
  */
-export function bestFlash(names: string[]): string | null {
-  const byVersion = (list: string[]) => [...list].sort((a, b) => version(b) - version(a))[0];
-  const stable = names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash$/.test(n));
-  if (stable.length) return byVersion(stable);
-  const flashish = names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash(?:-\d{3}|-latest|-preview[\w-]*)?$/.test(n) && !SPECIAL.test(n));
-  if (flashish.length) return byVersion(flashish);
-  if (names.includes('gemini-flash-latest')) return 'gemini-flash-latest';
-  const anyFlash = names.filter((n) => n.includes('flash') && !SPECIAL.test(n));
-  if (anyFlash.length) return byVersion(anyFlash);
-  return names.find((n) => n.startsWith('gemini-') && !SPECIAL.test(n)) ?? null;
+export function rankModels(names: string[]): string[] {
+  const byVersion = (list: string[]) => [...list].sort((a, b) => version(b) - version(a));
+  const out: string[] = [];
+  const add = (list: string[]) => list.forEach((n) => !out.includes(n) && out.push(n));
+  add(byVersion(names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash$/.test(n))));
+  add(byVersion(names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash(?:-\d{3}|-latest|-preview[\w-]*)?$/.test(n) && !SPECIAL.test(n))));
+  if (names.includes('gemini-flash-latest')) add(['gemini-flash-latest']);
+  add(byVersion(names.filter((n) => n.includes('flash') && !SPECIAL.test(n))));
+  add(byVersion(names.filter((n) => n.startsWith('gemini-') && !SPECIAL.test(n))));
+  return out;
 }
 
-/** After a 404: find a model that exists and remember it. Returns null if none is better. */
-export async function recoverModel(key: string, failed: string): Promise<string | null> {
-  const pick = bestFlash(await listModels(key));
-  if (!pick || pick === failed) return null;
-  resolved = pick;
-  return pick;
+export const bestFlash = (names: string[]): string | null => rankModels(names)[0] ?? null;
+
+/** After a 404: the other models worth trying, best first (the failed ones left out). */
+export async function fallbackModels(key: string, failed: string[]): Promise<string[]> {
+  return rankModels(await listModels(key)).filter((m) => !failed.includes(m)).slice(0, 3);
+}
+
+/** Remember a model that worked, for the rest of this warm function. */
+export function rememberModel(model: string): void {
+  resolved = model;
 }
 
 /** For the health check: is the configured model there, and what would be used instead? */

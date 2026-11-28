@@ -2,7 +2,7 @@ import { CarouselPackage, CreateRequest, ImagePackage, ReelPackage, StoryPackage
 import { sampleCarousel, sampleImage, sampleReel, sampleStory } from '../lib/sample';
 import { authError, json } from '../lib/http';
 import { FORMULAS } from '../../src/hooks';
-import { configuredModel, recoverModel } from '../lib/gemini';
+import { configuredModel, fallbackModels, rememberModel } from '../lib/gemini';
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -27,13 +27,23 @@ export default async (req: Request): Promise<Response> => {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let text = await callGemini(key, model, system, user);
-    // 404 = the model is retired or misspelt: switch to the newest available Flash model once.
+    // 404 = this model can't be used (retired, misspelt, or closed to new projects): try the next best ones.
     if (text instanceof Response && text.status === 404) {
-      const next = await recoverModel(key, model).catch(() => null);
-      if (!next) return json({ error: `Gemini has no model called "${model}", and no replacement was found. Check GEMINI_MODEL in Netlify.` }, 502);
-      console.log(`create: model ${model} not found; using ${next}`);
-      model = next;
-      text = await callGemini(key, model, system, user);
+      const tried = [model];
+      for (const next of await fallbackModels(key, tried).catch(() => [] as string[])) {
+        tried.push(next);
+        text = await callGemini(key, next, system, user);
+        if (!(text instanceof Response && text.status === 404)) {
+          console.log(`create: ${tried[0]} unavailable; using ${next}`);
+          model = next;
+          rememberModel(next);
+          break;
+        }
+      }
+      if (text instanceof Response && text.status === 404) {
+        const body = (await text.clone().json().catch(() => ({}))) as { detail?: string };
+        return json({ error: `Gemini couldn't use any model (tried ${tried.join(', ')}). ${googleMessage(body.detail)}`.trim() }, 502);
+      }
     }
     if (text instanceof Response) return text;
     let candidate: unknown;
@@ -53,6 +63,16 @@ export default async (req: Request): Promise<Response> => {
 
 export const config = { path: '/api/create' };
 
+/** Google's own one-line reason from an error body (it never contains the key). */
+function googleMessage(detail: string | undefined): string {
+  try {
+    const msg = (JSON.parse(detail ?? '') as { error?: { message?: string } }).error?.message;
+    return msg ? `Google says: ${msg.slice(0, 220)}` : '';
+  } catch {
+    return '';
+  }
+}
+
 async function callGemini(key: string, model: string, system: string, user: string): Promise<string | Response> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
@@ -66,7 +86,7 @@ async function callGemini(key: string, model: string, system: string, user: stri
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     // Keep Gemini's own status on a 404, so the caller can recover by switching models.
-    return json({ error: `Gemini returned ${res.status} for model ${model}.`, detail: detail.slice(0, 300) }, res.status === 404 ? 404 : 502);
+    return json({ error: `Gemini returned ${res.status} for ${model}. ${googleMessage(detail)}`.trim(), detail: detail.slice(0, 300) }, res.status === 404 ? 404 : 502);
   }
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
