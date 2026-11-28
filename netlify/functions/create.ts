@@ -1,0 +1,128 @@
+import { CreateRequest, ReelPackage, StoryPackage, type CreateResponse } from '../../src/contracts';
+import { sampleReel, sampleStory } from '../lib/sample';
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+
+export default async (req: Request): Promise<Response> => {
+  if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+
+  // Until Google login lands, a shared passcode keeps strangers off your Gemini quota.
+  const passcode = process.env.APP_PASSCODE;
+  if (!passcode && process.env.NETLIFY) return json({ error: 'APP_PASSCODE is not set on the server.' }, 500);
+  if (passcode && req.headers.get('x-app-passcode') !== passcode) {
+    return json({ error: 'Wrong or missing passcode. Set it in Settings.' }, 401);
+  }
+
+  const parsed = CreateRequest.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return json({ error: 'Bad request', issues: parsed.error.issues.slice(0, 5) }, 400);
+  const brief = parsed.data;
+
+  if (process.env.MOCK_AI === '1') return json(brief.format === 'reel' ? sampleReel : sampleStory);
+
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return json({ error: 'GEMINI_API_KEY is not set. Add it to .env.local, or set MOCK_AI=1.' }, 500);
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+  const schema = brief.format === 'reel' ? ReelPackage : StoryPackage;
+  const system = systemPrompt(brief);
+  let user = brief.format === 'reel' ? reelPrompt(brief) : storyPrompt(brief);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const text = await callGemini(key, model, system, user);
+    if (text instanceof Response) return text;
+    let candidate: unknown;
+    try {
+      candidate = JSON.parse(text);
+    } catch {
+      user += '\n\nYour last answer was not valid JSON. Return only the JSON object.';
+      continue;
+    }
+    const checked = schema.safeParse(candidate);
+    if (checked.success) return json(checked.data satisfies CreateResponse);
+    const issues = checked.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    user += `\n\nYour last answer failed validation (${issues}). Return the corrected JSON only.`;
+  }
+  return json({ error: 'The AI answer did not match the expected shape twice. Try again.' }, 502);
+};
+
+export const config = { path: '/api/create' };
+
+async function callGemini(key: string, model: string, system: string, user: string): Promise<string | Response> {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.9 },
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    return json({ error: `Gemini returned ${res.status}.`, detail: detail.slice(0, 300) }, 502);
+  }
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+}
+
+function systemPrompt(b: CreateRequest): string {
+  return [
+    'You write Instagram content for @life.is.beautiful_._, a faceless good-morning quote page.',
+    'Follow the page voice exactly. Write like a warm person, not a brand. Plain words, varied sentence length.',
+    '',
+    'VOICE RULES:',
+    b.voice,
+    '',
+    `Never use: long dashes (— or –), ${b.avoid.join(', ')}.`,
+    'Return only one JSON object, no markdown.',
+  ].join('\n');
+}
+
+function reelPrompt(b: CreateRequest): string {
+  return [
+    `Write one reel package for ${b.weekday} ${b.date} at ${b.time} IST.`,
+    `Theme: ${b.theme}.`,
+    b.idea ? `The creator's idea: ${b.idea}` : '',
+    b.remakeOf ? `Remake this past winner: same message, fresh words and a fresh visual: "${b.remakeOf}"` : '',
+    `Greeting to use in the caption: "${b.greeting}".`,
+    `The caption's ask, used exactly once as its own line at the end: "${b.ask}"`,
+    '',
+    'Caption template (write the body only):',
+    b.captionTemplate,
+    'Do NOT add the sign-off lines or any hashtags; the app adds them.',
+    "The caption's first line must equal hooks[0].line.",
+    '',
+    b.recentFirstLines.length ? `Do not repeat or closely echo these recent first lines:\n- ${b.recentFirstLines.join('\n- ')}` : '',
+    '',
+    'Video: the creator adds all text, so every video prompt must produce a text-free clip with no people and no hands.',
+    `Video prompt template: ${b.promptTemplate}`,
+    `Negative prompt to return: ${b.negativePrompt}`,
+    '',
+    'JSON shape:',
+    '{"kind":"reel",',
+    ' "hooks":[{"line":"40-80 characters, starts with a word","why":"one short reason"}] (3 options, best first),',
+    ' "cards":[{"from":0,"to":5,"text":"on-screen text"}] (the first card is hooks[0].line; on morning posts the last card is "Good morning!"),',
+    ' "shotPlan":{"lengthSec":8,"clips":[{"id":"A","look":"what the clip shows"}],"audio":"soft instrumental suggestion"} (1 clip for 8 seconds, at most 3 clips for 15 seconds),',
+    ' "prompts":[{"clip":"A","prompt":"full video generator prompt from the template"}],',
+    ' "negativePrompt":"...",',
+    ' "pexels":["3 to 5 search terms for free real footage"],',
+    ' "caption":"body only, blank lines between parts",',
+    ' "storyNote":"one line on how to reshare it to Stories"}',
+  ]
+    .filter((l) => l !== undefined)
+    .join('\n');
+}
+
+function storyPrompt(b: CreateRequest): string {
+  return [
+    `Write the Instagram Story frames for ${b.weekday} ${b.date}.`,
+    `Theme or sticker idea: ${b.idea || b.theme}.`,
+    'Frame 1 reshares today\'s reel. Add at most one sticker frame (poll, addyours or question) when the idea calls for one.',
+    'Frames are 9:16 photos. Keep the top 250 px and bottom 350 px clear; a sticker frame needs an empty middle.',
+    'Image prompts must produce text-free photos with no people and no hands.',
+    '',
+    'JSON shape:',
+    '{"kind":"story","frames":[{"type":"reshare|poll|addyours|question|plain","image":"what the frame shows","sticker":"sticker type, if any","wording":"exact sticker wording, if any","placement":"where the sticker or text sits","prompt":"image prompt, if a new image is needed"}]}',
+  ].join('\n');
+}

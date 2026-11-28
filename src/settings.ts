@@ -1,0 +1,94 @@
+/** Default Settings, imported from ~/.claude/instagram/voice.md and plan.md (Nov 2026).
+ *  Everything here is editable in the app; this is only the first-run seed. */
+
+export type DayKey = 'mon' | 'wed' | 'fri' | 'sat' | 'sun';
+
+export interface Slot {
+  weekday: number; // 0 = Sunday ... 6 = Saturday
+  time: string; // HH:MM, IST
+  theme: string;
+  set: DayKey;
+  sticker?: 'poll' | 'addyours' | 'question';
+  stickerText?: string;
+}
+
+export interface Settings {
+  voice: string;
+  captionTemplate: string;
+  signOff: string[]; // "{year}" is replaced with the post's year
+  oldLine: string;
+  hashtagSets: Record<DayKey | 'hard', string[]>;
+  slots: Slot[];
+  imageThursday: { time: string; firstDate: string; everyWeeks: number };
+  asks: { send: string; save: string };
+  askPhrases: string[];
+  greetings: string[];
+  searchWords: string[];
+  bannedEmoji: string[];
+  stockPhrases: string[];
+  promptTemplate: string;
+  negativePrompt: string;
+  limits: { firstLineMin: number; firstLineMax: number; emojiMin: number; emojiMax: number; variationMin: number };
+}
+
+export const defaultSettings: Settings = {
+  voice: [
+    'Faceless quote page: text on calm visuals (sky, flowers, light, tea or coffee, nature). No voiceover.',
+    'Audience: India 39% (Bengaluru, Chennai, Mumbai, Delhi, Pune), US 11%; mostly women, largest group 35-44.',
+    'Talk to one tired, tender reader as "you". Warm, never preachy, never hustle.',
+    'Short lines, soft words: gentle, calm, quiet, soft, heart, bloom, light, peace.',
+    'Winning shapes: (1) good-morning hope reels, one hopeful line + "Good morning!", warm sunrise, coffee or flower visual; coffee and cup theme performs best;',
+    '(2) "what is meant for you will find its way" and trust the journey; (3) smile, joy, sunrise, calm slow mornings;',
+    '(4) reframe a "weakness" as a strength; (5) hard days and healing: weakest, at most once every two weeks.',
+    'Avoid hustle words ("real ones", "hits different"), pure instructions ("give yourself a few minutes of stillness") and long run-on paragraphs.',
+    'A day greeting in the caption roughly doubles shares: always include one on morning posts.',
+    'First line 40 to 80 characters, starting with a word, not an emoji.',
+    'Use emoji from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️, about 2 to 6 per caption.',
+  ].join('\n'),
+  captionTemplate: [
+    '{Quote line, 40-80 characters, lands whole before "... more". Starts with a word, not an emoji.}',
+    '',
+    '{1-2 short sentences that add one picture or feeling. Plain words. Vary sentence length.}',
+    '',
+    '{Day greeting, required on morning posts: "Good morning. Wishing you a gentle Monday ☕"}',
+    '',
+    '{The ask, exactly once}',
+  ].join('\n'),
+  signOff: ['Find beauty in the little things 🌸', '@life.is.beautiful_._', '© Jeemon Puthusseri | life.is.beautiful_._ {year}'],
+  oldLine: 'we remind you to appreciate life',
+  hashtagSets: {
+    mon: ['#goodmorning', '#morningcoffee', '#mondaymotivation', '#newbeginnings', '#lifeisbeautiful'],
+    wed: ['#goodmorning', '#riseandshine', '#flower', '#yougotthis', '#lifeisbeautiful'],
+    fri: ['#goodmorning', '#trusttheprocess', '#riseandshine', '#positivevibesonly', '#lifeisbeautiful'],
+    sat: ['#goodmorning', '#weekendvibes', '#riseandshine', '#morningcoffee', '#lifeisbeautiful'],
+    sun: ['#goodmorning', '#sundayvibes', '#flower', '#positivevibesonly', '#lifeisbeautiful'],
+    hard: ['#goodmorning', '#innerpeace', '#keepgoing', '#gentlereminders', '#lifeisbeautiful'],
+  },
+  slots: [
+    { weekday: 1, time: '07:00', theme: 'Coffee and a new week', set: 'mon', sticker: 'poll', stickerText: 'Coffee or tea this morning? ☕🍵' },
+    { weekday: 3, time: '07:00', theme: 'Remake of a past winner', set: 'wed', sticker: 'addyours', stickerText: 'Show your morning view 🌅' },
+    { weekday: 5, time: '07:00', theme: 'Meant for you, trust the journey', set: 'fri', sticker: 'question', stickerText: 'What little thing made you smile this week?' },
+    { weekday: 6, time: '07:00', theme: 'Calm slow morning', set: 'sat' },
+    { weekday: 0, time: '07:00', theme: 'Smile and flowers', set: 'sun' },
+  ],
+  imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 2 },
+  asks: {
+    send: 'Send this to someone you want to say good morning to 🤍',
+    save: 'Save this for a morning you need it 🤍',
+  },
+  askPhrases: ['send this to', 'save this for', 'save this', 'share this with', 'tag someone'],
+  greetings: ['good morning', 'good evening', 'happy monday', 'happy tuesday', 'happy wednesday', 'happy thursday', 'happy friday', 'happy saturday', 'happy sunday', 'this morning'],
+  searchWords: ['calm', 'peace', 'joy'],
+  bannedEmoji: ['✨', '🔥', '🚀', '💡', '🎯'],
+  stockPhrases: ['delve', 'tapestry', 'embark', 'testament to', 'in today\'s fast-paced', 'unlock', 'elevate', 'game-changer', 'real ones', 'hits different', 'navigate the'],
+  promptTemplate:
+    'Vertical 9:16 video, 8 seconds. {Subject} {setting}, early morning. Soft golden sunlight {light detail}. {One gentle motion}. Very slow, smooth camera {push-in / drift}. Calm, peaceful, warm {weekday} morning mood. Shallow depth of field, cinematic, natural colours. The upper third of the frame is soft, out-of-focus light with empty space. No people, no hands, no text, no letters, no logos, no watermark.',
+  negativePrompt:
+    'text, words, letters, captions, subtitles, logo, watermark, signature, people, hands, faces, fast motion, shaky camera, oversaturated, cartoon',
+  limits: { firstLineMin: 40, firstLineMax: 80, emojiMin: 2, emojiMax: 6, variationMin: 0.55 },
+};
+
+export function setForDay(settings: Settings, weekday: number): string[] {
+  const slot = settings.slots.find((s) => s.weekday === weekday);
+  return settings.hashtagSets[slot?.set ?? 'sat'];
+}

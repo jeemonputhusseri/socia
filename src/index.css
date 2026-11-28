@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@import "./ui/tokens.css";
+
+body {
+  margin: 0;
+}
+textarea,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}

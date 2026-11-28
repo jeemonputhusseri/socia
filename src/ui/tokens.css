@@ -1,0 +1,32 @@
+/* Shared look for every JP Labs app: dark bento cards, Inter body, Space Grotesk headings.
+   Apps import this after `@import "tailwindcss";` so the tokens become Tailwind colours. */
+@theme {
+  --color-ground: #0d1117;
+  --color-card: #151b23;
+  --color-raised: #1b222c;
+  --color-line: #2a313c;
+  --color-line-strong: #3a4250;
+  --color-ink: #e8edf2;
+  --color-ink-soft: #c9d1da;
+  --color-muted: #a3adba;
+  --color-accent: #f5b544;
+  --color-socia: #f28fb1;
+  --color-arth: #4fd1a5;
+  --color-info: #6cb6ff;
+  --color-good: #4ade80;
+  --color-good-ground: #12251a;
+  --color-good-line: #1f4d30;
+  --color-warn: #f5b544;
+  --color-bad: #f87171;
+
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}

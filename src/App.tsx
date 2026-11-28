@@ -1,0 +1,106 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
+import { db, getSettings } from './db';
+import { PlanTab } from './tabs/PlanTab';
+import { CreateTab } from './tabs/CreateTab';
+import { CheckTab } from './tabs/CheckTab';
+import { NumbersTab } from './tabs/NumbersTab';
+import { LogTab } from './tabs/LogTab';
+import { SettingsSheet } from './SettingsSheet';
+
+type Tab = 'plan' | 'create' | 'check' | 'numbers' | 'log';
+
+const TABS: { id: Tab; label: string; Icon: typeof CalendarDays }[] = [
+  { id: 'plan', label: 'Plan', Icon: CalendarDays },
+  { id: 'create', label: 'Create', Icon: PenLine },
+  { id: 'check', label: 'Check', Icon: ShieldCheck },
+  { id: 'numbers', label: 'Numbers', Icon: ChartColumn },
+  { id: 'log', label: 'Log', Icon: ListOrdered },
+];
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>('plan');
+  const [target, setTarget] = useState<{ date?: string; remakeOf?: string } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settings = useLiveQuery(getSettings, []);
+  const posts = useLiveQuery(() => db.posts.toArray(), []);
+
+  if (!settings || !posts) return <div className="p-6 text-muted">Loading…</div>;
+
+  const title = settingsOpen ? 'Settings' : TABS.find((t) => t.id === tab)!.label;
+
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <header className="sticky top-0 z-10 bg-ground/95 backdrop-blur border-b border-line">
+        <div className="mx-auto max-w-xl flex items-center gap-3 px-4 py-3">
+          <span className="w-8 h-8 rounded-lg bg-socia text-ground font-bold flex items-center justify-center" aria-hidden="true">
+            S
+          </span>
+          <h1 className="m-0 flex-1 font-display text-xl font-semibold">{title}</h1>
+          <button
+            type="button"
+            aria-label="Settings"
+            onClick={() => setSettingsOpen(true)}
+            className="w-11 h-11 rounded-xl flex items-center justify-center text-muted hover:text-ink"
+          >
+            <Gear size={20} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 mx-auto w-full max-w-xl px-4 pt-4 pb-28">
+        {settingsOpen ? (
+          <SettingsSheet settings={settings} onClose={() => setSettingsOpen(false)} />
+        ) : tab === 'plan' ? (
+          <PlanTab
+            settings={settings}
+            posts={posts}
+            onCreate={(date) => {
+              setTarget({ date });
+              setTab('create');
+            }}
+          />
+        ) : tab === 'create' ? (
+          <CreateTab settings={settings} posts={posts} target={target} onSaved={() => setTab('plan')} />
+        ) : tab === 'check' ? (
+          <CheckTab settings={settings} />
+        ) : tab === 'numbers' ? (
+          <NumbersTab />
+        ) : (
+          <LogTab
+            posts={posts}
+            onRemake={(remakeOf) => {
+              setTarget({ remakeOf });
+              setTab('create');
+            }}
+          />
+        )}
+      </main>
+
+      <nav aria-label="Socia" className="fixed bottom-0 inset-x-0 border-t border-line bg-[#11161d]">
+        <div className="mx-auto max-w-xl grid grid-cols-5 px-1.5 pt-1.5 pb-[max(14px,env(safe-area-inset-bottom))]">
+          {TABS.map(({ id, label, Icon }) => {
+            const active = !settingsOpen && tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  setSettingsOpen(false);
+                  if (id !== 'create') setTarget(null);
+                  setTab(id);
+                }}
+                className={`flex flex-col items-center justify-center gap-1 min-h-13 text-[11px] ${active ? 'text-socia font-semibold' : 'text-muted'}`}
+              >
+                <Icon size={22} aria-hidden="true" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
