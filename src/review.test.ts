@@ -80,10 +80,36 @@ describe('suggestions, each backed by 5+ posts a side', () => {
     expect(after.slots.find((x) => x.weekday === 1)!.theme).toBe(defaultSettings.slots.find((x) => x.weekday === 1)!.theme);
   });
 
-  it('suggests an evening slot when evenings clearly win', () => {
+  it('suggests an evening slot when evenings clearly win and shares stay above 20 per 1,000', () => {
     const posts = [...days(6, 0).map((d) => post(d, 2500, { time: '19:30' })), ...days(6, 1).map((d) => post(d, 1000))];
-    const s = fortnightReview(posts, defaultSettings, END).suggestions.find((x) => x.id === 'time')!;
+    const s = fortnightReview(posts, defaultSettings, END).suggestions.find((x) => x.id === 'evening')!;
     expect(s.text).toBe('Try Saturday at 7:30pm for two weeks');
     expect(s.apply(defaultSettings).slots.find((x) => x.weekday === 6)!.time).toBe('19:30');
+  });
+
+  it('holds back the evening slot while shares are under 20 per 1,000 views', () => {
+    const low = (p: Post) => ({ ...p, stats: { ...p.stats, shares: (p.stats!.views! * 10) / 1000 } }); // 10 per 1,000
+    const posts = [...days(6, 0).map((d) => post(d, 2500, { time: '19:30' })), ...days(6, 1).map((d) => post(d, 1000))].map(low);
+    expect(fortnightReview(posts, defaultSettings, END).suggestions.some((x) => x.id === 'evening')).toBe(false);
+  });
+});
+
+describe('the 6:30am test (playbook weeks 3 to 6)', () => {
+  const at = (n: number, time: string, views: number, from: number) => Array.from({ length: n }, (_, i) => post(addDays(END, -(from + i * 3)), views, { time }));
+
+  it('suggests testing 6:30 on Monday and Saturday once 7:00 has 8+ posts', () => {
+    const s = fortnightReview(at(8, '07:00', 1000, 0), defaultSettings, END).suggestions.find((x) => x.id === 'time')!;
+    expect(s.text).toBe('Test 6:30am on Monday and Saturday for two weeks');
+    const after = s.apply(defaultSettings);
+    expect(after.slots.filter((x) => x.time === '06:30').map((x) => x.weekday).sort()).toEqual([1, 6]);
+  });
+
+  it('then moves everything to 6:30 if it clearly wins, or back to 7:00 if it loses', () => {
+    const tested = { ...defaultSettings, slots: defaultSettings.slots.map((x) => (x.weekday === 1 || x.weekday === 6 ? { ...x, time: '06:30' } : x)) };
+    const win = fortnightReview([...at(4, '06:30', 1500, 0), ...at(4, '07:00', 1000, 1)], tested, END).suggestions.find((x) => x.id === 'time')!;
+    expect(win.text).toBe('Move every morning slot to 6:30am');
+    const lose = fortnightReview([...at(4, '06:30', 700, 0), ...at(4, '07:00', 1000, 1)], tested, END).suggestions.find((x) => x.id === 'time')!;
+    expect(lose.text).toBe('Move the 6:30am slots back to 7:00am');
+    expect(lose.apply(tested).slots.every((x) => x.time === '07:00')).toBe(true);
   });
 });

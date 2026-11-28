@@ -28,7 +28,7 @@ export function reviewDue(today: string, settings: Pick<Settings, 'lastReview'>)
 }
 
 export interface Suggestion {
-  id: 'ask' | 'theme' | 'time';
+  id: 'ask' | 'theme' | 'time' | 'evening';
   text: string;
   why: string;
   apply: (s: Settings) => Settings;
@@ -95,10 +95,49 @@ export function fortnightReview(posts: Post[], settings: Settings, end: string):
     }
   }
 
+  // The playbook's time test (weeks 3 to 6): 6:30am vs 7:00am, 4 reels each.
+  const recent90 = measured(live, addDays(end, -89), end);
+  const early = recent90.filter((m) => m.post.time >= '06:00' && m.post.time < '06:45');
+  const seven = recent90.filter((m) => m.post.time >= '06:45' && m.post.time <= '07:15');
+  const morningSlots = settings.slots.filter((s) => s.time < '12:00');
+  const atEarly = settings.slots.filter((s) => s.time === '06:30');
+  if (early.length === 0 && seven.length >= 8 && atEarly.length === 0) {
+    const pick = [1, 6].map((d) => morningSlots.find((s) => s.weekday === d)).filter((s): s is (typeof morningSlots)[number] => !!s);
+    if (pick.length) {
+      suggestions.push({
+        id: 'time',
+        text: `Test 6:30am on ${pick.map((s) => WEEKDAYS[s.weekday]).join(' and ')} for two weeks`,
+        why: '7:00am is proven, but 6am and 8am posts did slightly better on small samples. Four reels at 6:30 settle it.',
+        apply: (s) => ({ ...s, slots: s.slots.map((x2) => (pick.some((p) => p.weekday === x2.weekday) ? { ...x2, time: '06:30' } : x2)) }),
+      });
+    }
+  } else if (early.length >= 4 && seven.length >= 4) {
+    const ratio = median(early.map((m) => m.views))! / median(seven.map((m) => m.views))!;
+    if (ratio >= 1.15 && morningSlots.some((s) => s.time !== '06:30')) {
+      suggestions.push({
+        id: 'time',
+        text: 'Move every morning slot to 6:30am',
+        why: `6:30am posts got ${x(ratio)} the views of 7:00am ones (${early.length} vs ${seven.length} posts).`,
+        apply: (s) => ({ ...s, slots: s.slots.map((x2) => (x2.time < '12:00' ? { ...x2, time: '06:30' } : x2)) }),
+      });
+    } else if (ratio <= 0.87 && atEarly.length) {
+      suggestions.push({
+        id: 'time',
+        text: 'Move the 6:30am slots back to 7:00am',
+        why: `6:30am posts got only ${x(ratio)} the views of 7:00am ones (${early.length} vs ${seven.length} posts).`,
+        apply: (s) => ({ ...s, slots: s.slots.map((x2) => (x2.time === '06:30' ? { ...x2, time: '07:00' } : x2)) }),
+      });
+    }
+  }
+
+  // An evening slot only while shares stay above 20 per 1,000 views (the playbook's condition).
+  const per1k = median(
+    recent90.filter((m) => m.post.date > addDays(end, -30)).map((m) => (m.shares != null && m.views ? (m.shares / m.views) * 1000 : null)).filter((n): n is number => n != null),
+  );
   const time = byTitle('Posting time');
   const evening = time.groups.find((g) => g.label === 'Evening' && g.enough);
   const morning = time.groups.find((g) => g.label === 'Morning' && g.enough);
-  if (time.ready && evening?.lift != null && morning?.lift != null && evening.lift >= 1.2 && evening.lift > morning.lift) {
+  if (per1k != null && per1k >= 20 && time.ready && evening?.lift != null && morning?.lift != null && evening.lift >= 1.2 && evening.lift > morning.lift) {
     // Try the evening on the weakest theme's day (only if one really trails), else Saturday, else the last slot.
     const low = themes.length >= 2 ? [...themes].sort((a, b) => a.lift! - b.lift!)[0] : null;
     const weakest = low && low.lift! < 1 ? low.label : null;
@@ -108,7 +147,7 @@ export function fortnightReview(posts: Post[], settings: Settings, end: string):
       [...settings.slots].reverse().find((s) => s.time < '12:00');
     if (slot) {
       suggestions.push({
-        id: 'time',
+        id: 'evening',
         text: `Try ${WEEKDAYS[slot.weekday]} at 7:30pm for two weeks`,
         why: `Evening posts run at ${x(evening.lift)} your usual, mornings at ${x(morning.lift)}.`,
         apply: (s) => ({ ...s, slots: s.slots.map((x2) => (x2.weekday === slot.weekday ? { ...x2, time: '19:30' } : x2)) }),

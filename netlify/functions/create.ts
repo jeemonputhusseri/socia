@@ -168,7 +168,9 @@ function carouselPrompt(b: CreateRequest): string {
   return [
     `Write one carousel post for ${b.weekday} ${b.date} at ${b.time} IST: 5 to 7 slides that a tired reader swipes through slowly.`,
     'Slide 1 is the cover: hooks[0].line, short enough to read in one glance, and it must make the swipe feel worth it.',
-    'One small idea per slide, 15 words or fewer of text each, in the page voice; the slides build to a gentle close.',
+    "This page's quote-slide carousels did only 0.28x the usual, so this is a monthly test of a different, sendable style:",
+    'a list the reader forwards, such as "7 good morning wishes to send this week": each slide is one short wish meant for someone specific (Mum, a friend, someone having a hard week), not a quote slide.',
+    'One wish per slide, 15 words or fewer, in the page voice; the slides build to a gentle close.',
     'The last slide carries the ask in its own words (the caption ends with the same ask).',
     'Keep the photos one calm family (same light and palette) so the carousel feels like one piece.',
     ...captionRules(b),

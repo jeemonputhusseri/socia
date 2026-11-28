@@ -9,6 +9,8 @@ import { compact, syncStats, type StatsResponse } from '../stats';
 import { comparisons, followerSeries, insights, measured, overview, rangeStart, topAndBottom, type Measured } from '../analytics';
 import { FollowerLine, ViewsBars } from '../components/Charts';
 import { ReviewCard } from '../components/ReviewCard';
+import { playbookTargets, weeksIn } from '../targets';
+import { Check } from 'lucide-react';
 import { reviewDue } from '../review';
 
 const RANGES = [7, 30, 90] as const;
@@ -54,6 +56,8 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
+      <TargetsCard posts={live} account={stats?.account ?? []} today={today} />
+
       <div role="group" aria-label="Period" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1">
         {RANGES.map((r) => (
           <button
@@ -159,6 +163,52 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
         </Card>
       ))}
     </div>
+  );
+}
+
+/** The playbook's targets: where you are now against the 4-week and 12-week marks. */
+function TargetsCard({ posts, account, today }: { posts: Post[]; account: { day: string; followers: number | null }[]; today: string }) {
+  const rows = playbookTargets(posts, account, today);
+  const week = weeksIn(today);
+  return (
+    <Card>
+      <CardHeader title="Playbook targets" right={<span className="text-xs text-muted">{week >= 12 ? '12-week plan done' : `Week ${week + 1} of 12`}</span>} />
+      <table className="w-full border-collapse text-[13px]">
+        <thead>
+          <tr className="text-xs text-muted">
+            <th className="text-left font-medium py-1 pr-2">Measure</th>
+            <th className="text-right font-medium py-1 px-1">Now</th>
+            <th className="text-right font-medium py-1 px-1">4 wk</th>
+            <th className="text-right font-medium py-1 pl-1">12 wk</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((t) => {
+            const tone = t.actual == null ? 'text-muted' : t.actual >= t.week12 ? 'text-good' : t.actual >= t.week4 ? 'text-good' : 'text-ink';
+            return (
+              <tr key={t.label} className="border-t border-line align-top">
+                <td className="py-1.5 pr-2">
+                  {t.label}
+                  <span className="block text-xs text-muted">
+                    {t.note} · was {t.baseline}
+                  </span>
+                </td>
+                <td className={`py-1.5 px-1 text-right tabular-nums font-semibold ${tone}`}>
+                  {t.shown}
+                  {t.actual != null && t.actual >= t.week4 && <Check size={13} className="inline ml-1 -mt-0.5" aria-label="target met" />}
+                </td>
+                <td className="py-1.5 px-1 text-right tabular-nums text-muted">{t.week4Text}</td>
+                <td className="py-1.5 pl-1 text-right tabular-nums text-muted">{t.week12Text}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="m-0 text-xs text-muted">
+        From the Life is Beautiful Playbook (27 Nov). Estimates, not promises. Not measured here: followers reached (needs account reach) and comment reply rate (needs
+        comment access on the Instagram token).
+      </p>
+    </Card>
   );
 }
 

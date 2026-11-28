@@ -1,0 +1,52 @@
+import type { Post } from './db';
+import { addDays, daysBetween } from './dates';
+import { median } from './analytics';
+
+/**
+ * The playbook's KPIs ("Measure": now, 4 weeks, 12 weeks), counted from the day it was written.
+ * Measured the same way the playbook did: views and shares per 1,000 views from the posts
+ * themselves, followers per day from the daily follower count.
+ */
+export const PLAYBOOK_START = '2026-11-27';
+
+export interface Target {
+  label: string;
+  /** What the playbook found on Nov 27. */
+  baseline: string;
+  actual: number | null;
+  shown: string;
+  week4: number;
+  week12: number;
+  /** "5–6", "10,000–15,000", "25+" as the playbook wrote them. */
+  week4Text: string;
+  week12Text: string;
+  note?: string;
+}
+
+const perThousand = (shares: number | null | undefined, views: number | null | undefined) => (shares != null && views ? (shares / views) * 1000 : null);
+
+export function playbookTargets(posts: Post[], account: { day: string; followers: number | null }[], today: string): Target[] {
+  const feed = posts.filter((p) => !p.deleted_at && p.format !== 'story');
+  const last = (days: number) => feed.filter((p) => p.date > addDays(today, -days) && p.date <= today);
+
+  const reelsWeek = last(7).filter((p) => p.status === 'posted' && p.format === 'reel').length;
+  const reels30 = last(30).filter((p) => p.format === 'reel' && p.stats?.views != null);
+  const views = median(reels30.map((p) => p.stats!.views!));
+  const shares = median(reels30.map((p) => perThousand(p.stats?.shares, p.stats?.views)).filter((n): n is number => n != null));
+
+  const follow = account.filter((a) => a.followers != null && a.day > addDays(today, -30) && a.day <= today).sort((a, b) => a.day.localeCompare(b.day));
+  const span = follow.length >= 2 ? daysBetween(follow[0].day, follow[follow.length - 1].day) : 0;
+  const perDay = span > 0 ? (follow[follow.length - 1].followers! - follow[0].followers!) / span : null;
+
+  return [
+    { label: 'Reels a week', baseline: '0–2', actual: reelsWeek, shown: String(reelsWeek), week4: 5, week12: 5, week4Text: '5', week12Text: '5–6', note: 'Posted in the last 7 days' },
+    { label: 'Median reel views', baseline: '~2,200', actual: views, shown: views != null ? Math.round(views).toLocaleString('en-IN') : '–', week4: 5000, week12: 10000, week4Text: '5K', week12Text: '10K–15K', note: 'Reels from the last 30 days' },
+    { label: 'Shares per 1,000 views', baseline: '~7', actual: shares, shown: shares != null ? shares.toFixed(1) : '–', week4: 20, week12: 25, week4Text: '20', week12Text: '25+', note: 'Your strongest growth signal' },
+    { label: 'New followers a day', baseline: '~10', actual: perDay, shown: perDay != null ? perDay.toFixed(1) : '–', week4: 15, week12: 25, week4Text: '15', week12Text: '25', note: perDay == null ? 'Needs two mornings of follower counts' : `Over ${span} days` },
+  ];
+}
+
+/** Where today sits on the playbook's timeline: 0 to 12 weeks in. */
+export function weeksIn(today: string): number {
+  return Math.max(0, Math.floor(daysBetween(PLAYBOOK_START, today) / 7));
+}

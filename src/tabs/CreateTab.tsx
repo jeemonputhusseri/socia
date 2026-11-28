@@ -4,6 +4,7 @@ import { Button, Card } from '../ui';
 import { createPackage } from '../api';
 import { buildRequest, hasCaption, hashtagsFor, isRemakeTheme, nextAsk, nextRemakes, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
 import { festivalOn } from '../festivals';
+import { carouselsInMonth } from '../week';
 import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
@@ -235,6 +236,17 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             )}
           </>
         )}
+        {format === 'carousel' &&
+          (() => {
+            const others = carouselsInMonth(live, date.slice(0, 7)).filter((p) => p.date !== date);
+            return others.length ? (
+              <p className="m-0 text-xs text-warn">
+                You already have a carousel this month ({shortLabel(others[0].date)}). Carousels did 0.28x your usual; the playbook says one test a month at most.
+              </p>
+            ) : (
+              <p className="m-0 text-xs text-muted">Your monthly carousel test: a sendable list (like "7 good morning wishes to send this week"), not quote slides.</p>
+            );
+          })()}
         {existing && pkg && draftId === existing.id ? (
           <p className="m-0 text-xs text-muted">Reviewing this day's draft. Edit the caption if you like, then save it to make it Ready.</p>
         ) : (

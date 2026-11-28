@@ -56,22 +56,22 @@ export const sampleImage: ImagePackage = {
 export const sampleCarousel: CarouselPackage = {
   kind: 'carousel',
   hooks: [
-    { line: 'Five small things that make a hard morning softer.', why: 'Promise of a short, kind list.', formula: 'The kindest' },
-    { line: "You don't have to fix the whole day. Start here.", why: 'Permission, invites the swipe.', formula: 'Permission' },
-    { line: 'Nobody tells you how much a slow start can change.', why: 'Soft truth, curiosity.', formula: 'Nobody tells you' },
+    { line: 'Six good morning wishes to send to someone you love this week.', why: 'A sendable list: the playbook says sends are your strongest signal.', formula: 'The kindest' },
+    { line: "You don't need the right words. Send one of these this morning.", why: 'Permission, and a reason to forward.', formula: 'Permission' },
+    { line: 'Nobody tells you how much one good morning message can carry.', why: 'Soft truth, invites the swipe.', formula: 'Nobody tells you' },
   ],
   slides: [
-    { n: 1, imageType: 'Sunrise through a window, empty sill', text: 'Five small things that make a hard morning softer.', prompt: 'Portrait 4:5 photo. Soft sunrise light through a window, an empty wooden sill, warm and calm. The upper half is plain light for text. No people, no hands, no text.' },
-    { n: 2, imageType: 'A glass of water on a table', text: 'Drink a glass of water before your phone.', prompt: 'Portrait 4:5 photo. A clear glass of water on a light wooden table, morning light, calm. Upper third plain for text. No people, no hands, no text.' },
-    { n: 3, imageType: 'An open window with a light curtain', text: 'Open a window. Let the day in slowly.', prompt: 'Portrait 4:5 photo. An open window with a sheer curtain moving, soft light, calm. Upper third plain for text. No people, no hands, no text.' },
-    { n: 4, imageType: 'Steam rising from a cup', text: 'Make your coffee like it matters. It does.', prompt: 'Portrait 4:5 photo. Steam rising from a coffee cup, warm morning light, calm. Upper third plain for text. No people, no hands, no text.' },
-    { n: 5, imageType: 'A small plant on a sill', text: 'Water something small. Watch it hold on.', prompt: 'Portrait 4:5 photo. A small green plant on a sunny windowsill, calm. Upper third plain for text. No people, no hands, no text.' },
-    { n: 6, imageType: 'Soft flowers in a jar', text: 'Save this for the next heavy morning 🤍', prompt: 'Portrait 4:5 photo. Soft pink flowers in a glass jar, morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 1, imageType: 'Sunrise through a window, empty sill', text: 'Six good morning wishes to send to someone you love this week.', prompt: 'Portrait 4:5 photo. Soft sunrise light through a window, an empty wooden sill, warm and calm. The upper half is plain light for text. No people, no hands, no text.' },
+    { n: 2, imageType: 'A cup of tea with steam', text: 'For Mum: may your tea stay warm and your morning stay slow.', prompt: 'Portrait 4:5 photo. A cup of tea with soft steam on a wooden table, warm morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 3, imageType: 'Two cups side by side', text: 'For a friend: good morning. I am glad you are in my life.', prompt: 'Portrait 4:5 photo. Two coffee cups side by side on a sunny table, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 4, imageType: 'Rain on a window', text: 'For someone having a hard week: today only asks for one small step.', prompt: 'Portrait 4:5 photo. Gentle rain on a window, soft grey light, a small plant on the sill. Upper third plain for text. No people, no hands, no text.' },
+    { n: 5, imageType: 'Soft flowers in a jar', text: 'For yourself: you are allowed to start this day gently.', prompt: 'Portrait 4:5 photo. Soft pink flowers in a glass jar, morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 6, imageType: 'Golden morning light on a path', text: 'Send this to the one who came to mind first 🤍', prompt: 'Portrait 4:5 photo. A quiet path in golden morning light, calm. Upper third plain for text. No people, no hands, no text.' },
   ],
   negativePrompt: NEGATIVE,
-  pexels: ['morning window light', 'coffee steam morning', 'flowers jar windowsill'],
+  pexels: ['morning window light', 'tea steam morning', 'flowers jar windowsill'],
   caption:
-    "Five small things that make a hard morning softer.\n\nNone of them fix everything. They just make the first hour kinder, and sometimes that is enough 🌸\n\nGood morning. Wishing you a gentle Saturday ☀️\n\nSave this for the next heavy morning 🤍",
+    'Six good morning wishes to send to someone you love this week.\n\nPick the one that made you think of someone. That person is the reason to send it today, and a little joy travels with it 🌸\n\nGood morning. Wishing you a calm, gentle Saturday ☀️\n\nSend this to the one who came to mind first 🤍',
 };
 
 export const sampleStory: StoryPackage = {

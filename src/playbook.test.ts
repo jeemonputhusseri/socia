@@ -83,3 +83,27 @@ describe('festivals', () => {
     expect(wed.idea).toMatch(/^Eid al-Fitr greeting/);
   });
 });
+
+describe('playbook targets and carousels', () => {
+  it('measures the playbook KPIs the playbook way', async () => {
+    const { playbookTargets, weeksIn } = await import('./targets');
+    const today = '2026-12-20';
+    const posts = [1000, 2000, 3000].map((v, i) => post({ date: `2026-12-${18 - i}`, stats: { views: v, shares: v / 40 } }));
+    const t = playbookTargets(posts, [{ day: '2026-12-10', followers: 61_900 }, { day: '2026-12-20', followers: 62_100 }], today);
+    expect(t.map((x) => [x.label, x.shown])).toEqual([
+      ['Reels a week', '3'],
+      ['Median reel views', '2,000'],
+      ['Shares per 1,000 views', '25.0'],
+      ['New followers a day', '20.0'],
+    ]);
+    expect(weeksIn(today)).toBe(3);
+  });
+
+  it('warns about a second carousel in the same month', async () => {
+    const { carouselsInMonth, weekWarnings } = await import('./week');
+    const two = [post({ date: '2026-12-05', format: 'carousel', status: 'ready' }), post({ date: '2026-12-19', format: 'carousel', status: 'idea' })];
+    expect(carouselsInMonth(two, '2026-12')).toHaveLength(2);
+    const week = buildWeek('2026-12-14', defaultSettings, two);
+    expect(weekWarnings(week, two, new Date('2026-12-01T06:00:00Z')).some((w) => w.startsWith('2 carousels in December'))).toBe(true);
+  });
+});

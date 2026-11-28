@@ -68,7 +68,20 @@ export function weekWarnings(week: DayPlan[], allPosts: Post[], now: Date = new 
 
   // The playbook's biggest finding: three posting gaps caused most of the decline. Never more than 2 days.
   if (week.some((d) => d.date === today)) out.push(...gapWarnings(allPosts, today));
+
+  // Carousels did 0.28x on this page: one test a month at most.
+  for (const month of new Set(week.map((d) => d.date.slice(0, 7)))) {
+    const n = carouselsInMonth(allPosts, month).length;
+    if (n > 1) out.push(`${n} carousels in ${MONTH_NAMES[Number(month.slice(5)) - 1]}. They did 0.28x your usual; keep it to one test a month.`);
+  }
   return out;
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Carousels planned or posted in a month ('YYYY-MM'). */
+export function carouselsInMonth(posts: Post[], month: string): Post[] {
+  return posts.filter((p) => !p.deleted_at && p.format === 'carousel' && p.status !== 'empty' && p.date.startsWith(month));
 }
 
 const isFeed = (p: Post) => !p.deleted_at && p.format !== 'story';
