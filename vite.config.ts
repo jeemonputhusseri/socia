@@ -44,9 +44,33 @@ function localFunctions(env: Record<string, string>): Plugin {
   };
 }
 
+/**
+ * The app may only ever carry Supabase's publishable key (safe in a browser; row-level security
+ * guards the data). A secret key here would hand every visitor full access, so the build refuses.
+ */
+function publicSupabase(env: Record<string, string>) {
+  const url = (env.SUPABASE_URL ?? '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+  const key = (env.SUPABASE_PUBLISHABLE_KEY ?? '').trim();
+  let role = '';
+  try {
+    role = key.split('.').length === 3 ? JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role : '';
+  } catch {
+    /* not a JWT: a new-style key */
+  }
+  if (key.startsWith('sb_secret_') || role === 'service_role') {
+    throw new Error('SUPABASE_PUBLISHABLE_KEY holds a SECRET key. Use the publishable (or anon) key; never ship the secret one.');
+  }
+  return { url: key ? url : '', key };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const supa = publicSupabase(env);
   return {
+    define: {
+      __SUPABASE_URL__: JSON.stringify(supa.url),
+      __SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(supa.key),
+    },
     plugins: [
       react(),
       tailwindcss(),

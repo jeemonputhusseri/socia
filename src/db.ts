@@ -58,14 +58,32 @@ class SocialDB extends Dexie {
       posts: 'id, date, status, updated_at',
       settings: 'key',
     });
+    // v2, for sync: seed rows get fixed ids so two devices don't each add their own copy, and
+    // untouched defaults are stamped "oldest" so a new device's defaults never beat real edits.
+    this.version(2)
+      .stores({ posts: 'id, date, status, updated_at', settings: 'key' })
+      .upgrade(async (tx) => {
+        const posts = tx.table<Post, string>('posts');
+        const seeds = await posts.filter((p) => !!p.note?.startsWith('Imported from log.md') && !p.id.startsWith('seed-')).toArray();
+        for (const p of seeds) {
+          await posts.delete(p.id);
+          await posts.put({ ...p, id: seedId(p.date) });
+        }
+        const settings = tx.table<SettingsRow, string>('settings');
+        const row = await settings.get('main');
+        if (row && JSON.stringify(row.value) === JSON.stringify(defaultSettings)) await settings.put({ ...row, updated_at: OLDEST });
+      });
     this.on('populate', (tx) => {
-      const now = new Date().toISOString();
-      tx.table('settings').add({ key: 'main', value: defaultSettings, updated_at: now });
+      tx.table('settings').add({ key: 'main', value: defaultSettings, updated_at: OLDEST });
       // The two posts already in ~/.claude/instagram/log.md
-      tx.table('posts').bulkAdd(seedPosts(now));
+      tx.table('posts').bulkAdd(seedPosts(new Date().toISOString()));
     });
   }
 }
+
+/** Older than any real edit, so synced data always wins over first-run defaults. */
+export const OLDEST = '1970-01-01T00:00:00.000Z';
+const seedId = (date: string) => `seed-${date}`;
 
 export const db = new SocialDB();
 
@@ -95,11 +113,11 @@ export async function upsertPost(post: Omit<Post, 'created_at' | 'updated_at' | 
 }
 
 function seedPosts(now: string): Post[] {
-  const base = { created_at: now, updated_at: now, deleted_at: null };
+  const base = { created_at: now, updated_at: OLDEST, deleted_at: null };
   return [
     {
       ...base,
-      id: newId(),
+      id: seedId('2026-11-27'),
       date: '2026-11-27',
       time: '19:30',
       format: 'reel',
@@ -112,7 +130,7 @@ function seedPosts(now: string): Post[] {
     },
     {
       ...base,
-      id: newId(),
+      id: seedId('2026-11-28'),
       date: '2026-11-28',
       time: '07:00',
       format: 'reel',

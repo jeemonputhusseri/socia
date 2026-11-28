@@ -1,5 +1,5 @@
 import { serverDb } from '../lib/db';
-import { json, passcodeError } from '../lib/http';
+import { authError, json } from '../lib/http';
 import { runPull } from '../lib/pull';
 
 /**
@@ -8,7 +8,7 @@ import { runPull } from '../lib/pull';
  */
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
-  const denied = passcodeError(req);
+  const denied = await authError(req);
   if (denied) return denied;
   const db = serverDb();
   if (!db) return json({ error: 'Supabase is not configured on the server.' }, 500);

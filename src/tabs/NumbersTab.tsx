@@ -3,7 +3,8 @@ import { Badge, Button, Card, CardHeader } from '../ui';
 import type { Post } from '../db';
 import type { Settings } from '../settings';
 import { shortLabel, todayIST } from '../dates';
-import { getPasscode } from '../api';
+import { canCallServer } from '../api';
+import { useSession } from '../supabase';
 import { compact, syncStats, type StatsResponse } from '../stats';
 import { comparisons, followerSeries, insights, measured, overview, rangeStart, topAndBottom, type Measured } from '../analytics';
 import { FollowerLine, ViewsBars } from '../components/Charts';
@@ -24,17 +25,19 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
+  const session = useSession();
   useEffect(() => {
-    if (!getPasscode()) {
-      setError('Set the server passcode in Settings to see your numbers.');
+    if (!canCallServer()) {
+      setError('Sign in (Settings > Account) to see your numbers.');
       setLoading(false);
       return;
     }
+    setError('');
     syncStats()
       .then(setStats)
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [session]);
 
   const from = rangeStart(today, range);
   const live = useMemo(() => posts.filter((p) => !p.deleted_at), [posts]);

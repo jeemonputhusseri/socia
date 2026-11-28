@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getPasscode } from './api';
+import { canCallServer } from './api';
 import { syncStats } from './stats';
+import { startSync } from './sync';
+import { onSession } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
 import { db, getSettings } from './db';
@@ -28,9 +30,15 @@ export default function App() {
   const settings = useLiveQuery(getSettings, []);
   const posts = useLiveQuery(() => db.posts.toArray(), []);
 
-  // Bring in the morning pull's numbers once per launch (quietly; Settings shows any error).
+  // Background sync between devices once signed in (does nothing until login is set up).
+  useEffect(() => startSync(), []);
+
+  // Bring in the morning pull's numbers once per launch, and again on sign-in (quietly; Settings shows errors).
   useEffect(() => {
-    if (getPasscode()) syncStats().catch(() => {});
+    if (canCallServer()) syncStats().catch(() => {});
+    return onSession((s) => {
+      if (s) syncStats().catch(() => {});
+    });
   }, []);
 
   if (!settings || !posts) return <div className="p-6 text-muted">Loading…</div>;

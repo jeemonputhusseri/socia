@@ -1,12 +1,12 @@
 import { dbHint, serverDb } from '../lib/db';
-import { json, passcodeError } from '../lib/http';
+import { authError, json } from '../lib/http';
 
 /**
  * GET /api/stats: what the morning pulls have stored, for the app to show and match to its posts.
  * Never returns the token itself, only when it was renewed and when it expires.
  */
 export default async (req: Request): Promise<Response> => {
-  const denied = passcodeError(req);
+  const denied = await authError(req);
   if (denied) return denied;
   const db = serverDb();
   if (!db) return json({ error: 'Supabase is not configured on the server.' }, 500);

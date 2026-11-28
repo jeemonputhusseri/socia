@@ -1,4 +1,4 @@
-import { getPasscode } from './api';
+import { authHeaders } from './api';
 import { db, type Post, type PostStats } from './db';
 import { daysBetween } from './dates';
 
@@ -135,7 +135,7 @@ export function usualViews(posts: Post[], date: string): number | null {
 /* ---------- network ---------- */
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { 'content-type': 'application/json', 'x-app-passcode': getPasscode(), ...(init?.headers ?? {}) } });
+  const res = await fetch(path, { ...init, headers: { ...authHeaders(), ...(init?.headers ?? {}) } });
   const data = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
   if (!res.ok && !('listed' in data)) throw new Error(data.fix ? `${data.error} ${data.fix}` : data.error ?? `Server returned ${res.status}`);
   return data as T;

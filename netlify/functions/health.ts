@@ -7,7 +7,8 @@ import { dbHint, serverDb } from '../lib/db';
 export default async (): Promise<Response> => {
   const out: Record<string, string> = {
     gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? 'set' : 'missing',
-    passcode: process.env.APP_PASSCODE ? 'set' : 'missing',
+    passcode: process.env.APP_PASSCODE ? 'set' : 'off',
+    login: process.env.ALLOWED_EMAIL && process.env.SUPABASE_PUBLISHABLE_KEY ? 'ready' : process.env.ALLOWED_EMAIL ? 'needs SUPABASE_PUBLISHABLE_KEY' : 'needs ALLOWED_EMAIL',
   };
 
   const db = serverDb();

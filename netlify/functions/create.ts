@@ -1,13 +1,13 @@
 import { CreateRequest, ReelPackage, StoryPackage, type CreateResponse } from '../../src/contracts';
 import { sampleReel, sampleStory } from '../lib/sample';
-import { json, passcodeError } from '../lib/http';
+import { authError, json } from '../lib/http';
 import { FORMULAS } from '../../src/hooks';
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
   // Until login lands, a shared passcode keeps strangers off your Gemini quota.
-  const denied = passcodeError(req);
+  const denied = await authError(req);
   if (denied) return denied;
 
   const parsed = CreateRequest.safeParse(await req.json().catch(() => null));

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw, X } from 'lucide-react';
+import { LogOut, RefreshCw, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from './ui';
-import { getPasscode, setPasscode } from './api';
+import { canCallServer, getPasscode, setPasscode } from './api';
+import { sendCode, signInWithGoogle, signOut, supabase, useSession, verifyCode } from './supabase';
+import { syncNow, useSync } from './sync';
 import { db, saveSettings } from './db';
 import type { DayKey, Settings } from './settings';
 import { WEEKDAYS } from './dates';
@@ -10,7 +12,134 @@ import { compact, pullNow, syncStats, type StatsResponse } from './stats';
 const when = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '–';
 
+function AccountCard() {
+  const session = useSession();
+  const sync = useSync();
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const run = (fn: () => Promise<void>) => async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!supabase) {
+    return (
+      <Card>
+        <CardHeader title="Account" />
+        <p className="m-0 text-sm text-muted">Login isn't set up on this site yet, so this device works on its own. The passcode below still works.</p>
+      </Card>
+    );
+  }
+
+  if (session) {
+    const status =
+      sync.status === 'syncing'
+        ? 'Syncing…'
+        : sync.status === 'error'
+          ? 'Sync failed'
+          : sync.lastSyncAt
+            ? `Synced ${when(sync.lastSyncAt)}${sync.pushed || sync.pulled ? ` · ${sync.pushed ?? 0} sent, ${sync.pulled ?? 0} received` : ''}`
+            : 'Waiting to sync';
+    return (
+      <Card>
+        <CardHeader title="Account" right={<Badge tone={sync.status === 'error' ? 'bad' : 'good'}>{sync.status === 'error' ? 'Error' : 'Signed in'}</Badge>} />
+        <p className="m-0 text-sm">{session.user.email}</p>
+        <p className="m-0 text-xs text-muted" aria-live="polite">
+          {status}
+        </p>
+        {sync.error && <p className="m-0 text-xs text-bad">{sync.error}</p>}
+        <div className="flex gap-2">
+          <Button className="flex-1" disabled={sync.status === 'syncing'} onClick={() => void syncNow()}>
+            <RefreshCw size={16} aria-hidden="true" className={sync.status === 'syncing' ? 'animate-spin' : ''} />
+            Sync now
+          </Button>
+          <Button variant="quiet" onClick={() => void signOut()}>
+            <LogOut size={16} aria-hidden="true" />
+            Sign out
+          </Button>
+        </div>
+        <p className="m-0 text-xs text-muted">Your posts and settings sync with your other devices. Signing out keeps them on this device.</p>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Account" />
+      <p className="m-0 text-xs text-muted">Sign in to sync your posts and settings between your phone and laptop. Only your own account can sign in.</p>
+      <Button onClick={run(signInWithGoogle)} disabled={busy}>
+        Continue with Google
+      </Button>
+      <div className="flex items-center gap-2 text-xs text-muted">
+        <span className="flex-1 h-px bg-line" />
+        or a code by email
+        <span className="flex-1 h-px bg-line" />
+      </div>
+      <label htmlFor="login-email" className="sr-only">
+        Email
+      </label>
+      <input
+        id="login-email"
+        type="email"
+        autoComplete="email"
+        inputMode="email"
+        placeholder="Your email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm"
+      />
+      {sent && (
+        <>
+          <label htmlFor="login-code" className="text-xs text-muted">
+            The 6-digit code from the email
+          </label>
+          <input
+            id="login-code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="min-h-11 rounded-xl border border-line bg-ground px-3 text-base tracking-[0.3em]"
+          />
+        </>
+      )}
+      <div className="flex gap-2">
+        <Button
+          className="flex-1"
+          variant={sent ? 'ghost' : 'primary'}
+          disabled={busy || !email.includes('@')}
+          onClick={run(async () => {
+            await sendCode(email);
+            setSent(true);
+          })}
+        >
+          {sent ? 'Send a new code' : 'Send code'}
+        </Button>
+        {sent && (
+          <Button className="flex-1" variant="primary" disabled={busy || code.replace(/\s/g, '').length < 6} onClick={run(() => verifyCode(email, code))}>
+            Sign in
+          </Button>
+        )}
+      </div>
+      {error && <p className="m-0 text-xs text-bad">{error}</p>}
+    </Card>
+  );
+}
+
 function InstagramCard() {
+  const session = useSession();
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -25,9 +154,9 @@ function InstagramCard() {
       .catch((e) => setError((e as Error).message));
 
   useEffect(() => {
-    if (getPasscode()) load();
-    else setError('Set the server passcode above first.');
-  }, []);
+    if (canCallServer()) load();
+    else setError('Sign in above (or set the passcode) first.');
+  }, [session]);
 
   async function pull() {
     setBusy(true);
@@ -75,7 +204,7 @@ function InstagramCard() {
       {run?.error && <p className="m-0 text-xs text-bad">{run.error}</p>}
       {message && <p className="m-0 text-xs text-good">{message}</p>}
       {error && <p className="m-0 text-xs text-bad">{error}</p>}
-      <Button onClick={pull} disabled={busy || !getPasscode()}>
+      <Button onClick={pull} disabled={busy || !canCallServer()}>
         <RefreshCw size={16} aria-hidden="true" className={busy ? 'animate-spin' : ''} />
         {busy ? 'Pulling…' : 'Pull now'}
       </Button>
@@ -87,6 +216,7 @@ function InstagramCard() {
 const SETS: (DayKey | 'hard')[] = ['mon', 'wed', 'fri', 'sat', 'sun', 'hard'];
 
 export function SettingsSheet({ settings, onClose }: { settings: Settings; onClose: () => void }) {
+  const session = useSession();
   const [draft, setDraft] = useState<Settings>(settings);
   const [pass, setPass] = useState(getPasscode());
   const [saved, setSaved] = useState(false);
@@ -117,13 +247,17 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
         </Button>
       </div>
 
-      <Card>
-        <CardHeader title="Server passcode" />
-        <label htmlFor="passcode" className="text-xs text-muted">
-          Must match APP_PASSCODE on the server. Stored only on this device.
-        </label>
-        <input id="passcode" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm" />
-      </Card>
+      <AccountCard />
+
+      {!session && (
+        <Card>
+          <CardHeader title="Server passcode" />
+          <label htmlFor="passcode" className="text-xs text-muted">
+            Until you sign in: must match APP_PASSCODE on the server. Stored only on this device.
+          </label>
+          <input id="passcode" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm" />
+        </Card>
+      )}
 
       <InstagramCard />
 
