@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getPasscode } from './api';
+import { syncStats } from './stats';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
 import { db, getSettings } from './db';
@@ -25,6 +27,11 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useLiveQuery(getSettings, []);
   const posts = useLiveQuery(() => db.posts.toArray(), []);
+
+  // Bring in the morning pull's numbers once per launch (quietly; Settings shows any error).
+  useEffect(() => {
+    if (getPasscode()) syncStats().catch(() => {});
+  }, []);
 
   if (!settings || !posts) return <div className="p-6 text-muted">Loading…</div>;
 

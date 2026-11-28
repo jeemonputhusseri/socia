@@ -1,0 +1,168 @@
+import { getPasscode } from './api';
+import { db, type Post, type PostStats } from './db';
+import { daysBetween } from './dates';
+
+/** What /api/stats returns. */
+export interface IgMediaRow {
+  id: string;
+  posted_at: string;
+  media_type: string | null;
+  product_type: string | null;
+  permalink: string | null;
+  first_line: string | null;
+  views: number | null;
+  reach: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+  insights_at: string | null;
+}
+
+export interface StatsResponse {
+  lastRun: { started_at: string; finished_at: string | null; ok: boolean | null; media_count: number | null; error: string | null } | null;
+  token: { renewedAt: string; expiresAt: string | null } | null;
+  account: { day: string; followers: number | null }[];
+  media: IgMediaRow[];
+}
+
+export interface PullResult {
+  ok: boolean;
+  username?: string;
+  followers?: number;
+  listed: number;
+  withInsights: number;
+  remaining: number;
+  tokenRefreshed: boolean;
+  error?: string;
+}
+
+/* ---------- pure helpers (tested) ---------- */
+
+/** An ISO time as India date and HH:MM. */
+export function istDateTime(iso: string): { date: string; time: string } {
+  const d = new Date(iso.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+/** First line reduced to letters and digits, so emoji, curly quotes and spacing don't break a match. */
+export function lineKey(line: string | null | undefined): string {
+  return (line ?? '')
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .slice(0, 40);
+}
+
+const statsOf = (m: IgMediaRow): PostStats => ({
+  views: m.views,
+  reach: m.reach,
+  likes: m.likes,
+  comments: m.comments,
+  shares: m.shares,
+  saves: m.saves,
+  at: m.insights_at,
+});
+
+const sameStats = (a: PostStats | undefined, b: PostStats) =>
+  !!a && a.views === b.views && a.reach === b.reach && a.likes === b.likes && a.comments === b.comments && a.shares === b.shares && a.saves === b.saves;
+
+type Upsert = Omit<Post, 'created_at' | 'updated_at' | 'deleted_at'> & Partial<Post>;
+
+/**
+ * Links Instagram posts to the app's posts and returns only the rows that change.
+ * A post is matched by its first line (and a date within a day of the plan); a match is marked
+ * Posted with its numbers. A post made outside the app gets its own "Untagged" row.
+ */
+export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
+  const live = posts.filter((p) => !p.deleted_at);
+  const byIg = new Map(live.filter((p) => p.igId).map((p) => [p.igId!, p]));
+  const claimed = new Set(byIg.values());
+  const out: Upsert[] = [];
+
+  for (const m of [...media].sort((a, b) => a.posted_at.localeCompare(b.posted_at))) {
+    const { date, time } = istDateTime(m.posted_at);
+    const stats = statsOf(m);
+    const key = lineKey(m.first_line);
+
+    let post = byIg.get(m.id);
+    if (!post && key) {
+      post = live.find(
+        (p) => !claimed.has(p) && !p.igId && p.format !== 'story' && lineKey(p.firstLine) === key && Math.abs(daysBetween(p.date, date)) <= 1,
+      );
+      if (post) claimed.add(post);
+    }
+
+    if (post) {
+      if (post.igId === m.id && post.status === 'posted' && sameStats(post.stats, stats) && post.permalink === (m.permalink ?? undefined)) continue;
+      out.push({ ...post, igId: m.id, status: 'posted', time: post.igId ? post.time : time, permalink: m.permalink ?? undefined, stats });
+    } else {
+      out.push({
+        id: `ig-${m.id}`,
+        date,
+        time,
+        format: m.product_type === 'REELS' || m.media_type === 'VIDEO' ? 'reel' : 'image',
+        theme: 'Untagged',
+        status: 'posted',
+        firstLine: m.first_line ?? undefined,
+        igId: m.id,
+        permalink: m.permalink ?? undefined,
+        stats,
+        note: 'Posted outside Socia.',
+      });
+    }
+  }
+  return out;
+}
+
+/** Median views of posts with numbers in the 90 days before `date`, or null with fewer than 5. */
+export function usualViews(posts: Post[], date: string): number | null {
+  const vals = posts
+    .filter((p) => !p.deleted_at && p.stats?.views != null && daysBetween(p.date, date) > 0 && daysBetween(p.date, date) <= 90)
+    .map((p) => p.stats!.views!)
+    .sort((a, b) => a - b);
+  if (vals.length < 5) return null;
+  const mid = Math.floor(vals.length / 2);
+  return vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+}
+
+/* ---------- network ---------- */
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { ...init, headers: { 'content-type': 'application/json', 'x-app-passcode': getPasscode(), ...(init?.headers ?? {}) } });
+  const data = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+  if (!res.ok && !('listed' in data)) throw new Error(data.fix ? `${data.error} ${data.fix}` : data.error ?? `Server returned ${res.status}`);
+  return data as T;
+}
+
+export const fetchStats = () => call<StatsResponse>('/api/stats');
+export const pullNow = () => call<PullResult>('/api/pull', { method: 'POST' });
+
+/** Fetches what the server has stored and merges it into the device's posts. */
+export async function syncStats(): Promise<StatsResponse> {
+  const stats = await fetchStats();
+  const posts = await db.posts.toArray();
+  const changes = reconcile(posts, stats.media);
+  if (changes.length) {
+    const now = new Date().toISOString();
+    const byId = new Map(posts.map((p) => [p.id, p]));
+    await db.posts.bulkPut(
+      changes.map((c) => ({ deleted_at: null, ...byId.get(c.id), ...c, created_at: byId.get(c.id)?.created_at ?? now, updated_at: now }) as Post),
+    );
+  }
+  return stats;
+}
+
+export function compact(n: number | null | undefined): string {
+  if (n == null) return '–';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}K`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(n);
+}

@@ -1,10 +1,88 @@
-import { useState } from 'react';
-import { X } from 'lucide-react';
-import { Button, Card, CardHeader } from './ui';
+import { useEffect, useState } from 'react';
+import { RefreshCw, X } from 'lucide-react';
+import { Badge, Button, Card, CardHeader } from './ui';
 import { getPasscode, setPasscode } from './api';
 import { db, saveSettings } from './db';
 import type { DayKey, Settings } from './settings';
 import { WEEKDAYS } from './dates';
+import { compact, pullNow, syncStats, type StatsResponse } from './stats';
+
+const when = (iso: string | null | undefined) =>
+  iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '–';
+
+function InstagramCard() {
+  const [stats, setStats] = useState<StatsResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const load = () =>
+    syncStats()
+      .then((s) => {
+        setStats(s);
+        setError('');
+      })
+      .catch((e) => setError((e as Error).message));
+
+  useEffect(() => {
+    if (getPasscode()) load();
+    else setError('Set the server passcode above first.');
+  }, []);
+
+  async function pull() {
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const r = await pullNow();
+      if (!r.ok) setError(r.error ?? 'The pull failed.');
+      else
+        setMessage(
+          `Pulled @${r.username ?? '?'}: ${r.withInsights} post${r.withInsights === 1 ? '' : 's'} updated` +
+            (r.remaining ? `, ${r.remaining} still to fetch: tap again or wait for 6:00am.` : '.') +
+            (r.tokenRefreshed ? ' Token renewed.' : ''),
+        );
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const run = stats?.lastRun;
+  const followers = stats?.account.find((a) => a.followers != null)?.followers;
+  const withNumbers = stats?.media.filter((m) => m.insights_at).length ?? 0;
+  return (
+    <Card>
+      <CardHeader title="Instagram" right={run ? <Badge tone={run.ok ? 'good' : 'bad'}>{run.ok ? 'Connected' : 'Last pull failed'}</Badge> : undefined} />
+      {stats && (
+        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+          <dt className="text-muted">Followers</dt>
+          <dd className="m-0">{compact(followers)}</dd>
+          <dt className="text-muted">Last pull</dt>
+          <dd className="m-0">{run ? when(run.finished_at ?? run.started_at) : 'Not yet: the first runs at 6:00am, or tap Pull now'}</dd>
+          <dt className="text-muted">Posts stored</dt>
+          <dd className="m-0">
+            {stats.media.length} ({withNumbers} with numbers)
+          </dd>
+          <dt className="text-muted">Token</dt>
+          <dd className="m-0">
+            {stats.token ? `renewed ${when(stats.token.renewedAt)}${stats.token.expiresAt ? `, expires ${when(stats.token.expiresAt)}` : ''}` : 'not stored yet'}
+          </dd>
+        </dl>
+      )}
+      {run?.error && <p className="m-0 text-xs text-bad">{run.error}</p>}
+      {message && <p className="m-0 text-xs text-good">{message}</p>}
+      {error && <p className="m-0 text-xs text-bad">{error}</p>}
+      <Button onClick={pull} disabled={busy || !getPasscode()}>
+        <RefreshCw size={16} aria-hidden="true" className={busy ? 'animate-spin' : ''} />
+        {busy ? 'Pulling…' : 'Pull now'}
+      </Button>
+      <p className="m-0 text-xs text-muted">Runs by itself every day at 6:00am. The token stays on the server and renews itself every 20 days.</p>
+    </Card>
+  );
+}
 
 const SETS: (DayKey | 'hard')[] = ['mon', 'wed', 'fri', 'sat', 'sun', 'hard'];
 
@@ -46,6 +124,8 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
         </label>
         <input id="passcode" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm" />
       </Card>
+
+      <InstagramCard />
 
       <Card>
         <CardHeader title="Voice" />

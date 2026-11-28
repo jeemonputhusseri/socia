@@ -1,18 +1,13 @@
 import { CreateRequest, ReelPackage, StoryPackage, type CreateResponse } from '../../src/contracts';
 import { sampleReel, sampleStory } from '../lib/sample';
-
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+import { json, passcodeError } from '../lib/http';
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
-  // Until Google login lands, a shared passcode keeps strangers off your Gemini quota.
-  const passcode = process.env.APP_PASSCODE;
-  if (!passcode && process.env.NETLIFY) return json({ error: 'APP_PASSCODE is not set on the server.' }, 500);
-  if (passcode && req.headers.get('x-app-passcode') !== passcode) {
-    return json({ error: 'Wrong or missing passcode. Set it in Settings.' }, 401);
-  }
+  // Until login lands, a shared passcode keeps strangers off your Gemini quota.
+  const denied = passcodeError(req);
+  if (denied) return denied;
 
   const parsed = CreateRequest.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: 'Bad request', issues: parsed.error.issues.slice(0, 5) }, 400);

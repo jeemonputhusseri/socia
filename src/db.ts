@@ -3,6 +3,17 @@ import type { CreateResponse } from './contracts';
 import { defaultSettings, type Settings } from './settings';
 
 export type PostStatus = 'empty' | 'idea' | 'ready' | 'posted';
+
+export interface PostStats {
+  views?: number | null;
+  reach?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  saves?: number | null;
+  /** When Instagram's numbers were fetched. */
+  at?: string | null;
+}
 export type StoryTier = 'minimum' | 'normal' | 'bonus';
 
 export interface Post {
@@ -21,6 +32,10 @@ export interface Post {
   storyTier?: StoryTier;
   storyDone?: boolean;
   note?: string;
+  /** Set once the morning pull finds this post on Instagram. */
+  igId?: string;
+  permalink?: string;
+  stats?: PostStats;
   // shared sync columns (see the Life Orbit blueprint)
   created_at: string;
   updated_at: string;

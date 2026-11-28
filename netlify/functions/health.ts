@@ -21,6 +21,11 @@ export default async (): Promise<Response> => {
       out.fix = dbHint(error.code, error.message);
     } else {
       out.supabase = 'ok';
+      const { data } = await db.from('secrets').select('name').eq('name', 'ig_token').maybeSingle();
+      const last = await db.from('pull_runs').select('finished_at,ok').order('started_at', { ascending: false }).limit(1);
+      out.instagram = data ? 'token stored' : process.env.IG_TOKEN ? 'IG_TOKEN set, waiting for the first pull' : 'no token yet';
+      const run = last.data?.[0];
+      if (run) out.lastPull = `${run.finished_at ?? 'running'} · ${run.ok ? 'ok' : 'failed'}`;
     }
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

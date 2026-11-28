@@ -1,0 +1,149 @@
+/**
+ * Read-only Instagram client, ported from ~/.claude/instagram/ig_insights.py.
+ * Uses the Instagram API with Instagram Login (graph.instagram.com); a Facebook-login
+ * token (starting "EA") goes through graph.facebook.com and the Page's linked account.
+ * It only reads: it cannot post, delete, like, follow or message.
+ */
+
+const IG_API = 'https://graph.instagram.com/v23.0';
+const FB_API = 'https://graph.facebook.com/v23.0';
+
+// Metrics differ by post type; asking for one that doesn't apply fails the whole call,
+// so each type has its own list, with a one-at-a-time fallback if a call is rejected.
+const REEL_METRICS = ['reach', 'views', 'saved', 'shares', 'likes', 'comments'];
+const FEED_METRICS = ['reach', 'views', 'saved', 'shares', 'likes', 'comments'];
+
+export class IgError extends Error {}
+
+export interface IgMedia {
+  id: string;
+  caption?: string;
+  media_type?: string;
+  media_product_type?: string;
+  timestamp: string;
+  permalink?: string;
+  like_count?: number;
+  comments_count?: number;
+}
+
+export interface IgInsights {
+  views?: number;
+  reach?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+  saves?: number;
+}
+
+export class Ig {
+  private constructor(
+    private token: string,
+    private base: string,
+    private meId: string,
+  ) {}
+
+  static async connect(token: string): Promise<Ig> {
+    if (!token.startsWith('EA')) return new Ig(token, IG_API, 'me');
+    const fb = new Ig(token, FB_API, 'me');
+    const pages = await fb.get('me/accounts', { fields: 'name,instagram_business_account' });
+    const linked = (pages.data ?? []).find((p: any) => p.instagram_business_account)?.instagram_business_account?.id;
+    if (!linked) throw new IgError("This Facebook-login token can't see an Instagram account linked to one of your Pages.");
+    return new Ig(token, FB_API, linked);
+  }
+
+  /** Only Instagram-login tokens can be renewed by the server. */
+  get canRefresh(): boolean {
+    return this.base === IG_API;
+  }
+
+  async get(path: string, params: Record<string, string | number> = {}): Promise<any> {
+    const url = path.startsWith('http')
+      ? path
+      : `${this.base}/${path.replace(/^me(?=\/|$)/, this.meId)}?${new URLSearchParams({
+          ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+          access_token: this.token,
+        })}`;
+    let res: Response;
+    try {
+      res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    } catch (e) {
+      throw new IgError(`Network error reaching Instagram: ${(e as Error).message}`);
+    }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.error) {
+      const msg = String(body.error?.message ?? `Instagram returned ${res.status}`);
+      throw new IgError(msg.split(this.token).join('<token>'));
+    }
+    return body;
+  }
+
+  me(): Promise<{ username?: string; followers_count?: number; media_count?: number }> {
+    return this.get('me', { fields: 'username,followers_count,media_count' });
+  }
+
+  /** Newest first, up to `limit` posts (stories are not listed by this endpoint). */
+  async media(limit: number): Promise<IgMedia[]> {
+    const out: IgMedia[] = [];
+    let page = await this.get('me/media', {
+      fields: 'id,caption,media_type,media_product_type,timestamp,permalink,like_count,comments_count',
+      limit: Math.min(limit, 50),
+    });
+    for (;;) {
+      out.push(...(page.data ?? []));
+      const next = page.paging?.next;
+      if (out.length >= limit || !next) break;
+      page = await this.get(next);
+    }
+    return out.slice(0, limit);
+  }
+
+  async insights(m: IgMedia): Promise<IgInsights> {
+    const metrics = m.media_product_type === 'REELS' ? REEL_METRICS : FEED_METRICS;
+    const parse = (resp: any) => {
+      const out: Record<string, number> = {};
+      for (const item of resp.data ?? []) {
+        const v = item.values?.[0]?.value ?? item.total_value?.value;
+        if (typeof v === 'number') out[item.name] = v;
+      }
+      return out;
+    };
+    let raw: Record<string, number>;
+    try {
+      raw = parse(await this.get(`${m.id}/insights`, { metric: metrics.join(',') }));
+    } catch {
+      raw = {};
+      for (const metric of metrics) {
+        try {
+          Object.assign(raw, parse(await this.get(`${m.id}/insights`, { metric })));
+        } catch {
+          /* this metric doesn't apply to this post */
+        }
+      }
+    }
+    return {
+      views: raw.views,
+      reach: raw.reach,
+      likes: raw.likes ?? m.like_count,
+      comments: raw.comments ?? m.comments_count,
+      shares: raw.shares,
+      saves: raw.saved,
+    };
+  }
+}
+
+/** Extends an Instagram-login token by about 60 days. It must be at least 24 hours old. */
+export async function refreshToken(token: string): Promise<{ token: string; expiresInSec: number }> {
+  const url = `https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token })}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token) {
+    throw new IgError(String(body.error?.message ?? `Token refresh failed (${res.status})`).split(token).join('<token>'));
+  }
+  return { token: body.access_token, expiresInSec: Number(body.expires_in ?? 0) };
+}
+
+/** The caption's first non-empty line, as the app stores it. */
+export function firstLineOf(caption: string | undefined): string | null {
+  const line = (caption ?? '').split('\n').map((l) => l.trim()).find(Boolean);
+  return line ? line.slice(0, 200) : null;
+}
