@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { dbHint } from './db';
 import { firstLineOf, Ig, IgError, refreshToken, type IgMedia } from './instagram';
 
 const DAY = 86_400_000;
@@ -88,7 +89,8 @@ async function loadToken(db: SupabaseClient<any, 'socia'>): Promise<{ token: str
 export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number): Promise<PullResult> {
   const started = Date.now();
   const result: PullResult = { ok: false, listed: 0, withInsights: 0, remaining: 0, tokenRefreshed: false };
-  const { data: run } = await db.from('pull_runs').insert({}).select('id').single();
+  const { data: run, error: runError } = await db.from('pull_runs').insert({ started_at: new Date().toISOString() }).select('id').single();
+  if (runError) return { ...result, error: `Database: ${runError.message}. ${dbHint(runError.code, runError.message)}` };
 
   try {
     let { token, updatedAt, expiresAt } = await loadToken(db);

@@ -15,15 +15,18 @@ export default async (): Promise<Response> => {
     out.supabase = 'not configured';
     out.fix = 'Add SUPABASE_URL and SUPABASE_SECRET_KEY in Netlify, then redeploy.';
   } else {
-    const { error } = await db.from('pull_runs').select('id', { head: true, count: 'exact' });
-    if (error) {
+    // Real reads (not just a HEAD check), so a wrong URL or key shows up here.
+    const [token, last] = await Promise.all([
+      db.from('secrets').select('name').eq('name', 'ig_token').maybeSingle(),
+      db.from('pull_runs').select('finished_at,ok,error').order('started_at', { ascending: false }).limit(1),
+    ]);
+    const failed = token.error ?? last.error;
+    if (failed) {
       out.supabase = 'error';
-      out.fix = dbHint(error.code, error.message);
+      out.fix = dbHint(failed.code, failed.message);
     } else {
       out.supabase = 'ok';
-      const { data } = await db.from('secrets').select('name').eq('name', 'ig_token').maybeSingle();
-      const last = await db.from('pull_runs').select('finished_at,ok').order('started_at', { ascending: false }).limit(1);
-      out.instagram = data ? 'token stored' : process.env.IG_TOKEN ? 'IG_TOKEN set, waiting for the first pull' : 'no token yet';
+      out.instagram = token.data ? 'token stored' : process.env.IG_TOKEN ? 'IG_TOKEN set, waiting for the first pull' : 'no token yet';
       const run = last.data?.[0];
       if (run) out.lastPull = `${run.finished_at ?? 'running'} · ${run.ok ? 'ok' : 'failed'}`;
     }
