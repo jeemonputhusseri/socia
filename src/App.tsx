@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { canCallServer } from './api';
 import { syncStats } from './stats';
 import { startSync } from './sync';
+import { watchSystemTheme } from './theme';
 import { onSession } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
@@ -47,6 +48,7 @@ export default function App() {
 
   // Background sync between devices once signed in (does nothing until login is set up).
   useEffect(() => startSync(), []);
+  useEffect(() => watchSystemTheme(), []);
 
   // Bring in the morning pull's numbers once per launch, and again on sign-in (quietly; Settings shows errors).
   useEffect(() => {
@@ -115,7 +117,7 @@ export default function App() {
         )}
       </main>
 
-      <nav aria-label="Socia" className="fixed bottom-0 inset-x-0 border-t border-line bg-[#11161d]">
+      <nav aria-label="Socia" className="fixed bottom-0 inset-x-0 border-t border-line bg-nav">
         <div className="mx-auto max-w-xl grid grid-cols-5 px-1.5 pt-1.5 pb-[max(14px,env(safe-area-inset-bottom))]">
           {TABS.map(({ id, label, Icon }) => {
             const active = !settingsOpen && tab === id;

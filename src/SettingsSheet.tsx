@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell, BellOff, LogOut, RefreshCw, X } from 'lucide-react';
 import { disablePush, enablePush, pushState, sendTest, type PushState } from './push';
 import { defaultSettings } from './settings';
+import { getTheme, setTheme, type ThemeChoice } from './theme';
 import { Badge, Button, Card, CardHeader } from './ui';
 import { canCallServer, getPasscode, setPasscode } from './api';
 import { sendCode, signInWithGoogle, signOut, supabase, useSession, verifyCode } from './supabase';
@@ -140,6 +141,37 @@ function AccountCard() {
         )}
       </div>
       {error && <p className="m-0 text-xs text-bad">{error}</p>}
+    </Card>
+  );
+}
+
+function AppearanceCard() {
+  const [choice, setChoice] = useState<ThemeChoice>(getTheme());
+  const options: { id: ThemeChoice; label: string }[] = [
+    { id: 'system', label: 'System' },
+    { id: 'light', label: 'Light' },
+    { id: 'dark', label: 'Dark' },
+  ];
+  return (
+    <Card>
+      <CardHeader title="Appearance" />
+      <div role="group" aria-label="Theme" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-ground p-1">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={choice === o.id}
+            onClick={() => {
+              setTheme(o.id);
+              setChoice(o.id);
+            }}
+            className={`min-h-10 rounded-lg text-sm ${choice === o.id ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="m-0 text-xs text-muted">System follows your phone's light or dark mode. Saved on this device only.</p>
     </Card>
   );
 }
@@ -353,6 +385,8 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
           <input id="passcode" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm" />
         </Card>
       )}
+
+      <AppearanceCard />
 
       <NotificationsCard draft={draft} setDraft={setDraft} />
 
