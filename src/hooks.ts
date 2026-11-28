@@ -23,7 +23,7 @@ export const FORMULAS: HookFormula[] = [
   { name: 'Weakness reframe', template: "{A trait people call a flaw} isn't a flaw. It's {the strength in it}.", example: "Being sensitive isn't a flaw. It's how you notice the little things." },
   { name: 'Nobody tells you', template: 'Nobody tells you that {a gentle truth}.', example: 'Nobody tells you that rest is part of the work.' },
   { name: 'Permission', template: 'You do not need {what people say you need}. {The kinder truth}.', example: "You don't need a perfect morning. You need a kind one." },
-  { name: 'Gentle flip', template: '{A well-known saying, turned softly}.', example: 'Slow is still moving.' },
+  { name: 'Gentle flip', template: '{A well-known saying, turned softly}.', example: 'Slow is still moving, and today you are allowed to go gently.' },
   { name: 'The kindest', template: 'The {kindest / quietest / best} {thing} is {the answer}.', example: 'The kindest thing you can do this morning is go slowly.' },
 ];
 
@@ -65,7 +65,7 @@ const IMPERATIVES = new Set(['stop', 'try', 'watch', 'read', 'save', 'take', 'st
 
 const DEALBREAKERS: [RegExp, string][] = [
   [/^\s*(?:stop scrolling|don'?t scroll)/i, 'Opens with "stop scrolling". Asking for attention proves you have not earned it.'],
-  [/\b(?:in (?:this|today'?s) (?:video|reel)|i'?m going to show you|i'?ll show you how)\b/i, 'Video preamble. Delete it and open on the line itself.'],
+  [/\b(?:in (?:this|today'?s) (?:video|reel)|i'?m going to show you|i'?ll show you how|i (?:want|wanted) to (?:talk|tell you|share)|let me tell you)\b/i, 'Video preamble. Delete it and open on the line itself.'],
   [/^\s*(?:hey |hi |what'?s up |welcome )/i, 'Greeting. Save "good morning" for the caption and the last card.'],
   [/(?:^|\s)#\w+/, 'Hashtag in the hook. Hashtags belong at the end of the caption.'],
   [/\p{Extended_Pictographic}/u, 'Emoji in the hook. The on-screen line has room for words, not emoji.'],
@@ -74,9 +74,10 @@ const DEALBREAKERS: [RegExp, string][] = [
 function checkLength(t: string) {
   const n = words(t).length;
   const chars = [...t.trim()].length;
-  let s = n >= 5 && n <= 12 ? 100 : n < 5 ? 100 - (5 - n) * 20 : 100 - (n - 12) * 11;
+  // 8 to 16 words: what this page's top 20 reels used (Life is Beautiful Playbook), not the plugin's 5 to 12.
+  let s = n >= 8 && n <= 16 ? 100 : n < 8 ? 100 - (8 - n) * 15 : 100 - (n - 16) * 11;
   if (chars > 80) s -= 12; // past the page's 80-character first-line limit
-  return { name: 'Length', score: clamp(s), detail: `${n} words, ${chars} characters (aim for 5 to 12 words)` };
+  return { name: 'Length', score: clamp(s), detail: `${n} words, ${chars} characters (aim for 8 to 16 words, like your top reels)` };
 }
 
 function checkOpener(t: string) {

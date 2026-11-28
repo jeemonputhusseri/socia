@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { createPackage } from './api';
-import { buildRequest, planSlot, type AskKey, type Format } from './brief';
+import { buildRequest, isRemakeTheme, planSlot, type AskKey, type Format } from './brief';
+import { festivalOn } from './festivals';
 import { composeCaption } from './check';
 import { newId, upsertPost, type Post } from './db';
 import { shortLabel, yearOf } from './dates';
@@ -16,6 +17,8 @@ export interface BatchJob {
   idea?: string;
   /** Reuse this post's id, so an Idea or an old empty row is filled rather than duplicated. */
   existingId?: string;
+  /** A remake-bank line for remake slots: post it as a Trial reel. */
+  remakeOf?: string;
 }
 
 const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question box' } as const;
@@ -24,15 +27,21 @@ const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question b
  * The jobs for one week: a reel for every reel slot from today on that has no package yet,
  * and the sticker story frame for each sticker day. Asks alternate, starting with `firstAsk`.
  * Image Thursdays get an image draft; carousels are made by hand in Create.
+ * Remake slots take the next unused remake-bank lines (`remakes`, in order); festival days get
+ * a festival greeting idea.
  */
-export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixedAsk = false): BatchJob[] {
+export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixedAsk = false, remakes: string[] = []): BatchJob[] {
   const jobs: BatchJob[] = [];
+  const queue = [...remakes];
   let ask = firstAsk;
   for (const day of week) {
     if (day.date < today || !day.slot) continue;
     const p = day.post;
     if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg)) {
-      jobs.push({ date: day.date, format: day.slot.format, ask, idea: p?.idea, existingId: p?.id });
+      const fest = festivalOn(day.date);
+      const remakeOf = day.slot.format === 'reel' && isRemakeTheme(day.slot.theme) && !fest ? queue.shift() : undefined;
+      const idea = p?.idea ?? (fest ? `${fest.name} greeting: ${fest.idea}` : undefined);
+      jobs.push({ date: day.date, format: day.slot.format, ask, idea, existingId: p?.id, remakeOf });
       if (!fixedAsk) ask = ask === 'send' ? 'save' : 'send';
     }
     const { sticker, stickerText } = day.slot;
@@ -45,7 +54,7 @@ export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixe
 
 export function jobLabel(job: BatchJob): string {
   const what = { reel: 'Reel', image: 'Image', carousel: 'Carousel', story: 'Story sticker' }[job.format];
-  return `${shortLabel(job.date).slice(0, 6)} · ${what}`;
+  return `${shortLabel(job.date).slice(0, 6)} · ${what}${job.remakeOf ? " · remake, post as a Trial reel" : ""}`;
 }
 
 /* ---------- runner: module-level, so it keeps going if you switch tabs ---------- */
@@ -92,7 +101,7 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
     const job = jobs[i];
     const slot = planSlot(job.date, settings);
     setItem(i, 'writing');
-    const req = buildRequest({ format: job.format, date: job.date, settings, posts, ask: job.ask ?? 'send', idea: job.idea, extraFirstLines: written });
+    const req = buildRequest({ format: job.format, date: job.date, settings, posts, ask: job.ask ?? 'send', idea: job.idea, remakeOf: job.remakeOf, extraFirstLines: written });
     try {
       let out;
       try {
@@ -117,6 +126,7 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
           firstLine,
           caption,
           ask: job.ask,
+          remakeOf: job.remakeOf,
           hashtags: req.hashtags,
           pkg: out,
         });

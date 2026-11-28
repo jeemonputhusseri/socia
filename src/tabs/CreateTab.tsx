@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CreateResponse } from '../contracts';
 import { Button, Card } from '../ui';
 import { createPackage } from '../api';
-import { buildRequest, hasCaption, hashtagsFor, nextAsk, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
+import { buildRequest, hasCaption, hashtagsFor, isRemakeTheme, nextAsk, nextRemakes, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
+import { festivalOn } from '../festivals';
 import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
@@ -21,16 +22,21 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const today = todayIST();
   const live = posts.filter((p) => !p.deleted_at);
 
-  // Planned days in the next 14 (reel slots and image Thursdays), earliest first
+  // Planned days in the next 14 (reel slots, image Thursdays, and festivals on rest days), earliest first
   const upcoming = useMemo(() => {
     const out: (PlanSlot & { date: string })[] = [];
     for (let i = 0; i < 14; i++) {
       const date = addDays(today, i);
       const s = planSlot(date, settings);
+      const fest = festivalOn(date);
       if (s) out.push({ ...s, date });
+      else if (fest) out.push({ time: '07:00', theme: `${fest.name} greeting`, set: 'sun', format: 'reel', date });
     }
     return out;
   }, [today, settings]);
+
+  // Remake days take the next unused line from the remake bank (not on a festival).
+  const defaultRemake = (d: string) => (isRemakeTheme(planSlot(d, settings)?.theme) && !festivalOn(d) ? nextRemakes(live, settings, 1)[0]?.line ?? '' : '');
 
   const feedPost = (d: string) => live.find((x) => x.date === d && x.format !== 'story');
   const firstOpen = upcoming.find((u) => {
@@ -42,7 +48,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [format, setFormat] = useState<Format>(planSlot(initialDate, settings)?.format ?? 'reel');
   const [date, setDate] = useState(initialDate);
   const [idea, setIdea] = useState('');
-  const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? '');
+  const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? defaultRemake(initialDate));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [pkg, setPkg] = useState<CreateResponse | null>(null);
@@ -54,6 +60,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   useEffect(() => {
     if (target?.date) setDate(target.date);
     if (target?.remakeOf) setRemakeOf(target.remakeOf);
+    else if (target?.date) setRemakeOf(defaultRemake(target.date));
     // A draft from "Plan my week" opens here for review: its package, caption and ask come with it.
     if (target?.date) setFormat(planSlot(target.date, settings)?.format ?? 'reel');
     const draft = target?.date ? live.find((p) => p.date === target.date && p.format !== 'story' && p.status === 'idea' && p.pkg) : undefined;
@@ -62,6 +69,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       setPkg(draft.pkg);
       setCaption(draft.caption ?? '');
       setIdea(draft.idea ?? '');
+      setRemakeOf(draft.remakeOf ?? '');
       setDraftAsk(draft.ask === 'send' || draft.ask === 'save' ? draft.ask : null);
       setDraftId(draft.id);
     }
@@ -118,6 +126,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       caption: feed ? caption : undefined,
       ask: feed ? askKey : undefined,
       hashtags: feed ? hashtags : undefined,
+      remakeOf: feed && remakeOf ? remakeOf : undefined,
       pkg,
     });
     setPkg(null);
@@ -161,6 +170,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
                 setDate(u.date);
                 // Story stays story; otherwise follow the day's plan (image Thursdays default to Image).
                 setFormat((f) => (f === 'story' ? f : u.format));
+                setRemakeOf(defaultRemake(u.date));
                 setDraftAsk(null);
                 setDraftId(null);
               }}
@@ -197,14 +207,32 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             </label>
             <select id="remake" value={remakeOf} onChange={(e) => setRemakeOf(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm">
               <option value="">None</option>
-              {live
-                .filter((p) => p.status === 'posted' && p.firstLine)
-                .map((p) => (
-                  <option key={p.id} value={p.firstLine}>
-                    {p.firstLine}
-                  </option>
-                ))}
+              <optgroup label="Remake bank · proven winners, in order">
+                {(settings.remakeBank ?? []).map((r) => {
+                  const used = !nextRemakes(live, settings).some((n) => n.line === r.line);
+                  return (
+                    <option key={r.line} value={r.line}>
+                      {used ? '✓ ' : ''}
+                      {r.line} · {r.proof}
+                    </option>
+                  );
+                })}
+              </optgroup>
+              <optgroup label="Your posts">
+                {live
+                  .filter((p) => p.status === 'posted' && p.firstLine && !(settings.remakeBank ?? []).some((r) => r.line === p.firstLine))
+                  .map((p) => (
+                    <option key={p.id} value={p.firstLine}>
+                      {p.firstLine}
+                    </option>
+                  ))}
+              </optgroup>
             </select>
+            {remakeOf && (
+              <p className="m-0 text-xs text-socia">
+                Post it as a <strong>Trial reel</strong>: Instagram shows it to non-followers first. Same message, new footage and slightly new words.
+              </p>
+            )}
           </>
         )}
         {existing && pkg && draftId === existing.id ? (

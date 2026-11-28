@@ -65,5 +65,33 @@ export function weekWarnings(week: DayPlan[], allPosts: Post[], now: Date = new 
   if (tomorrow?.slot && (!tomorrow.post || tomorrow.post.status === 'empty' || tomorrow.post.status === 'idea') && hourIST(now) >= 21) {
     out.push("Tomorrow's slot is still empty.");
   }
+
+  // The playbook's biggest finding: three posting gaps caused most of the decline. Never more than 2 days.
+  if (week.some((d) => d.date === today)) out.push(...gapWarnings(allPosts, today));
+  return out;
+}
+
+const isFeed = (p: Post) => !p.deleted_at && p.format !== 'story';
+
+/** Days since the last post that went out (null if none yet). */
+export function daysSinceLastPost(posts: Post[], today: string): number | null {
+  const last = posts
+    .filter((p) => isFeed(p) && p.status === 'posted' && p.date <= today)
+    .map((p) => p.date)
+    .sort()
+    .at(-1);
+  return last ? daysBetween(last, today) : null;
+}
+
+export function gapWarnings(posts: Post[], today: string): string[] {
+  const out: string[] = [];
+  const gap = daysSinceLastPost(posts, today);
+  const goingOut = (d: string) => posts.some((p) => isFeed(p) && p.date === d && (p.status === 'ready' || p.status === 'posted'));
+  if (gap != null && gap >= 2 && !goingOut(today)) {
+    out.push(`${gap} days since your last post. Gaps caused most of the page's decline: post today, even a remake.`);
+  }
+  const next3 = [today, addDays(today, 1), addDays(today, 2)];
+  const somethingPlanned = next3.some((d) => posts.some((p) => isFeed(p) && p.date === d && (p.status === 'ready' || p.status === 'posted' || !!p.pkg)));
+  if (!somethingPlanned) out.push('Nothing is written for the next 3 days. Use Plan my week, or write one now.');
   return out;
 }

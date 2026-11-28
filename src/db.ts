@@ -36,6 +36,8 @@ export interface Post {
   igId?: string;
   permalink?: string;
   stats?: PostStats;
+  /** The past winner this post remakes (a remake-bank line), if any: post it as a Trial reel. */
+  remakeOf?: string;
   // shared sync columns (see the Life Orbit blueprint)
   created_at: string;
   updated_at: string;
@@ -72,6 +74,17 @@ class SocialDB extends Dexie {
         const settings = tx.table<SettingsRow, string>('settings');
         const row = await settings.get('main');
         if (row && JSON.stringify(row.value) === JSON.stringify(defaultSettings)) await settings.put({ ...row, updated_at: OLDEST });
+      });
+    // v3: posts remember which remake-bank line they remake; log.md's "Remake #N" notes are linked.
+    this.version(3)
+      .stores({ posts: 'id, date, status, updated_at', settings: 'key' })
+      .upgrade(async (tx) => {
+        const posts = tx.table<Post, string>('posts');
+        for (const p of await posts.filter((x) => !x.remakeOf && /Remake #\d/.test(x.note ?? '')).toArray()) {
+          const n = Number(/Remake #(\d)/.exec(p.note!)![1]);
+          const line = defaultSettings.remakeBank[n - 1]?.line;
+          if (line) await posts.put({ ...p, remakeOf: line });
+        }
       });
     this.on('populate', (tx) => {
       tx.table('settings').add({ key: 'main', value: defaultSettings, updated_at: OLDEST });
@@ -140,6 +153,7 @@ function seedPosts(now: string): Post[] {
       ask: 'send',
       hashtags: ['#goodmorning', '#weekendvibes', '#riseandshine', '#morningcoffee', '#lifeisbeautiful'],
       note: 'Imported from log.md. Remake #1.',
+      remakeOf: defaultSettings.remakeBank[0].line,
     },
   ];
 }

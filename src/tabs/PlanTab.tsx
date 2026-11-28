@@ -5,7 +5,8 @@ import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
-import { nextAsk } from '../brief';
+import { nextAsk, nextRemakes, planSlot } from '../brief';
+import { nextFestival } from '../festivals';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
 import { ReviewCard } from '../components/ReviewCard';
@@ -60,6 +61,8 @@ export function PlanTab({ settings, posts, onCreate }: { settings: Settings; pos
 
       <BatchCard week={week} settings={settings} posts={live} today={today} />
 
+      <FestivalCard today={today} posts={live} settings={settings} onCreate={onCreate} />
+
       {warnings.length > 0 && (
         <div className="rounded-xl border border-warn/40 bg-warn/10 p-3 flex flex-col gap-1">
           {warnings.map((w) => (
@@ -82,7 +85,8 @@ export function PlanTab({ settings, posts, onCreate }: { settings: Settings; pos
 
 function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string }) {
   const batch = useBatch();
-  const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate');
+  const remakes = nextRemakes(posts, settings).map((r) => r.line);
+  const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes);
   const inThisWeek = batch.items.length > 0 && week.some((d) => d.date === batch.items[0].job.date);
 
   if (inThisWeek) {
@@ -144,6 +148,32 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   );
 }
 
+/** The next festival within 3 weeks, from the playbook: festival greetings get forwarded. */
+function FestivalCard({ today, posts, settings, onCreate }: { today: string; posts: Post[]; settings: Settings; onCreate: (d: string) => void }) {
+  const fest = nextFestival(today, 21);
+  if (!fest) return null;
+  const post = posts.find((p) => p.date === fest.date && p.format !== 'story');
+  const restDay = !planSlot(fest.date, settings);
+  const when = fest.inDays === 0 ? 'today' : fest.inDays === 1 ? 'tomorrow' : `in ${fest.inDays} days`;
+  return (
+    <Card>
+      <CardHeader title={`${fest.name} · ${shortLabel(fest.date)}`} right={<Badge tone="info">{when}</Badge>} />
+      <p className="m-0 text-sm text-ink-soft">
+        Festival greetings get forwarded to family and friends.
+        {restDay ? ' It falls on a rest day: post one anyway.' : ' That day\'s post becomes the greeting.'}
+        {fest.approx ? ' The date can move by a day; check it closer to the time.' : ''}
+      </p>
+      {post && post.status !== 'empty' ? (
+        <p className="m-0 text-xs text-muted">Planned: {post.firstLine ?? post.theme}</p>
+      ) : (
+        <Button className="self-start" onClick={() => onCreate(fest.date)}>
+          Write the {fest.name} post
+        </Button>
+      )}
+    </Card>
+  );
+}
+
 function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: (d: string) => void; onOpen: (p: Post) => void }) {
   if (!day.slot) {
     return (
@@ -199,7 +229,10 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
           {day.slot ? (
             <>
               <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{day.post?.firstLine ?? theme}</div>
-              <div className="text-xs text-muted truncate">{day.post?.firstLine ? theme : day.slot.format === 'image' ? 'Single image' : 'Reel'}</div>
+              <div className="text-xs text-muted truncate">
+                {day.post?.remakeOf && <span className="text-socia font-medium">Trial reel · </span>}
+                {day.post?.firstLine ? theme : day.slot.format === 'image' ? 'Single image' : 'Reel'}
+              </div>
             </>
           ) : (
             <div className="text-sm text-muted">No post</div>

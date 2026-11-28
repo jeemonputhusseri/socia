@@ -74,3 +74,21 @@ describe('review Sundays', () => {
     expect(titles('sunday', '2026-12-13', [], { lastReview: '2026-12-13' })).not.toContain('Your 2-week review is ready');
   });
 });
+
+describe('playbook reminders', () => {
+  it('7:30 and 8:30am comment checks only after a morning post', () => {
+    expect(titles('morning730', MON, [post({ date: MON, status: 'posted' })], null)).toEqual(['Reply to the first comments']);
+    expect(titles('morning830', MON, [post({ date: MON, status: 'posted' })], null)).toEqual(['Second comment check']);
+    expect(titles('morning730', MON, [post({ date: MON, time: '19:30', status: 'ready' })], null)).toEqual([]);
+    expect(slotForIstTime(7, 30, 1)).toBe('morning730');
+    expect(slotForIstTime(8, 30, 1)).toBe('morning830');
+  });
+  it('6:15am adds the gap warning after 2 days without a post', () => {
+    const sat = post({ date: '2026-11-28', status: 'posted' });
+    const msgs = messagesFor('morning', MON, [sat], null);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].body).toMatch(/2 days since your last post/);
+    // On a rest day it comes on its own.
+    expect(titles('morning', '2026-12-01', [post({ date: '2026-11-29', status: 'posted' })], null)).toEqual(['2 days since your last post']);
+  });
+});

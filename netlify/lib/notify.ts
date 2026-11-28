@@ -1,26 +1,30 @@
 import type { Post } from '../../src/db';
 import { defaultSettings, type Settings } from '../../src/settings';
 import { addDays, mondayOf, weekdayOf } from '../../src/dates';
-import { buildWeek, type DayPlan } from '../../src/week';
+import { buildWeek, daysSinceLastPost, type DayPlan } from '../../src/week';
 import { reviewDue } from '../../src/review';
 import type { PushMessage } from './push';
 
 /**
  * What to remind you of, at a given India-time slot, from the synced plan. Pure, so it is tested.
  *
- *  06:15  today      Today's reel is Ready / your draft is waiting / the slot is empty
+ *  06:15  today      Today's post is Ready / your draft is waiting / the slot is empty / a 2-day gap
+ *  07:30  comments   You posted this morning: reply to the first comments
+ *  08:30  comments   ...second check
  *  18:00  sunday     (Sundays) Plan my week: how many slots next week are open
  *  20:00  comments   You posted this evening: check comments
  *  21:00  comments   ...second reminder
  *  21:00  tomorrow   Tomorrow's slot is still empty
  */
-export type Slot = 'morning' | 'sunday' | 'evening8' | 'evening9';
+export type Slot = 'morning' | 'morning730' | 'morning830' | 'sunday' | 'evening8' | 'evening9';
 
 const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 const open = (d: DayPlan) => !!d.slot && (!d.post || d.post.status === 'empty' || (d.post.status === 'idea' && !d.post.pkg));
 
 export function slotForIstTime(hour: number, minute: number, weekday: number): Slot | null {
   if (hour === 6 && minute >= 0 && minute < 45) return 'morning';
+  if (hour === 7 && minute >= 15) return 'morning730';
+  if (hour === 8) return 'morning830';
   if (hour === 18 && weekday === 0) return 'sunday';
   if (hour === 20) return 'evening8';
   if (hour === 21) return 'evening9';
@@ -46,6 +50,30 @@ export function messagesFor(slot: Slot, today: string, posts: Post[], settingsIn
       } else {
         out.push({ title: `Today's slot is empty · ${at}`, body: `Theme: ${d.slot.theme}. Tap to write it.`, url: '/?tab=create', tag: 'today' });
       }
+    }
+    // Never more than 2 days without a post (the playbook's biggest finding).
+    const gap = daysSinceLastPost(live, today);
+    const goingOut = live.some((p) => p.format !== 'story' && p.date === today && (p.status === 'ready' || p.status === 'posted'));
+    if (gap != null && gap >= 2 && !goingOut) {
+      const note = `${gap} days since your last post. Gaps caused most of the decline: post today, even a remake.`;
+      if (out.length) out[out.length - 1] = { ...out[out.length - 1], body: `${out[out.length - 1].body} ${note}` };
+      else out.push({ title: `${gap} days since your last post`, body: 'Gaps caused most of the decline. Post today, even a remake from the bank.', url: '/?tab=create', tag: 'gap' });
+    }
+  }
+
+  // Reply to every comment within 2 hours of a morning post: checks at 7:30 and 8:30am.
+  if ((slot === 'morning730' || slot === 'morning830') && prefs.comments) {
+    const thisMorning = live.find((p) => p.date === today && p.format !== 'story' && p.time < '12:00' && (p.status === 'posted' || p.status === 'ready'));
+    if (thisMorning) {
+      out.push({
+        title: slot === 'morning730' ? 'Reply to the first comments' : 'Second comment check',
+        body:
+          slot === 'morning730'
+            ? 'Reply warmly with a small question back, and heart every comment. The first 2 hours matter most.'
+            : 'Catch the comments that came in since 7:30. Pin one warm comment.',
+        url: thisMorning.permalink?.startsWith('https://') ? thisMorning.permalink : '/?tab=log',
+        tag: 'comments',
+      });
     }
   }
 

@@ -35,6 +35,8 @@ export interface Settings {
   askMode: 'alternate' | 'send' | 'save';
   /** The Sunday whose 2-week review was last finished, or null. */
   lastReview: string | null;
+  /** Proven past winners to remake, in order, one a week (the playbook's remake bank). */
+  remakeBank: { line: string; proof: string }[];
 }
 
 export interface NotifyPrefs {
@@ -102,6 +104,17 @@ export const defaultSettings: Settings = {
   notify: { today: true, tomorrow: true, sunday: true, comments: true },
   askMode: 'alternate',
   lastReview: null,
+  // From the Life is Beautiful Playbook (Nov 2026): the order to remake them in.
+  remakeBank: [
+    { line: 'Everything that is out of your control should be out of your mind too.', proof: '18,922 shares' },
+    { line: 'Like a flower, bloom in your own time.', proof: '91K likes, worked twice' },
+    { line: "Let's welcome the day with a heart full of sunshine and a smile.", proof: '3.7M views' },
+    { line: "Every sunrise is the universe's way of saying, let's start anew.", proof: '1.9M views' },
+    { line: 'You deserve your joy without a reason.', proof: '288K reach' },
+    { line: "Little by little, day by day, what's meant for you will find its way.", proof: '8,317 shares' },
+    { line: 'Keep smiling, and one day life will get tired of upsetting you.', proof: '5,926 shares' },
+    { line: 'Fill your cup with what makes you happy.', proof: '6,051 shares' },
+  ],
 };
 
 export function setForDay(settings: Settings, weekday: number): string[] {

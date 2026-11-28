@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { buildRequest, greetingFor, nextRemakes } from './brief';
+import { batchJobs } from './batch';
+import { buildWeek, daysSinceLastPost, gapWarnings } from './week';
+import { festivalOn, nextFestival } from './festivals';
+import { scoreHook } from './hooks';
+import { defaultSettings } from './settings';
+import type { Post } from './db';
+
+let seq = 0;
+const post = (p: Partial<Post> & Pick<Post, 'date'>): Post => ({
+  id: `p${seq++}`,
+  time: '07:00',
+  format: 'reel',
+  theme: 'x',
+  status: 'posted',
+  created_at: '',
+  updated_at: '',
+  deleted_at: null,
+  ...p,
+});
+const bank = defaultSettings.remakeBank;
+
+describe('remake bank (playbook: one proven winner a week, as a Trial reel)', () => {
+  it('hands out unused lines in the bank order', () => {
+    expect(nextRemakes([], defaultSettings, 2).map((r) => r.line)).toEqual([bank[0].line, bank[1].line]);
+    const used = [post({ date: '2026-11-28', remakeOf: bank[0].line })];
+    expect(nextRemakes(used, defaultSettings, 1)[0].line).toBe(bank[1].line);
+  });
+
+  it("Plan my week gives Wednesday's remake slot the next line, and nothing else", () => {
+    const week = buildWeek('2026-11-30', defaultSettings, []);
+    const jobs = batchJobs(week, '2026-11-30', 'send', false, [bank[1].line, bank[2].line]);
+    expect(jobs.filter((j) => j.remakeOf).map((j) => [j.date, j.remakeOf])).toEqual([['2026-12-02', bank[1].line]]);
+  });
+
+  it('the request carries the remake line to Gemini', () => {
+    expect(buildRequest({ format: 'reel', date: '2026-12-02', settings: defaultSettings, posts: [], ask: 'send', remakeOf: bank[1].line }).remakeOf).toBe(bank[1].line);
+  });
+});
+
+describe('hook length follows your top reels: 8 to 16 words', () => {
+  it('full marks for 8 to 16 words, less for shorter', () => {
+    const len = (l: string) => scoreHook(l).checks.find((c) => c.name === 'Length')!.score;
+    expect(len(bank[0].line)).toBe(100); // 14 words, your most-shared reel
+    expect(len("Let's welcome the day with a heart full of sunshine and a smile.")).toBe(100);
+    expect(len('Smile today, friend.')).toBeLessThan(100);
+  });
+
+  it('every remake-bank line scores OK or better', () => {
+    for (const r of bank) expect(scoreHook(r.line).verdict, r.line).not.toBe('WEAK');
+  });
+});
+
+describe('posting gaps (playbook: never more than 2 days)', () => {
+  const sat = post({ date: '2026-11-28' });
+  it('counts days since the last post that went out', () => {
+    expect(daysSinceLastPost([sat], '2026-11-30')).toBe(2);
+    expect(daysSinceLastPost([], '2026-11-30')).toBeNull();
+  });
+  it("warns at 2 days unless today's post is ready, and when nothing is written for 3 days", () => {
+    expect(gapWarnings([sat], '2026-11-30')[0]).toMatch(/^2 days since your last post/);
+    expect(gapWarnings([sat, post({ date: '2026-11-30', status: 'ready' })], '2026-11-30')).toEqual([]);
+    expect(gapWarnings([sat], '2026-11-29')).toEqual(['Nothing is written for the next 3 days. Use Plan my week, or write one now.']);
+  });
+});
+
+describe('festivals', () => {
+  it('finds the next one within 3 weeks', () => {
+    expect(nextFestival('2026-12-10')).toMatchObject({ name: 'Christmas', inDays: 15 });
+    expect(nextFestival('2026-11-28')).toBeUndefined();
+  });
+  it('turns the day into a greeting that still passes the caption greeting rule', () => {
+    expect(greetingFor('2026-12-25')).toBe('Good morning, and Merry Christmas to you and yours ☀️');
+    const req = buildRequest({ format: 'reel', date: '2026-12-25', settings: defaultSettings, posts: [], ask: 'send' });
+    expect(req.theme).toMatch(/^Christmas greeting/);
+    expect(req.idea).toBe(festivalOn('2026-12-25')!.idea);
+  });
+  it('a festival on a remake day takes the greeting, not a remake', () => {
+    const week = buildWeek('2027-03-08', defaultSettings, []); // Wed 10 Mar 2027: Eid al-Fitr (approx)
+    const wed = batchJobs(week, '2027-03-08', 'send', false, [bank[1].line]).find((j) => j.date === '2027-03-10')!;
+    expect(wed.remakeOf).toBeUndefined();
+    expect(wed.idea).toMatch(/^Eid al-Fitr greeting/);
+  });
+});
