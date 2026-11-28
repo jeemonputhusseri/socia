@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { createPackage } from './api';
-import { buildRequest, slotFor, type AskKey, type Format } from './brief';
+import { buildRequest, planSlot, type AskKey, type Format } from './brief';
 import { composeCaption } from './check';
 import { newId, upsertPost, type Post } from './db';
 import { shortLabel, yearOf } from './dates';
@@ -23,16 +23,16 @@ const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question b
 /**
  * The jobs for one week: a reel for every reel slot from today on that has no package yet,
  * and the sticker story frame for each sticker day. Asks alternate, starting with `firstAsk`.
- * Image Thursdays are left out until Create can write images.
+ * Image Thursdays get an image draft; carousels are made by hand in Create.
  */
 export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey): BatchJob[] {
   const jobs: BatchJob[] = [];
   let ask = firstAsk;
   for (const day of week) {
-    if (day.date < today || !day.slot || day.slot.format !== 'reel') continue;
+    if (day.date < today || !day.slot) continue;
     const p = day.post;
     if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg)) {
-      jobs.push({ date: day.date, format: 'reel', ask, idea: p?.idea, existingId: p?.id });
+      jobs.push({ date: day.date, format: day.slot.format, ask, idea: p?.idea, existingId: p?.id });
       ask = ask === 'send' ? 'save' : 'send';
     }
     const { sticker, stickerText } = day.slot;
@@ -44,7 +44,8 @@ export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey): Bat
 }
 
 export function jobLabel(job: BatchJob): string {
-  return `${shortLabel(job.date).slice(0, 6)} · ${job.format === 'reel' ? 'Reel' : 'Story sticker'}`;
+  const what = { reel: 'Reel', image: 'Image', carousel: 'Carousel', story: 'Story sticker' }[job.format];
+  return `${shortLabel(job.date).slice(0, 6)} · ${what}`;
 }
 
 /* ---------- runner: module-level, so it keeps going if you switch tabs ---------- */
@@ -89,7 +90,7 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
 
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
-    const slot = slotFor(job.date, settings);
+    const slot = planSlot(job.date, settings);
     setItem(i, 'writing');
     const req = buildRequest({ format: job.format, date: job.date, settings, posts, ask: job.ask ?? 'send', idea: job.idea, extraFirstLines: written });
     try {
@@ -101,7 +102,7 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
         await wait(pauseMs); // usually a busy or rate-limited moment: one retry
         out = await createPackage(req);
       }
-      if (out.kind === 'reel') {
+      if (out.kind !== 'story') {
         const caption = composeCaption(out.caption, settings, req.hashtags, yearOf(job.date));
         const firstLine = caption.split('\n').find((l) => l.trim())?.trim();
         if (firstLine) written.push(firstLine);
@@ -109,8 +110,8 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
           id: job.existingId ?? newId(),
           date: job.date,
           time: slot?.time ?? '07:00',
-          format: 'reel',
-          theme: slot?.theme ?? 'Reel',
+          format: out.kind,
+          theme: slot?.theme ?? 'Feed post',
           status: 'idea', // a draft: you review it in Create and save it as Ready
           idea: job.idea,
           firstLine,

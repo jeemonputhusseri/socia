@@ -16,7 +16,7 @@ import type { PushMessage } from './push';
 export type Slot = 'morning' | 'sunday' | 'evening8' | 'evening9';
 
 const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
-const open = (d: DayPlan) => !!d.slot && d.slot.format === 'reel' && (!d.post || d.post.status === 'empty' || (d.post.status === 'idea' && !d.post.pkg));
+const open = (d: DayPlan) => !!d.slot && (!d.post || d.post.status === 'empty' || (d.post.status === 'idea' && !d.post.pkg));
 
 export function slotForIstTime(hour: number, minute: number, weekday: number): Slot | null {
   if (hour === 6 && minute >= 0 && minute < 45) return 'morning';

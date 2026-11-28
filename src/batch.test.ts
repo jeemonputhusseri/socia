@@ -65,10 +65,13 @@ describe('Plan my week: which slots get drafts', () => {
     expect(sat.existingId).toBe('id-2026-12-05-reel');
   });
 
-  it('leaves image Thursdays out until Create can write images', () => {
+  it('gives image Thursdays an image draft, in the ask rotation, with no sticker story', () => {
     const week = buildWeek('2026-12-07', defaultSettings, []); // Thu 10 Dec is an image Thursday
     expect(week.find((d) => d.date === '2026-12-10')?.slot?.format).toBe('image');
-    expect(batchJobs(week, '2026-12-07', 'send').some((j) => j.date === '2026-12-10')).toBe(false);
+    const jobs = batchJobs(week, '2026-12-07', 'send').map((j) => `${j.date.slice(5)} ${j.format}${j.ask ? ` ${j.ask}` : ''}`);
+    expect(jobs).toContain('12-10 image send');
+    expect(jobs.filter((j) => j.startsWith('12-10'))).toHaveLength(1);
+    expect(jobs.filter((j) => / (reel|image) /.test(j))).toHaveLength(6); // 5 reels + 1 image
   });
 
   it('gives each sticker story its sticker as the idea', () => {

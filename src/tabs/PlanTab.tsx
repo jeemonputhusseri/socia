@@ -212,9 +212,9 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
             ) : status === 'empty' || status === 'idea' ? (
               <>
                 {status === 'idea' && <Badge tone="info">Idea</Badge>}
-                {day.slot.format === 'reel' && (
-                  <Button className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>Create</Button>
-                )}
+                <Button className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
+                  Create
+                </Button>
               </>
             ) : (
               <>

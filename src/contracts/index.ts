@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /* ---------- Socia: Create ---------- */
 
-export const PostFormat = z.enum(['reel', 'story']);
+export const PostFormat = z.enum(['reel', 'image', 'carousel', 'story']);
 export type PostFormat = z.infer<typeof PostFormat>;
 
 /** What the device sends to /api/create. The voice rules travel with the request,
@@ -65,7 +65,37 @@ export const StoryPackage = z.object({
 });
 export type StoryPackage = z.infer<typeof StoryPackage>;
 
-export const CreateResponse = z.discriminatedUnion('kind', [ReelPackage, StoryPackage]);
+const Hook = z.object({ line: z.string(), why: z.string(), formula: z.string().optional() });
+
+/** One 4:5 photo with your line on it (the every-other-Thursday post). */
+export const ImagePackage = z.object({
+  kind: z.literal('image'),
+  hooks: z.array(Hook).min(1).max(3),
+  imageType: z.string(),
+  textOnImage: z.string(),
+  placement: z.string(),
+  prompt: z.string(),
+  negativePrompt: z.string(),
+  pexels: z.array(z.string()).min(1).max(6),
+  caption: z.string(),
+});
+export type ImagePackage = z.infer<typeof ImagePackage>;
+
+/** 5 to 7 slides at 4:5: a cover that earns the swipe, one idea per slide, the ask on the last. */
+export const CarouselPackage = z.object({
+  kind: z.literal('carousel'),
+  hooks: z.array(Hook).min(1).max(3),
+  slides: z
+    .array(z.object({ n: z.number(), imageType: z.string(), text: z.string(), prompt: z.string() }))
+    .min(5)
+    .max(7),
+  negativePrompt: z.string(),
+  pexels: z.array(z.string()).max(6).default([]),
+  caption: z.string(),
+});
+export type CarouselPackage = z.infer<typeof CarouselPackage>;
+
+export const CreateResponse = z.discriminatedUnion('kind', [ReelPackage, ImagePackage, CarouselPackage, StoryPackage]);
 export type CreateResponse = z.infer<typeof CreateResponse>;
 
 /* ---------- Socia <-> Life Orbit (used from phase 4) ---------- */

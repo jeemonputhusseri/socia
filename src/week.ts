@@ -20,13 +20,16 @@ export function buildWeek(monday: string, settings: Settings, posts: Post[]): Da
     const reel = settings.slots.find((s) => s.weekday === weekday);
     if (reel) slot = { ...reel, format: 'reel' };
     else if (weekday === 4 && isImageThursday(date, settings)) {
-      slot = { weekday, time: settings.imageThursday.time, theme: 'Single image (every other Thursday)', set: 'sat', format: 'image' };
+      slot = { weekday, time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
     }
     const post = posts.find((p) => p.date === date && !p.deleted_at && p.format !== 'story');
     const story = posts.find((p) => p.date === date && !p.deleted_at && p.format === 'story');
     return { date, weekday, slot, post, story };
   });
 }
+
+/** The theme of the every-other-Thursday single-image post. */
+export const IMAGE_THEME = 'One quiet picture and one line';
 
 export function isImageThursday(date: string, settings: Settings): boolean {
   const gap = daysBetween(settings.imageThursday.firstDate, date);

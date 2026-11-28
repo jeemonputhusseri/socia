@@ -3,18 +3,38 @@ import type { Post } from './db';
 import type { DayKey, Settings, Slot } from './settings';
 import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
 import { winningInsights } from './analytics';
+import { IMAGE_THEME, isImageThursday } from './week';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
 
 export type AskKey = 'send' | 'save';
-export type Format = 'reel' | 'story';
+export type Format = 'reel' | 'image' | 'carousel' | 'story';
+
+/** Formats that are feed posts with a caption (everything but story frames). */
+export const hasCaption = (f: Format) => f !== 'story';
 
 export function slotFor(date: string, settings: Settings): Slot | undefined {
   return settings.slots.find((s) => s.weekday === weekdayOf(date));
 }
 
+export interface PlanSlot {
+  time: string;
+  theme: string;
+  set: DayKey;
+  /** The planned format: a reel slot, or the every-other-Thursday image. */
+  format: 'reel' | 'image';
+}
+
+/** The plan for a date: its reel slot, an image Thursday, or nothing (a rest day). */
+export function planSlot(date: string, settings: Settings): PlanSlot | undefined {
+  const s = slotFor(date, settings);
+  if (s) return { time: s.time, theme: s.theme, set: s.set, format: 'reel' };
+  if (weekdayOf(date) === 4 && isImageThursday(date, settings)) return { time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
+  return undefined;
+}
+
 export function hashtagsFor(date: string, settings: Settings): string[] {
-  const set: DayKey = slotFor(date, settings)?.set ?? 'sat';
+  const set: DayKey = planSlot(date, settings)?.set ?? 'sat';
   return settings.hashtagSets[set];
 }
 
@@ -44,7 +64,7 @@ export interface BriefInput {
 }
 
 export function buildRequest({ format, date, settings, posts, ask, idea, remakeOf, extraFirstLines = [] }: BriefInput): CreateRequest {
-  const slot = slotFor(date, settings);
+  const slot = planSlot(date, settings);
   const recent = posts.filter((p) => !p.deleted_at && p.firstLine).map((p) => p.firstLine!);
   return {
     format,

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CreateResponse } from '../contracts';
 import { Button, Card } from '../ui';
 import { createPackage } from '../api';
-import { buildRequest, hashtagsFor, nextAsk, type AskKey, type Format } from '../brief';
+import { buildRequest, hasCaption, hashtagsFor, nextAsk, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
 import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
@@ -21,25 +21,26 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const today = todayIST();
   const live = posts.filter((p) => !p.deleted_at);
 
-  // Slots in the next 14 days, earliest first
+  // Planned days in the next 14 (reel slots and image Thursdays), earliest first
   const upcoming = useMemo(() => {
-    const out: { date: string; weekday: number; time: string; theme: string; set: string }[] = [];
+    const out: (PlanSlot & { date: string })[] = [];
     for (let i = 0; i < 14; i++) {
       const date = addDays(today, i);
-      const wd = weekdayOf(date);
-      const slot = settings.slots.find((s) => s.weekday === wd);
-      if (slot) out.push({ date, weekday: wd, time: slot.time, theme: slot.theme, set: slot.set });
+      const s = planSlot(date, settings);
+      if (s) out.push({ ...s, date });
     }
     return out;
-  }, [today, settings.slots]);
+  }, [today, settings]);
 
+  const feedPost = (d: string) => live.find((x) => x.date === d && x.format !== 'story');
   const firstOpen = upcoming.find((u) => {
-    const p = live.find((x) => x.date === u.date && x.format === 'reel');
+    const p = feedPost(u.date);
     return !p || p.status === 'empty' || p.status === 'idea';
   });
 
-  const [format, setFormat] = useState<Format>('reel');
-  const [date, setDate] = useState(target?.date ?? firstOpen?.date ?? upcoming[0]?.date ?? today);
+  const initialDate = target?.date ?? firstOpen?.date ?? upcoming[0]?.date ?? today;
+  const [format, setFormat] = useState<Format>(planSlot(initialDate, settings)?.format ?? 'reel');
+  const [date, setDate] = useState(initialDate);
   const [idea, setIdea] = useState('');
   const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? '');
   const [busy, setBusy] = useState(false);
@@ -54,9 +55,10 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     if (target?.date) setDate(target.date);
     if (target?.remakeOf) setRemakeOf(target.remakeOf);
     // A draft from "Plan my week" opens here for review: its package, caption and ask come with it.
-    const draft = target?.date ? live.find((p) => p.date === target.date && p.format === 'reel' && p.status === 'idea' && p.pkg) : undefined;
+    if (target?.date) setFormat(planSlot(target.date, settings)?.format ?? 'reel');
+    const draft = target?.date ? live.find((p) => p.date === target.date && p.format !== 'story' && p.status === 'idea' && p.pkg) : undefined;
     if (draft?.pkg) {
-      setFormat('reel');
+      setFormat(draft.format);
       setPkg(draft.pkg);
       setCaption(draft.caption ?? '');
       setIdea(draft.idea ?? '');
@@ -68,7 +70,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
   const slot = upcoming.find((u) => u.date === date);
   const hashtags = hashtagsFor(date, settings);
-  const existing = live.find((p) => p.date === date && p.format === format);
+  // One feed post a day: a carousel or image on a reel day replaces the reel. Story frames are separate.
+  const existing = hasCaption(format) ? feedPost(date) : live.find((p) => p.date === date && p.format === 'story');
 
   // Alternate the ask: whichever was used less in the last 14 days (a reviewed draft keeps its own)
   const askKey: AskKey = draftAsk ?? nextAsk(live, today);
@@ -86,7 +89,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     try {
       const out = await createPackage(req);
       setPkg(out);
-      setCaption(out.kind === 'reel' ? composeCaption(out.caption, settings, hashtags, yearOf(date)) : '');
+      setCaption(out.kind !== 'story' ? composeCaption(out.caption, settings, hashtags, yearOf(date)) : '');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -101,19 +104,20 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
   async function save() {
     if (!pkg) return;
-    const firstLine = format === 'reel' ? caption.split('\n').find((l) => l.trim())?.trim() : idea || 'Story frames';
+    const feed = hasCaption(format);
+    const firstLine = feed ? caption.split('\n').find((l) => l.trim())?.trim() : idea || 'Story frames';
     await upsertPost({
       id: existing?.id ?? newId(),
       date,
       time: slot?.time ?? '07:00',
       format,
-      theme: slot?.theme ?? 'Story',
-      status: format === 'reel' && fails ? 'idea' : 'ready',
+      theme: slot?.theme ?? (feed ? 'Feed post' : 'Story'),
+      status: feed && fails ? 'idea' : 'ready',
       idea: idea || undefined,
       firstLine,
-      caption: format === 'reel' ? caption : undefined,
-      ask: format === 'reel' ? askKey : undefined,
-      hashtags: format === 'reel' ? hashtags : undefined,
+      caption: feed ? caption : undefined,
+      ask: feed ? askKey : undefined,
+      hashtags: feed ? hashtags : undefined,
       pkg,
     });
     setPkg(null);
@@ -127,8 +131,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="Format" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1">
-        {(['reel', 'story'] as Format[]).map((f) => (
+      <div role="group" aria-label="Format" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-card p-1">
+        {(['reel', 'image', 'carousel', 'story'] as Format[]).map((f) => (
           <button
             key={f}
             type="button"
@@ -146,20 +150,24 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
       <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1">
         {upcoming.slice(0, 7).map((u) => {
-          const p = live.find((x) => x.date === u.date && x.format === 'reel');
+          const p = feedPost(u.date);
           return (
             <button
               key={u.date}
               type="button"
               aria-pressed={date === u.date}
+              aria-label={`${shortLabel(u.date)}, ${u.format === 'image' ? 'image day' : 'reel day'}`}
               onClick={() => {
                 setDate(u.date);
+                // Story stays story; otherwise follow the day's plan (image Thursdays default to Image).
+                setFormat((f) => (f === 'story' ? f : u.format));
                 setDraftAsk(null);
                 setDraftId(null);
               }}
               className={`shrink-0 min-h-11 rounded-xl border px-3 text-[13px] ${date === u.date ? 'border-accent bg-raised font-semibold' : 'border-line text-muted'}`}
             >
               {shortLabel(u.date).slice(0, 6)}
+              {u.format === 'image' ? ' · img' : ''}
               {p && (p.status === 'ready' || p.status === 'posted') ? ' ✓' : ''}
             </button>
           );
@@ -177,10 +185,12 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           id="idea"
           value={idea}
           onChange={(e) => setIdea(e.target.value)}
-          placeholder={format === 'reel' ? 'e.g. rain on the window, soft start' : 'e.g. poll: coffee or tea?'}
+          placeholder={
+            format === 'story' ? 'e.g. poll: coffee or tea?' : format === 'carousel' ? 'e.g. five small things for a heavy morning' : 'e.g. rain on the window, soft start'
+          }
           className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm"
         />
-        {format === 'reel' && (
+        {hasCaption(format) && (
           <>
             <label className="text-xs text-muted" htmlFor="remake">
               Remake of a past post (optional)
@@ -203,7 +213,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           existing &&
           existing.status !== 'empty' && (
             <p className="m-0 text-xs text-warn">
-              This day already has {existing.status === 'idea' ? (existing.pkg ? 'a draft' : 'an idea') : `a ${existing.status}`} {format}; saving replaces it.
+              This day already has {existing.status === 'idea' ? (existing.pkg ? 'a draft' : 'an idea') : `a ${existing.status}`} {existing.format}; saving replaces it.
             </p>
           )
         )}
@@ -215,10 +225,10 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
       {pkg && (
         <>
-          {format === 'reel' && <CheckPanel results={results} text={caption} onFix={setCaption} />}
-          <PackageView pkg={pkg} caption={format === 'reel' ? caption : undefined} onCaptionChange={setCaption} onPickHook={pickHook} />
+          {hasCaption(format) && <CheckPanel results={results} text={caption} onFix={setCaption} />}
+          <PackageView pkg={pkg} caption={hasCaption(format) ? caption : undefined} onCaptionChange={setCaption} onPickHook={pickHook} />
           <Button variant="primary" onClick={save}>
-            {format === 'reel' && fails ? 'Save as idea (fix the caption to make it Ready)' : `Save to Plan · ${shortLabel(date)}`}
+            {hasCaption(format) && fails ? 'Save as idea (fix the caption to make it Ready)' : `Save to Plan · ${shortLabel(date)}`}
           </Button>
         </>
       )}

@@ -107,7 +107,7 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
         id: `ig-${m.id}`,
         date,
         time,
-        format: m.product_type === 'REELS' || m.media_type === 'VIDEO' ? 'reel' : 'image',
+        format: m.product_type === 'REELS' || m.media_type === 'VIDEO' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : 'image',
         theme: 'Untagged',
         status: 'posted',
         firstLine: m.first_line ?? undefined,

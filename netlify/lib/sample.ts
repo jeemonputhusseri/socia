@@ -1,4 +1,4 @@
-import type { ReelPackage, StoryPackage } from '../../src/contracts';
+import type { CarouselPackage, ImagePackage, ReelPackage, StoryPackage } from '../../src/contracts';
 
 /** Returned when MOCK_AI=1, so the app can be built and tried without a Gemini key.
  *  Based on Sunday's planned "smile + flowers" reel. */
@@ -31,6 +31,47 @@ export const sampleReel: ReelPackage = {
   caption:
     "Smile. The little things are waiting for you today.\n\nA warm cup. Flowers that opened without asking anyone. The quiet before the house wakes up, and a little joy in it 🌸\n\nGood morning. Wishing you a calm, gentle Sunday ☀️\n\nSave this for a morning you need it 🤍",
   storyNote: 'Reshare the reel to Stories at 7:05am with no sticker; Sunday is a minimum day.',
+};
+
+const NEGATIVE = 'text, words, letters, captions, logo, watermark, signature, people, hands, faces, oversaturated, cartoon';
+
+export const sampleImage: ImagePackage = {
+  kind: 'image',
+  hooks: [
+    { line: 'Slow mornings are a quiet kind of luck. Keep yours.', why: 'Calm theme, a picture to see, speaks to you.', formula: 'Small joy' },
+    { line: "You don't need a perfect morning. You need a kind one.", why: 'Gentle permission, reader-first.', formula: 'Permission' },
+    { line: 'Nobody tells you that rest is part of the work.', why: 'A soft truth, short.', formula: 'Nobody tells you' },
+  ],
+  imageType: 'A cup of tea by a rainy window, soft grey light',
+  textOnImage: 'Slow mornings are a quiet kind of luck. Keep yours.',
+  placement: 'Upper third, centred, large, white text with a soft shadow',
+  prompt:
+    'Portrait 4:5 photo, 1080x1350. A white cup of tea on a wooden windowsill, rain drops on the glass, soft grey morning light, calm and cosy, natural colours, shallow depth of field. The upper third is plain, out-of-focus window light with empty space for text. No people, no hands, no text, no letters, no logos, no watermark.',
+  negativePrompt: NEGATIVE,
+  pexels: ['tea rainy window', 'cosy morning window rain', 'cup windowsill rain'],
+  caption:
+    "Slow mornings are a quiet kind of luck. Keep yours.\n\nRain on the glass, a warm cup, nowhere to be for ten more minutes. That kind of calm counts as something good 🌿\n\nGood morning. Wishing you a gentle Thursday ☀️\n\nSend this to someone who needs a slower start today 🤍",
+};
+
+export const sampleCarousel: CarouselPackage = {
+  kind: 'carousel',
+  hooks: [
+    { line: 'Five small things that make a hard morning softer.', why: 'Promise of a short, kind list.', formula: 'The kindest' },
+    { line: "You don't have to fix the whole day. Start here.", why: 'Permission, invites the swipe.', formula: 'Permission' },
+    { line: 'Nobody tells you how much a slow start can change.', why: 'Soft truth, curiosity.', formula: 'Nobody tells you' },
+  ],
+  slides: [
+    { n: 1, imageType: 'Sunrise through a window, empty sill', text: 'Five small things that make a hard morning softer.', prompt: 'Portrait 4:5 photo. Soft sunrise light through a window, an empty wooden sill, warm and calm. The upper half is plain light for text. No people, no hands, no text.' },
+    { n: 2, imageType: 'A glass of water on a table', text: 'Drink a glass of water before your phone.', prompt: 'Portrait 4:5 photo. A clear glass of water on a light wooden table, morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 3, imageType: 'An open window with a light curtain', text: 'Open a window. Let the day in slowly.', prompt: 'Portrait 4:5 photo. An open window with a sheer curtain moving, soft light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 4, imageType: 'Steam rising from a cup', text: 'Make your coffee like it matters. It does.', prompt: 'Portrait 4:5 photo. Steam rising from a coffee cup, warm morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 5, imageType: 'A small plant on a sill', text: 'Water something small. Watch it hold on.', prompt: 'Portrait 4:5 photo. A small green plant on a sunny windowsill, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 6, imageType: 'Soft flowers in a jar', text: 'Save this for the next heavy morning 🤍', prompt: 'Portrait 4:5 photo. Soft pink flowers in a glass jar, morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+  ],
+  negativePrompt: NEGATIVE,
+  pexels: ['morning window light', 'coffee steam morning', 'flowers jar windowsill'],
+  caption:
+    "Five small things that make a hard morning softer.\n\nNone of them fix everything. They just make the first hour kinder, and sometimes that is enough 🌸\n\nGood morning. Wishing you a gentle Saturday ☀️\n\nSave this for the next heavy morning 🤍",
 };
 
 export const sampleStory: StoryPackage = {

@@ -75,6 +75,46 @@ export function PackageView({
         <p className="m-0 text-xs text-muted">Hook score checks length, opening, a picture to see and speaking to "you". It isn't a view predictor; Numbers is.</p>
       </Card>
 
+      {pkg.kind === 'image' && (
+        <Card>
+          <CardHeader title="The photo · 4:5" right={<CopyButton text={pkg.prompt} label="Copy prompt" />} />
+          <p className="m-0 text-sm">{pkg.imageType}</p>
+          <div className="rounded-xl border border-line bg-raised p-3 flex flex-col gap-1">
+            <div className="flex items-start gap-2">
+              <span className="flex-1 text-sm font-semibold">{pkg.textOnImage}</span>
+              <CopyButton text={pkg.textOnImage} label="Copy text" />
+            </div>
+            <span className="text-xs text-muted">Text on the photo · you add it · {pkg.placement}</span>
+          </div>
+          <p className="m-0 text-[13px] leading-relaxed text-ink-soft">{pkg.prompt}</p>
+        </Card>
+      )}
+
+      {pkg.kind === 'carousel' && (
+        <Card>
+          <CardHeader title={`Slides · ${pkg.slides.length} at 4:5 · you add the text`} />
+          <ol className="m-0 p-0 list-none flex flex-col gap-3">
+            {pkg.slides.map((s) => (
+              <li key={s.n} className="rounded-xl border border-line p-3 flex flex-col gap-1.5">
+                <div className="flex items-start gap-2">
+                  <span className="w-6 h-6 shrink-0 rounded-md bg-raised text-xs flex items-center justify-center font-semibold">{s.n}</span>
+                  <span className={`flex-1 text-sm ${s.n === 1 ? 'font-semibold' : ''}`}>{s.text}</span>
+                  <CopyButton text={s.text} label="Copy text" />
+                </div>
+                <div className="text-xs text-muted">{s.imageType}</div>
+                <div className="flex items-start gap-2">
+                  <p className="m-0 flex-1 text-[13px] leading-relaxed text-ink-soft">{s.prompt}</p>
+                  <CopyButton text={s.prompt} label="Copy prompt" />
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="m-0 text-xs text-muted">Slide 1 is the cover. Keep the photos in one light and palette so it reads as one piece.</p>
+        </Card>
+      )}
+
+      {pkg.kind === 'reel' && (
+      <>
       <Card>
         <CardHeader title="On-screen text · you add it" />
         {pkg.cards.map((c, i) => (
@@ -108,6 +148,8 @@ export function PackageView({
           <p className="m-0 text-[13px] leading-relaxed text-ink-soft">{p.prompt}</p>
         </Card>
       ))}
+      </>
+      )}
 
       <Card>
         <CardHeader title="Negative prompt" right={<CopyButton text={pkg.negativePrompt} />} />
@@ -128,7 +170,7 @@ export function PackageView({
             rows={14}
             className="w-full rounded-xl border border-line bg-ground p-3 text-[13px] leading-relaxed"
           />
-          <p className="m-0 text-xs text-muted">{pkg.storyNote}</p>
+          {pkg.kind === 'reel' && <p className="m-0 text-xs text-muted">{pkg.storyNote}</p>}
         </Card>
       )}
     </div>

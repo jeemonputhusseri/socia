@@ -20,7 +20,7 @@ export interface Post {
   id: string;
   date: string; // YYYY-MM-DD, IST
   time: string; // HH:MM
-  format: 'reel' | 'story' | 'image';
+  format: 'reel' | 'image' | 'carousel' | 'story';
   theme: string;
   status: PostStatus;
   idea?: string;
