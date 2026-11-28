@@ -73,7 +73,14 @@ export default function App() {
         ) : tab === 'check' ? (
           <CheckTab settings={settings} />
         ) : tab === 'numbers' ? (
-          <NumbersTab />
+          <NumbersTab
+            posts={posts}
+            settings={settings}
+            onRemake={(remakeOf) => {
+              setTarget({ remakeOf });
+              setTab('create');
+            }}
+          />
         ) : (
           <LogTab
             posts={posts}

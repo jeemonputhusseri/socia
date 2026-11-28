@@ -89,6 +89,7 @@ function reelPrompt(b: CreateRequest): string {
     "The caption's first line must equal hooks[0].line.",
     '',
     b.recentFirstLines.length ? `Do not repeat or closely echo these recent first lines:\n- ${b.recentFirstLines.join('\n- ')}` : '',
+    b.insights?.length ? `What has beaten this page's usual lately (lean toward it, but never copy a past post):\n- ${b.insights.join('\n- ')}` : '',
     '',
     'Video: the creator adds all text, so every video prompt must produce a text-free clip with no people and no hands.',
     `Video prompt template: ${b.promptTemplate}`,

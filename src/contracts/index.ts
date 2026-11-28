@@ -23,6 +23,8 @@ export const CreateRequest = z.object({
   signOff: z.array(z.string()),
   avoid: z.array(z.string()),
   recentFirstLines: z.array(z.string()).max(30),
+  /** Plain sentences from Numbers about what has beaten the usual lately. */
+  insights: z.array(z.string().max(200)).max(6).optional(),
   promptTemplate: z.string().max(3000),
   negativePrompt: z.string().max(1000),
 });

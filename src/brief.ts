@@ -1,7 +1,8 @@
 import type { CreateRequest } from './contracts';
 import type { Post } from './db';
 import type { DayKey, Settings, Slot } from './settings';
-import { daysBetween, WEEKDAYS, weekdayOf } from './dates';
+import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
+import { winningInsights } from './analytics';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
 
@@ -61,6 +62,7 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     signOff: settings.signOff,
     avoid: [...settings.bannedEmoji, ...settings.stockPhrases],
     recentFirstLines: [...recent, ...extraFirstLines].slice(-30),
+    insights: winningInsights(posts, todayIST()),
     promptTemplate: settings.promptTemplate,
     negativePrompt: settings.negativePrompt,
   };

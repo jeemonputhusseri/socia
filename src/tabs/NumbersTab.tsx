@@ -1,14 +1,197 @@
-import { Card, CardHeader } from '../ui';
+import { useEffect, useMemo, useState } from 'react';
+import { Badge, Button, Card, CardHeader } from '../ui';
+import type { Post } from '../db';
+import type { Settings } from '../settings';
+import { shortLabel, todayIST } from '../dates';
+import { getPasscode } from '../api';
+import { compact, syncStats, type StatsResponse } from '../stats';
+import { comparisons, followerSeries, insights, measured, overview, rangeStart, topAndBottom, type Measured } from '../analytics';
+import { FollowerLine, ViewsBars } from '../components/Charts';
 
-export function NumbersTab() {
+const RANGES = [7, 30, 90] as const;
+type Range = (typeof RANGES)[number];
+
+interface Props {
+  posts: Post[];
+  settings: Settings;
+  onRemake: (firstLine: string) => void;
+}
+
+export function NumbersTab({ posts, settings, onRemake }: Props) {
+  const today = todayIST();
+  const [range, setRange] = useState<Range>(30);
+  const [stats, setStats] = useState<StatsResponse | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!getPasscode()) {
+      setError('Set the server passcode in Settings to see your numbers.');
+      setLoading(false);
+      return;
+    }
+    syncStats()
+      .then(setStats)
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const from = rangeStart(today, range);
+  const live = useMemo(() => posts.filter((p) => !p.deleted_at), [posts]);
+  const items = useMemo(() => measured(live, from, today), [live, from, today]);
+  const ov = overview(items, live, stats?.account ?? [], settings, from, today);
+  const comps = useMemo(() => comparisons(items), [items]);
+  const cards = insights(comps);
+  const { top, bottom } = topAndBottom(items);
+  const usual = ov.medianViews;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="group" aria-label="Period" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1">
+        {RANGES.map((r) => (
+          <button
+            key={r}
+            type="button"
+            aria-pressed={range === r}
+            onClick={() => setRange(r)}
+            className={`min-h-10 rounded-lg text-sm ${range === r ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
+          >
+            Last {r} days
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <Card>
+          <p className="m-0 text-sm text-bad">{error}</p>
+        </Card>
+      )}
+      {loading && !items.length && <p className="m-0 text-sm text-muted">Loading your numbers…</p>}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Tile
+          label="Followers"
+          value={ov.followers != null ? compact(ov.followers) : '–'}
+          delta={ov.followerChange != null ? `${ov.followerChange >= 0 ? '+' : ''}${ov.followerChange.toLocaleString('en-IN')} in ${range} days` : 'Change shows from tomorrow'}
+          tone={ov.followerChange == null ? 'muted' : ov.followerChange >= 0 ? 'good' : 'bad'}
+        />
+        <Tile label="Views" value={compact(ov.totalViews)} delta={usual != null ? `usual ${compact(usual)} per post` : 'No posts with numbers yet'} tone="muted" />
+        <Tile
+          label="Shares per 100 reached"
+          value={ov.sharesPer100 != null ? ov.sharesPer100.toFixed(1) : '–'}
+          delta={ov.savesPer100 != null ? `saves ${ov.savesPer100.toFixed(1)} per 100` : 'median per post'}
+          tone="muted"
+        />
+        <Tile label="Posts" value={`${ov.posts} of ${ov.planned}`} delta="made of planned slots" tone={ov.posts >= ov.planned ? 'good' : 'muted'} />
+      </div>
+
+      <Card>
+        <CardHeader title="Followers" />
+        <FollowerLine points={followerSeries(stats?.account ?? [], from, today)} />
+      </Card>
+
+      <Card>
+        <CardHeader title="Views per post" />
+        <ViewsBars data={items.map((m) => ({ date: m.post.date, views: m.views, firstLine: m.post.firstLine }))} usual={usual} />
+        <p className="m-0 text-xs text-muted">The line is your usual: the median views of the posts in this period.</p>
+      </Card>
+
+      {cards.length > 0 && (
+        <Card>
+          <CardHeader title="What stands out" />
+          <ul className="m-0 p-0 list-none flex flex-col gap-2">
+            {cards.map((c) => (
+              <li key={c.text} className="flex items-start gap-2 text-sm leading-snug">
+                <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${c.tone === 'good' ? 'bg-good' : 'bg-warn'}`} aria-hidden="true" />
+                {c.text}
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 text-xs text-muted">Create leans toward the strong ones from your last 90 days.</p>
+        </Card>
+      )}
+
+      {items.length > 0 && (
+        <>
+          <PostList title={`Top ${top.length}`} items={top} usual={usual} onRemake={onRemake} />
+          {bottom.length > 0 && <PostList title={`Bottom ${bottom.length}`} items={bottom} usual={usual} />}
+        </>
+      )}
+
+      <h2 className="m-0 mt-1 font-display text-base">What works</h2>
+      {comps.map((c) => (
+        <Card key={c.title}>
+          <CardHeader title={c.title} right={<span className="text-xs text-muted">{c.note}</span>} />
+          {c.groups.length === 0 ? (
+            <p className="m-0 text-sm text-muted">No posts to compare yet.</p>
+          ) : (
+            <>
+              <ul className="m-0 p-0 list-none flex flex-col">
+                {c.groups.map((g) => (
+                  <li key={g.label} className="flex items-center gap-3 py-1.5 border-b border-line last:border-0 text-[13px]">
+                    <span className="flex-1 min-w-0 leading-snug">{g.label}</span>
+                    <span className="text-muted tabular-nums w-14 text-right">{g.n} post{g.n === 1 ? '' : 's'}</span>
+                    <span className="tabular-nums w-14 text-right">{g.medianViews != null ? compact(g.medianViews) : '–'}</span>
+                    <span className="w-14 text-right">
+                      {g.enough && g.lift != null && c.ready ? <Badge tone={g.lift >= 1.2 ? 'good' : g.lift <= 0.8 ? 'warn' : 'neutral'}>{g.lift.toFixed(1)}×</Badge> : <span className="text-muted">–</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="m-0 text-xs text-muted">
+                Median views per post{c.ready ? ', and how that compares with your usual.' : '. Too few to tell yet: each side needs at least 5 posts in this period.'}
+              </p>
+            </>
+          )}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function Tile({ label, value, delta, tone }: { label: string; value: string; delta: string; tone: 'good' | 'bad' | 'muted' }) {
+  return (
+    <div className="rounded-2xl border border-line bg-card p-3 flex flex-col gap-0.5 min-w-0">
+      <div className="text-xs text-muted">{label}</div>
+      <div className="font-display text-2xl font-semibold leading-tight">{value}</div>
+      <div className={`text-xs ${tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-muted'}`}>{delta}</div>
+    </div>
+  );
+}
+
+function PostList({ title, items, usual, onRemake }: { title: string; items: Measured[]; usual: number | null; onRemake?: (l: string) => void }) {
   return (
     <Card>
-      <CardHeader title="Numbers" />
-      <p className="m-0 text-sm text-ink-soft leading-relaxed">
-        Numbers arrive in the next build step (MVP weekend 2): a 6:00am job pulls your posts and insights from Instagram, backfills your history, and
-        works out each post against your usual, shares and saves per 100 reach, and the theme and Send vs Save comparisons.
-      </p>
-      <p className="m-0 text-xs text-muted">Until then, Log keeps every post you make here.</p>
+      <CardHeader title={title} />
+      <ol className="m-0 p-0 list-none flex flex-col">
+        {items.map((m) => (
+          <li key={m.post.id} className="py-2 border-b border-line last:border-0 flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+              <span>
+                {shortLabel(m.post.date)} · {m.post.theme}
+              </span>
+              {usual ? <span className="tabular-nums">{(m.views / usual).toFixed(1)}× usual</span> : null}
+            </div>
+            <div className="text-sm leading-snug">{m.post.firstLine ?? '(no first line)'}</div>
+            <div className="flex items-center gap-3 text-xs text-muted">
+              <span>
+                <strong className="text-ink font-semibold">{compact(m.views)}</strong> views
+              </span>
+              <span>
+                <strong className="text-ink font-semibold">{compact(m.shares)}</strong> shares
+              </span>
+              <span>
+                <strong className="text-ink font-semibold">{compact(m.saves)}</strong> saves
+              </span>
+              {onRemake && m.post.firstLine && (
+                <Button className="ml-auto min-h-8 px-3 text-xs" onClick={() => onRemake(m.post.firstLine!)}>
+                  Remake
+                </Button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
     </Card>
   );
 }
