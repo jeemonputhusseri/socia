@@ -94,7 +94,8 @@ export default defineConfig(({ mode }) => {
             { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
-        workbox: { navigateFallbackDenylist: [/^\/api\//] },
+        // push-sw.js adds the notification handlers to the generated service worker.
+        workbox: { navigateFallbackDenylist: [/^\/api\//], importScripts: ['push-sw.js'] },
       }),
     ],
     test: { environment: 'node' },

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { LogOut, RefreshCw, X } from 'lucide-react';
+import { Bell, BellOff, LogOut, RefreshCw, X } from 'lucide-react';
+import { disablePush, enablePush, pushState, sendTest, type PushState } from './push';
+import { defaultSettings } from './settings';
 import { Badge, Button, Card, CardHeader } from './ui';
 import { canCallServer, getPasscode, setPasscode } from './api';
 import { sendCode, signInWithGoogle, signOut, supabase, useSession, verifyCode } from './supabase';
@@ -142,6 +144,95 @@ function AccountCard() {
   );
 }
 
+const REMINDERS: { key: keyof Settings['notify']; label: string }[] = [
+  { key: 'today', label: "6:15am · today's post: Ready, a draft waiting, or empty" },
+  { key: 'tomorrow', label: "9:00pm · tomorrow's slot is still empty" },
+  { key: 'sunday', label: 'Sunday 6:00pm · Plan my week' },
+  { key: 'comments', label: '8:00 and 9:00pm · check comments after an evening post' },
+];
+
+function NotificationsCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {
+  const session = useSession();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const prefs = { ...defaultSettings.notify, ...(draft.notify ?? {}) };
+
+  useEffect(() => {
+    pushState().then(setState);
+  }, []);
+
+  const act = (fn: () => Promise<void>) => async () => {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setState(await pushState());
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader title="Notifications" right={state === 'on' ? <Badge tone="good">On here</Badge> : undefined} />
+      {state === 'unsupported' && <p className="m-0 text-sm text-muted">This browser can't receive notifications from a web app. Install Socia on your phone and open it from the home screen.</p>}
+      {state === 'blocked' && <p className="m-0 text-sm text-bad">Notifications are blocked for this site. Allow them in the browser's site settings, then come back.</p>}
+      {!session && state !== 'unsupported' && <p className="m-0 text-sm text-muted">Sign in first: reminders follow your synced plan.</p>}
+      {session && (state === 'off' || state === 'on') && (
+        <div className="flex gap-2">
+          {state === 'off' ? (
+            <Button
+              variant="primary"
+              className="flex-1"
+              disabled={busy}
+              onClick={act(async () => {
+                await enablePush();
+                setMessage('Notifications are on for this device.');
+              })}
+            >
+              <Bell size={16} aria-hidden="true" />
+              Turn on for this device
+            </Button>
+          ) : (
+            <>
+              <Button
+                className="flex-1"
+                disabled={busy}
+                onClick={act(async () => {
+                  const r = await sendTest();
+                  setMessage(r.sent ? `Test sent to ${r.sent} device${r.sent > 1 ? 's' : ''}.` : 'No device received it. Turn notifications off and on again.');
+                })}
+              >
+                Send a test
+              </Button>
+              <Button variant="quiet" disabled={busy} onClick={act(disablePush)}>
+                <BellOff size={16} aria-hidden="true" />
+                Turn off here
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      <fieldset className="m-0 p-0 border-0 flex flex-col gap-1">
+        <legend className="text-xs text-muted mb-1">Which reminders (India time). Save settings to apply.</legend>
+        {REMINDERS.map((r) => (
+          <label key={r.key} className="flex items-center gap-3 min-h-10 text-[13px]">
+            <input type="checkbox" checked={prefs[r.key]} onChange={(e) => setDraft({ ...draft, notify: { ...prefs, [r.key]: e.target.checked } })} />
+            {r.label}
+          </label>
+        ))}
+      </fieldset>
+      {message && <p className="m-0 text-xs text-good">{message}</p>}
+      {error && <p className="m-0 text-xs text-bad">{error}</p>}
+    </Card>
+  );
+}
+
 function InstagramCard() {
   const session = useSession();
   const [stats, setStats] = useState<StatsResponse | null>(null);
@@ -262,6 +353,8 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
           <input id="passcode" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm" />
         </Card>
       )}
+
+      <NotificationsCard draft={draft} setDraft={setDraft} />
 
       <InstagramCard />
 

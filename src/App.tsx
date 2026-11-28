@@ -23,8 +23,23 @@ const TABS: { id: Tab; label: string; Icon: typeof CalendarDays }[] = [
   { id: 'log', label: 'Log', Icon: ListOrdered },
 ];
 
+/** A tapped notification opens "/?tab=create" etc.; read it once, then tidy the address bar. */
+function tabFromUrl(): Tab {
+  try {
+    const url = new URL(window.location.href);
+    const t = url.searchParams.get('tab');
+    if (t) {
+      url.searchParams.delete('tab');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    return TABS.some((x) => x.id === t) ? (t as Tab) : 'plan';
+  } catch {
+    return 'plan';
+  }
+}
+
 export default function App() {
-  const [tab, setTab] = useState<Tab>('plan');
+  const [tab, setTab] = useState<Tab>(tabFromUrl);
   const [target, setTarget] = useState<{ date?: string; remakeOf?: string } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useLiveQuery(getSettings, []);

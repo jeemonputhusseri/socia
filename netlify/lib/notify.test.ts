@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { messagesFor, slotForIstTime } from './notify';
+import { defaultSettings } from '../../src/settings';
+import type { Post } from '../../src/db';
+import type { CreateResponse } from '../../src/contracts';
+
+const pkg = { kind: 'story', frames: [{ type: 'plain', image: 'x', placement: 'y' }] } as CreateResponse;
+const post = (p: Partial<Post> & Pick<Post, 'date'>): Post => ({
+  id: `${p.date}-${p.format ?? 'reel'}-${p.time ?? '07:00'}`,
+  time: '07:00',
+  format: 'reel',
+  theme: 'x',
+  status: 'ready',
+  created_at: '',
+  updated_at: '',
+  deleted_at: null,
+  ...p,
+});
+
+const MON = '2026-11-30'; // reel slot, 07:00
+const titles = (...args: Parameters<typeof messagesFor>) => messagesFor(...args).map((m) => m.title);
+
+describe('slotForIstTime', () => {
+  it('maps the four scheduled runs, Sunday only at 6pm', () => {
+    expect(slotForIstTime(6, 15, 1)).toBe('morning');
+    expect(slotForIstTime(18, 0, 0)).toBe('sunday');
+    expect(slotForIstTime(18, 0, 3)).toBeNull();
+    expect(slotForIstTime(20, 0, 3)).toBe('evening8');
+    expect(slotForIstTime(21, 0, 3)).toBe('evening9');
+  });
+});
+
+describe('6:15am', () => {
+  it('says Ready with the first line, or that a draft waits, or that the slot is empty', () => {
+    expect(messagesFor('morning', MON, [post({ date: MON, firstLine: 'Hello world line' })], null)[0]).toMatchObject({ title: "Today's reel is Ready · 07:00", body: 'Hello world line' });
+    expect(titles('morning', MON, [post({ date: MON, status: 'idea', pkg })], null)).toEqual(["Today's draft is waiting · 07:00"]);
+    expect(titles('morning', MON, [], null)).toEqual(["Today's slot is empty · 07:00"]);
+  });
+  it('stays quiet on rest days, after posting, or when switched off', () => {
+    expect(messagesFor('morning', '2026-12-01', [], null)).toEqual([]); // Tuesday: rest
+    expect(messagesFor('morning', MON, [post({ date: MON, status: 'posted' })], null)).toEqual([]);
+    expect(messagesFor('morning', MON, [], { notify: { ...defaultSettings.notify, today: false } })).toEqual([]);
+  });
+});
+
+describe('Sunday 6pm', () => {
+  it("counts next week's open reels and stickers", () => {
+    const sun = '2026-11-29';
+    expect(messagesFor('sunday', sun, [], null)[0].body).toBe('Next week has 5 reels and 3 story stickers open. One tap writes the drafts.');
+    const planned = ['2026-11-30', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'].map((date) => post({ date }));
+    const stories = ['2026-11-30', '2026-12-02', '2026-12-04'].map((date) => post({ date, format: 'story', pkg }));
+    expect(messagesFor('sunday', sun, [...planned, ...stories], null)).toEqual([]);
+  });
+});
+
+describe('evenings', () => {
+  it('reminds about comments only after an evening post', () => {
+    expect(titles('evening8', MON, [post({ date: MON, time: '19:30', status: 'posted' })], null)).toEqual(['Check comments on tonight’s post']);
+    expect(titles('evening8', MON, [post({ date: MON, time: '07:00', status: 'posted' })], null)).toEqual([]);
+  });
+  it("at 9pm, flags tomorrow's empty slot or unreviewed draft", () => {
+    const sun = '2026-11-29';
+    expect(titles('evening9', sun, [], null)).toEqual(["Tomorrow's slot is still empty"]);
+    expect(titles('evening9', sun, [post({ date: MON, status: 'idea', pkg })], null)).toEqual(["Tomorrow's draft isn't Ready yet"]);
+    expect(titles('evening9', sun, [post({ date: MON })], null)).toEqual([]);
+    expect(titles('evening9', '2026-11-30', [], null)).toEqual([]); // Tuesday is a rest day
+  });
+});

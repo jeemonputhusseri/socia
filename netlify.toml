@@ -6,6 +6,8 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+  # Shipped as a normal package, not bundled: its dependencies load Node built-ins dynamically.
+  external_node_modules = ["web-push"]
 
 [[redirects]]
   from = "/*"

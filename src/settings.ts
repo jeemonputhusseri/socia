@@ -29,6 +29,15 @@ export interface Settings {
   promptTemplate: string;
   negativePrompt: string;
   limits: { firstLineMin: number; firstLineMax: number; emojiMin: number; emojiMax: number; variationMin: number };
+  /** Which reminders to send (India time): 6:15am today, 9pm tomorrow, Sunday 6pm, 8pm and 9pm comments. */
+  notify: NotifyPrefs;
+}
+
+export interface NotifyPrefs {
+  today: boolean;
+  tomorrow: boolean;
+  sunday: boolean;
+  comments: boolean;
 }
 
 export const defaultSettings: Settings = {
@@ -86,6 +95,7 @@ export const defaultSettings: Settings = {
   negativePrompt:
     'text, words, letters, captions, subtitles, logo, watermark, signature, people, hands, faces, fast motion, shaky camera, oversaturated, cartoon',
   limits: { firstLineMin: 40, firstLineMax: 80, emojiMin: 2, emojiMax: 6, variationMin: 0.55 },
+  notify: { today: true, tomorrow: true, sunday: true, comments: true },
 };
 
 export function setForDay(settings: Settings, weekday: number): string[] {
