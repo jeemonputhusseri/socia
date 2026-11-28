@@ -44,10 +44,18 @@ export function useSession(): Session | null {
 
 /* ---------- sign-in ---------- */
 
-/** Sends a 6-digit code. New accounts can't be created: only the owner's existing account works. */
+/**
+ * Emails a sign-in link (Supabase's default email), or a 6-digit code if the email template has
+ * been changed to show {{ .Token }} (that needs custom SMTP). On Android and Chrome desktop the
+ * installed app shares sign-in with the browser, so tapping the link signs the app in too.
+ * New accounts can't be created: only the owner's existing account works.
+ */
 export async function sendCode(email: string): Promise<void> {
   if (!supabase) throw new Error('Login is not set up yet.');
-  const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim(),
+    options: { shouldCreateUser: false, emailRedirectTo: window.location.origin },
+  });
   if (error) throw new Error(/signups? not allowed|not found/i.test(error.message) ? 'That email has no account here.' : error.message);
 }
 

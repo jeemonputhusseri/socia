@@ -83,7 +83,7 @@ function AccountCard() {
       </Button>
       <div className="flex items-center gap-2 text-xs text-muted">
         <span className="flex-1 h-px bg-line" />
-        or a code by email
+        or by email
         <span className="flex-1 h-px bg-line" />
       </div>
       <label htmlFor="login-email" className="sr-only">
@@ -101,8 +101,12 @@ function AccountCard() {
       />
       {sent && (
         <>
+          <p className="m-0 text-sm text-ink-soft" aria-live="polite">
+            Check your email and tap <strong>Log In</strong>. It opens Socia signed in; come back here if it opened in Chrome. If the email shows a code instead,
+            type it below.
+          </p>
           <label htmlFor="login-code" className="text-xs text-muted">
-            The 6-digit code from the email
+            Code (only if your email shows one)
           </label>
           <input
             id="login-code"
@@ -125,7 +129,7 @@ function AccountCard() {
             setSent(true);
           })}
         >
-          {sent ? 'Send a new code' : 'Send code'}
+          {sent ? 'Send again' : 'Email me a sign-in link'}
         </Button>
         {sent && (
           <Button className="flex-1" variant="primary" disabled={busy || code.replace(/\s/g, '').length < 6} onClick={run(() => verifyCode(email, code))}>
