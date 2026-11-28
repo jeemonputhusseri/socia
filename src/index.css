@@ -10,3 +10,9 @@ select {
   font: inherit;
   color: inherit;
 }
+
+/* Netlify injects a fixed "Powered by Netlify" badge (iframe#nl-badge-frame) into the
+   bottom-right corner; on a phone it covers the Check, Numbers and Log tabs. */
+#nl-badge-frame {
+  display: none !important;
+}
