@@ -1,6 +1,7 @@
 import { CreateRequest, ReelPackage, StoryPackage, type CreateResponse } from '../../src/contracts';
 import { sampleReel, sampleStory } from '../lib/sample';
 import { json, passcodeError } from '../lib/http';
+import { FORMULAS } from '../../src/hooks';
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -91,13 +92,17 @@ function reelPrompt(b: CreateRequest): string {
     b.recentFirstLines.length ? `Do not repeat or closely echo these recent first lines:\n- ${b.recentFirstLines.join('\n- ')}` : '',
     b.insights?.length ? `What has beaten this page's usual lately (lean toward it, but never copy a past post):\n- ${b.insights.join('\n- ')}` : '',
     '',
+    'Hook formulas that suit this page. Write the 3 hooks from 3 different formulas, fitted to the theme; never reuse an example word for word:',
+    ...FORMULAS.map((f) => `- ${f.name}: ${f.template} e.g. "${f.example}"`),
+    'A strong hook here is 5 to 12 words, opens on the point (no filler like "So" or "This is"), speaks to "you", and ideally holds something the reader can see.',
+    '',
     'Video: the creator adds all text, so every video prompt must produce a text-free clip with no people and no hands.',
     `Video prompt template: ${b.promptTemplate}`,
     `Negative prompt to return: ${b.negativePrompt}`,
     '',
     'JSON shape:',
     '{"kind":"reel",',
-    ' "hooks":[{"line":"40-80 characters, starts with a word","why":"one short reason"}] (3 options, best first),',
+    ' "hooks":[{"line":"40-80 characters, starts with a word","why":"one short reason","formula":"the formula name it uses"}] (3 options, best first, each from a different formula),',
     ' "cards":[{"from":0,"to":5,"text":"on-screen text"}] (the first card is hooks[0].line; on morning posts the last card is "Good morning!"),',
     ' "shotPlan":{"lengthSec":8,"clips":[{"id":"A","look":"what the clip shows"}],"audio":"soft instrumental suggestion"} (1 clip for 8 seconds, at most 3 clips for 15 seconds),',
     ' "prompts":[{"clip":"A","prompt":"full video generator prompt from the template"}],',

@@ -5,9 +5,9 @@ import type { ReelPackage, StoryPackage } from '../../src/contracts';
 export const sampleReel: ReelPackage = {
   kind: 'reel',
   hooks: [
-    { line: 'Smile. The little things are waiting for you today.', why: 'Joy theme, 51 characters, gentle promise.' },
-    { line: 'A soft morning is still a good morning. Smile.', why: 'Calm reframe, short and warm.' },
-    { line: 'Let today be easy on your heart. Smile a little.', why: 'Reader-first, kind instruction without preaching.' },
+    { line: 'Smile. The little things are waiting for you today.', why: 'Joy theme, 51 characters, gentle promise.', formula: 'Small joy' },
+    { line: 'A soft morning is still a good morning. Smile.', why: 'Calm reframe, short and warm.', formula: 'Gentle flip' },
+    { line: 'Let today be easy on your heart. Smile a little.', why: 'Reader-first, kind instruction without preaching.', formula: 'Morning hope' },
   ],
   cards: [
     { from: 0, to: 5, text: 'Smile. The little things are waiting for you today.' },

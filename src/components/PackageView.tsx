@@ -1,5 +1,9 @@
 import type { CreateResponse } from '../contracts';
-import { Card, CardHeader, CopyButton } from '../ui';
+import { Badge, Card, CardHeader, CopyButton } from '../ui';
+import { scoreHook } from '../hooks';
+import { checkCards } from '../cards';
+
+const verdictTone = { STRONG: 'good', OK: 'neutral', WEAK: 'warn' } as const;
 
 /** Shows a Create package with a Copy button on everything you paste somewhere else. */
 export function PackageView({
@@ -38,17 +42,37 @@ export function PackageView({
     <div className="flex flex-col gap-3">
       <Card>
         <CardHeader title="Hook options" />
-        {pkg.hooks.map((h, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => onPickHook?.(h.line)}
-            className={`text-left rounded-xl border px-3 py-2 min-h-11 ${caption?.startsWith(h.line) ? 'border-accent bg-raised' : 'border-line bg-transparent'}`}
-          >
-            <div className="text-sm font-medium">{h.line}</div>
-            <div className="text-xs text-muted">{h.why}</div>
-          </button>
-        ))}
+        {pkg.hooks.map((h, i) => {
+          const s = scoreHook(h.line);
+          const weakest = s.checks.find((c) => c.name === s.weakest);
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onPickHook?.(h.line)}
+              aria-label={`${h.line}. Hook score ${s.score}, ${s.verdict}`}
+              className={`text-left rounded-xl border px-3 py-2 min-h-11 flex flex-col gap-1 ${caption?.startsWith(h.line) ? 'border-accent bg-raised' : 'border-line bg-transparent'}`}
+            >
+              <div className="flex items-start gap-2">
+                <span className="flex-1 text-sm font-medium">{h.line}</span>
+                <Badge tone={verdictTone[s.verdict]}>
+                  {s.score} {s.verdict.toLowerCase()}
+                </Badge>
+              </div>
+              <div className="text-xs text-muted">
+                {h.formula ? `${h.formula} · ` : ''}
+                {h.why}
+              </div>
+              {s.flags.map((f) => (
+                <div key={f} className="text-xs text-bad">
+                  {f}
+                </div>
+              ))}
+              {!s.flags.length && s.verdict !== 'STRONG' && weakest && <div className="text-xs text-muted">Weakest: {weakest.detail}</div>}
+            </button>
+          );
+        })}
+        <p className="m-0 text-xs text-muted">Hook score checks length, opening, a picture to see and speaking to "you". It isn't a view predictor; Numbers is.</p>
       </Card>
 
       <Card>
@@ -64,6 +88,18 @@ export function PackageView({
         <p className="m-0 text-xs text-muted">
           {pkg.shotPlan.lengthSec}s · {pkg.shotPlan.clips.map((c) => `${c.id}: ${c.look}`).join(' · ')} · {pkg.shotPlan.audio}
         </p>
+        {(() => {
+          const issues = checkCards(pkg.cards, pkg.shotPlan.lengthSec);
+          return issues.length ? (
+            <ul className="m-0 pl-4 flex flex-col gap-1 text-xs text-warn">
+              {issues.map((x) => (
+                <li key={x.message}>{x.message}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-xs text-good">Every card is on screen long enough to read.</p>
+          );
+        })()}
       </Card>
 
       {pkg.prompts.map((p) => (

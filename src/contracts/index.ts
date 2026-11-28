@@ -32,7 +32,7 @@ export type CreateRequest = z.infer<typeof CreateRequest>;
 
 export const ReelPackage = z.object({
   kind: z.literal('reel'),
-  hooks: z.array(z.object({ line: z.string(), why: z.string() })).min(1).max(3),
+  hooks: z.array(z.object({ line: z.string(), why: z.string(), formula: z.string().optional() })).min(1).max(3),
   cards: z.array(z.object({ from: z.number(), to: z.number(), text: z.string() })).min(1).max(8),
   shotPlan: z.object({
     lengthSec: z.number(),

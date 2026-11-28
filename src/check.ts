@@ -1,4 +1,5 @@
 import type { Settings } from './settings';
+import { SLOP_STRUCTURES, SLOP_TERMS } from './slop';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail';
 
@@ -207,6 +208,21 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
     detail: stock.length ? `Reads machine-written: ${stock.join(', ')}` : 'None.',
   });
 
+  // AI-sounding words and patterns (from the instagram-agent plugin), body only
+  const ai = aiTells(text, settings);
+  r.push({
+    id: 'ai-words',
+    label: 'AI-sounding words',
+    status: ai.terms.length || ai.patterns.length ? 'warn' : 'pass',
+    detail:
+      ai.terms.length || ai.patterns.length
+        ? [ai.terms.length ? `Swap: ${ai.terms.map((t) => `"${t.find}" → "${t.replace}"`).join(', ')}` : '', ...ai.patterns.map((p) => `${p.name}: ${p.fix}`)]
+            .filter(Boolean)
+            .join(' ')
+        : 'None.',
+    fix: ai.terms.length ? (t) => replaceTerms(t, ai.terms) : undefined,
+  });
+
   // Hidden characters
   const hidden = (text.match(HIDDEN) ?? []).length;
   r.push({
@@ -218,6 +234,38 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
   });
 
   return r;
+}
+
+/* ---------- AI-sounding words (ported list in ./slop.ts) ---------- */
+
+const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const termRx = (find: string, flags = 'i') => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRx(find).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, `${flags}u`);
+// "Hashtag wall (5+)" contradicts this page's own rule of exactly five hashtags.
+const PATTERNS = SLOP_STRUCTURES.filter((s) => s.id !== 'hashtag-wall').map((s) => ({ ...s, rx: new RegExp(s.source, s.flags) }));
+const TERMS = SLOP_TERMS.map((t) => ({ ...t, rx: termRx(t.find) }));
+
+/** The caption body only: no ask line, no sign-off, no hashtags. */
+function bodyText(text: string, settings: Settings): string {
+  const signOff = settings.signOff.map((s) => s.replace('{year}', '').trim().toLowerCase());
+  return lines(text)
+    .filter((l) => {
+      const low = l.toLowerCase();
+      return l && !l.startsWith('#') && !settings.askPhrases.some((p) => low.includes(p)) && !signOff.some((s) => s && low.startsWith(s.slice(0, 12)));
+    })
+    .join('\n');
+}
+
+export function aiTells(text: string, settings: Settings) {
+  const body = bodyText(text, settings);
+  // Longest first, so "delve into" wins over "delve".
+  const terms = TERMS.filter((t) => t.rx.test(body)).sort((a, b) => b.find.length - a.find.length);
+  const kept = terms.filter((t, i) => !terms.slice(0, i).some((longer) => longer.find.toLowerCase().includes(t.find.toLowerCase())));
+  const patterns = PATTERNS.filter((p) => p.rx.test(body));
+  return { terms: kept.map(({ find, replace }) => ({ find, replace })), patterns: patterns.map(({ id, name, fix }) => ({ id, name, fix })) };
+}
+
+export function replaceTerms(text: string, terms: { find: string; replace: string }[]): string {
+  return terms.reduce((t, { find, replace }) => t.replace(termRx(find, 'gi'), (m) => (m[0] === m[0].toUpperCase() ? replace.charAt(0).toUpperCase() + replace.slice(1) : replace)), text);
 }
 
 export function summarise(results: CheckResult[]): { fails: number; warns: number } {
