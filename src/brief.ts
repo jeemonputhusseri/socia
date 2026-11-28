@@ -38,8 +38,12 @@ export function hashtagsFor(date: string, settings: Settings): string[] {
   return settings.hashtagSets[set];
 }
 
-/** Whichever ask was used less in the last 14 days (future posts count too). */
-export function nextAsk(posts: Post[], today: string): AskKey {
+/**
+ * The ask for the next post: the fixed one if the 2-week review set one, otherwise whichever
+ * was used less in the last 14 days (future posts count too), so the test stays balanced.
+ */
+export function nextAsk(posts: Post[], today: string, mode: Settings['askMode'] = 'alternate'): AskKey {
+  if (mode === 'send' || mode === 'save') return mode;
   const recent = posts.filter((p) => !p.deleted_at && daysBetween(p.date, today) <= 14);
   const sends = recent.filter((p) => p.ask === 'send').length;
   const saves = recent.filter((p) => p.ask === 'save').length;

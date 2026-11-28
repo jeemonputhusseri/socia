@@ -8,6 +8,8 @@ import { useSession } from '../supabase';
 import { compact, syncStats, type StatsResponse } from '../stats';
 import { comparisons, followerSeries, insights, measured, overview, rangeStart, topAndBottom, type Measured } from '../analytics';
 import { FollowerLine, ViewsBars } from '../components/Charts';
+import { ReviewCard } from '../components/ReviewCard';
+import { reviewDue } from '../review';
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -45,6 +47,8 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
   const ov = overview(items, live, stats?.account ?? [], settings, from, today);
   const comps = useMemo(() => comparisons(items), [items]);
   const cards = insights(comps);
+  const dueReview = reviewDue(today, settings);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const { top, bottom } = topAndBottom(items);
   const usual = ov.medianViews;
 
@@ -119,6 +123,12 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
           <PostList title={`Top ${top.length}`} items={top} usual={usual} onRemake={onRemake} />
           {bottom.length > 0 && <PostList title={`Bottom ${bottom.length}`} items={bottom} usual={usual} />}
         </>
+      )}
+
+      {reviewOpen ? (
+        <ReviewCard posts={live} settings={settings} end={dueReview ?? today} scheduled={!!dueReview} onClose={() => setReviewOpen(false)} />
+      ) : (
+        <Button onClick={() => setReviewOpen(true)}>{dueReview ? 'Open your 2-week review' : 'Open the 2-week review'}</Button>
       )}
 
       <h2 className="m-0 mt-1 font-display text-base">What works</h2>

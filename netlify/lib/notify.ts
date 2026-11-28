@@ -2,6 +2,7 @@ import type { Post } from '../../src/db';
 import { defaultSettings, type Settings } from '../../src/settings';
 import { addDays, mondayOf, weekdayOf } from '../../src/dates';
 import { buildWeek, type DayPlan } from '../../src/week';
+import { reviewDue } from '../../src/review';
 import type { PushMessage } from './push';
 
 /**
@@ -50,11 +51,14 @@ export function messagesFor(slot: Slot, today: string, posts: Post[], settingsIn
 
   if (slot === 'sunday' && prefs.sunday && weekdayOf(today) === 0) {
     const next = buildWeek(addDays(mondayOf(today), 7), settings, live);
-    const reels = next.filter(open).length;
+    const feed = next.filter(open).length; // reels and image Thursdays
     const stickers = next.filter((d) => d.slot?.sticker && !d.story?.pkg).length;
-    if (reels || stickers) {
-      const parts = [reels && `${reels} reel${reels > 1 ? 's' : ''}`, stickers && `${stickers} story sticker${stickers > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+    if (feed || stickers) {
+      const parts = [feed && `${feed} post${feed > 1 ? 's' : ''}`, stickers && `${stickers} story sticker${stickers > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
       out.push({ title: 'Plan my week', body: `Next week has ${parts} open. One tap writes the drafts.`, url: '/?tab=plan', tag: 'sunday' });
+    }
+    if (reviewDue(today, settings) === today) {
+      out.push({ title: 'Your 2-week review is ready', body: 'How the last two weeks went, and up to three changes worth trying.', url: '/?tab=plan', tag: 'review' });
     }
   }
 

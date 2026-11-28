@@ -8,6 +8,8 @@ import { buildWeek, weekWarnings, type DayPlan } from '../week';
 import { nextAsk } from '../brief';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
+import { ReviewCard } from '../components/ReviewCard';
+import { reviewDue } from '../review';
 
 const statusTone = { empty: 'neutral', idea: 'info', ready: 'good', posted: 'good' } as const;
 const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Ready', posted: 'Posted' } as const;
@@ -17,6 +19,7 @@ const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 
 export function PlanTab({ settings, posts, onCreate }: { settings: Settings; posts: Post[]; onCreate: (date: string) => void }) {
   const today = todayIST();
+  const dueReview = reviewDue(today, settings);
   const [monday, setMonday] = useState(mondayOf(today));
   const [open, setOpen] = useState<Post | null>(null);
   const live = posts.filter((p) => !p.deleted_at);
@@ -40,6 +43,8 @@ export function PlanTab({ settings, posts, onCreate }: { settings: Settings; pos
   return (
     <div className="flex flex-col gap-4">
       {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} />}
+
+      {isThisWeek && dueReview && <ReviewCard posts={live} settings={settings} end={dueReview} scheduled />}
 
       <div className="flex items-center justify-between">
         <Button variant="quiet" aria-label="Previous week" className="px-2" onClick={() => setMonday(addDays(monday, -7))}>
@@ -77,7 +82,7 @@ export function PlanTab({ settings, posts, onCreate }: { settings: Settings; pos
 
 function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string }) {
   const batch = useBatch();
-  const jobs = batchJobs(week, today, nextAsk(posts, today));
+  const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate');
   const inThisWeek = batch.items.length > 0 && week.some((d) => d.date === batch.items[0].job.date);
 
   if (inThisWeek) {

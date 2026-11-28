@@ -25,7 +25,7 @@ const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question b
  * and the sticker story frame for each sticker day. Asks alternate, starting with `firstAsk`.
  * Image Thursdays get an image draft; carousels are made by hand in Create.
  */
-export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey): BatchJob[] {
+export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixedAsk = false): BatchJob[] {
   const jobs: BatchJob[] = [];
   let ask = firstAsk;
   for (const day of week) {
@@ -33,7 +33,7 @@ export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey): Bat
     const p = day.post;
     if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg)) {
       jobs.push({ date: day.date, format: day.slot.format, ask, idea: p?.idea, existingId: p?.id });
-      ask = ask === 'send' ? 'save' : 'send';
+      if (!fixedAsk) ask = ask === 'send' ? 'save' : 'send';
     }
     const { sticker, stickerText } = day.slot;
     if (sticker && !day.story?.pkg) {

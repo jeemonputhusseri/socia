@@ -46,7 +46,7 @@ describe('6:15am', () => {
 describe('Sunday 6pm', () => {
   it("counts next week's open reels and stickers", () => {
     const sun = '2026-11-29';
-    expect(messagesFor('sunday', sun, [], null)[0].body).toBe('Next week has 5 reels and 3 story stickers open. One tap writes the drafts.');
+    expect(messagesFor('sunday', sun, [], null)[0].body).toBe('Next week has 5 posts and 3 story stickers open. One tap writes the drafts.');
     const planned = ['2026-11-30', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'].map((date) => post({ date }));
     const stories = ['2026-11-30', '2026-12-02', '2026-12-04'].map((date) => post({ date, format: 'story', pkg }));
     expect(messagesFor('sunday', sun, [...planned, ...stories], null)).toEqual([]);
@@ -64,5 +64,13 @@ describe('evenings', () => {
     expect(titles('evening9', sun, [post({ date: MON, status: 'idea', pkg })], null)).toEqual(["Tomorrow's draft isn't Ready yet"]);
     expect(titles('evening9', sun, [post({ date: MON })], null)).toEqual([]);
     expect(titles('evening9', '2026-11-30', [], null)).toEqual([]); // Tuesday is a rest day
+  });
+});
+
+describe('review Sundays', () => {
+  it('adds "Your 2-week review is ready" at 6pm on a review Sunday, until it is done', () => {
+    expect(titles('sunday', '2026-12-13', [], null)).toContain('Your 2-week review is ready');
+    expect(titles('sunday', '2026-12-20', [], null)).not.toContain('Your 2-week review is ready');
+    expect(titles('sunday', '2026-12-13', [], { lastReview: '2026-12-13' })).not.toContain('Your 2-week review is ready');
   });
 });

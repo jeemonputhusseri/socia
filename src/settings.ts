@@ -31,6 +31,10 @@ export interface Settings {
   limits: { firstLineMin: number; firstLineMax: number; emojiMin: number; emojiMax: number; variationMin: number };
   /** Which reminders to send (India time): 6:15am today, 9pm tomorrow, Sunday 6pm, 8pm and 9pm comments. */
   notify: NotifyPrefs;
+  /** Alternate Send and Save (the test), or use one ask on every post (set from the 2-week review). */
+  askMode: 'alternate' | 'send' | 'save';
+  /** The Sunday whose 2-week review was last finished, or null. */
+  lastReview: string | null;
 }
 
 export interface NotifyPrefs {
@@ -96,6 +100,8 @@ export const defaultSettings: Settings = {
     'text, words, letters, captions, subtitles, logo, watermark, signature, people, hands, faces, fast motion, shaky camera, oversaturated, cartoon',
   limits: { firstLineMin: 40, firstLineMax: 80, emojiMin: 2, emojiMax: 6, variationMin: 0.55 },
   notify: { today: true, tomorrow: true, sunday: true, comments: true },
+  askMode: 'alternate',
+  lastReview: null,
 };
 
 export function setForDay(settings: Settings, weekday: number): string[] {
