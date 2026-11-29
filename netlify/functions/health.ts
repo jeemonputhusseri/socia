@@ -1,5 +1,5 @@
 import { dbHint, serverDb } from '../lib/db';
-import { modelStatus } from '../lib/gemini';
+import { configuredModel, modelStatus } from '../lib/gemini';
 import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
 import { waitingFrom } from '../lib/comments';
@@ -28,7 +28,9 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
  * GET /api/health: is the server set up? Reports only yes/no per part and a fix to try,
  * never data or secret values, so it needs no passcode.
  */
-export default async (): Promise<Response> => {
+export default async (req?: Request): Promise<Response> => {
+  // A real Gemini request uses free-tier quota, so it runs only when asked: /api/health?gemini=1
+  const probe = !!req && new URL(req.url).searchParams.get('gemini') === '1';
   const out: Record<string, string> = {
     gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? 'set' : 'missing',
     passcode: process.env.APP_PASSCODE ? 'set' : 'off',
@@ -38,8 +40,12 @@ export default async (): Promise<Response> => {
   // Does the Gemini model exist for this key? (Listing models is free; the key is never shown.)
   const key = process.env.GEMINI_API_KEY;
   if (key && process.env.MOCK_AI !== '1') {
-    const st = await modelStatus(key).catch(() => null);
-    out.geminiModel = !st ? 'could not check' : `${st.model} · ${st.ok ? 'ok, ' : ''}${st.detail}`;
+    if (probe) {
+      const st = await modelStatus(key).catch(() => null);
+      out.geminiModel = !st ? 'could not check' : `${st.model} · ${st.ok ? 'ok, ' : ''}${st.detail}`;
+    } else {
+      out.geminiModel = `${configuredModel()} · add ?gemini=1 to test it`;
+    }
   }
 
   const db = serverDb();
@@ -61,7 +67,8 @@ export default async (): Promise<Response> => {
       out.instagram = token.data ? 'token stored' : process.env.IG_TOKEN ? 'IG_TOKEN set, waiting for the first pull' : 'no token yet';
       const run = last.data?.[0];
       if (run) out.lastPull = `${run.finished_at ?? 'running'} · ${run.ok ? 'ok' : 'failed'}`;
-      if (token.data) out.comments = await commentAccess(db);
+      // Reading comments makes several Instagram calls, so it runs only when asked: ?comments=1
+      if (token.data && req && new URL(req.url).searchParams.get('comments') === '1') out.comments = await commentAccess(db);
     }
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
