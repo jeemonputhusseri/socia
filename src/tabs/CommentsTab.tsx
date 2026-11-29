@@ -114,13 +114,13 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           {p.waiting.map((c) => (
             <div key={c.id} className="rounded-xl border border-line p-3 flex flex-col gap-2">
               <div className="text-xs text-muted">
-                @{c.username} · {ago(c.timestamp)}
+                {c.username ? `@${c.username}` : 'Someone'} · {ago(c.timestamp)}
                 {c.followUp ? ' · wrote back after your reply' : ''}
                 {c.likeCount ? ` · ${c.likeCount} ♥` : ''}
               </div>
               <div className="text-sm leading-snug">{c.text}</div>
               <label className="sr-only" htmlFor={`reply-${c.id}`}>
-                Reply to @{c.username}
+                Reply to {c.username ? `@${c.username}` : 'this comment'}
               </label>
               <textarea
                 id={`reply-${c.id}`}

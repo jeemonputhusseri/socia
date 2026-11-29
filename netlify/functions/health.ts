@@ -8,23 +8,16 @@ import { waitingFrom } from '../lib/comments';
 async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Promise<string> {
   try {
     const ig = await Ig.connect((await loadToken(db)).token);
-    const profile = (await ig.me()) as { username?: string; id?: string; user_id?: string };
-    const me = profile.username ?? '';
-    let diag = '';
+    const me = (await ig.me()).username ?? '';
     // Counts only, from the 3 newest posts listed live: when, what Instagram says, what Socia can read.
     const recent = (await ig.media(3)).map(async (m) => {
       const read = await ig.comments(m.id);
       const replies = read.reduce((n, c) => n + c.replies.length, 0);
       const waiting = waitingFrom(read, me, new Set()).waiting.length;
-      const all = read.flatMap((c) => [c.username, ...c.replies.map((r) => r.username)]);
-      const own = all.filter((u) => u && u.toLowerCase() === me.toLowerCase()).length;
-      const blank = all.filter((u) => !u).length;
-      const near = all.filter((u) => u && u.toLowerCase() !== me.toLowerCase() && u.toLowerCase().replace(/[^a-z]/g, '') === me.toLowerCase().replace(/[^a-z]/g, '')).length;
-      diag = `me ${me ? `set (${me.length} chars)` : 'missing'}; own ${own}, blank ${blank}, look-alike ${near}`;
       return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting`;
     });
     const lines = await Promise.all(recent);
-    return `ok · ${diag} · ${lines.join(' | ')}`;
+    return `ok · ${lines.join(' | ')}`;
   } catch (e) {
     const msg = (e as Error).message;
     return isPermissionError(msg) ? 'needs the comments permission on the token' : `error · ${msg.slice(0, 160)}`;
