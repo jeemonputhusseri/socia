@@ -8,6 +8,7 @@ import { carouselsInMonth } from '../week';
 import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
+import { CheckTab } from './CheckTab';
 import { newId, upsertPost, type Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf, yearOf } from '../dates';
 import type { Settings } from '../settings';
@@ -273,6 +274,13 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           </Button>
         </>
       )}
+
+      <details className="rounded-2xl border border-dashed border-line px-4 py-2">
+        <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">Check a caption you wrote yourself</summary>
+        <div className="pt-3">
+          <CheckTab settings={settings} />
+        </div>
+      </details>
     </div>
   );
 }

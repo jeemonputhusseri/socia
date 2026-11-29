@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Circle, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { cardTones } from '../ui/Card';
 import { upsertPost, type Post, type StoryTier } from '../db';
@@ -47,9 +47,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
 
   return (
     <div className="flex flex-col gap-4">
-      {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} />}
-
-      {isThisWeek && <CommentsCard onOpen={onComments} />}
+      {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} onComments={onComments} />}
 
       {isThisWeek && dueReview && <ReviewCard posts={live} settings={settings} end={dueReview} scheduled />}
 
@@ -156,35 +154,6 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   );
 }
 
-/** Comments at a glance: how many wait for a reply, all caught up, or what is stopping it. */
-function CommentsCard({ onOpen }: { onOpen: () => void }) {
-  const { data, error, loading } = useComments();
-  if (!data && !error) return null; // not signed in, or still loading the first time
-  const n = data?.totals.waiting ?? 0;
-  const problem = error || (data && !data.ok);
-  const [line, sub, strong] = problem
-    ? data?.problem === 'needs-permission'
-      ? ['Comments need one Instagram permission', 'Tap to see how to turn it on', false]
-      : ["Couldn't read comments", data?.message ?? error, false]
-    : n
-      ? [`${n} comment${n > 1 ? 's' : ''} waiting for a reply`, 'Tap to read them and send replies', true]
-      : ['Comments · all caught up', loading ? 'Checking…' : 'No one is waiting for a reply', false];
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={`text-left rounded-2xl border p-3 flex items-center gap-3 ${strong ? cardTones.hero : problem ? cardTones.warn : cardTones.quiet}`}
-    >
-      <MessageCircle size={18} className={`shrink-0 ${strong ? 'text-socia' : problem ? 'text-warn' : 'text-muted'}`} aria-hidden="true" />
-      <span className="flex-1 min-w-0">
-        <span className={`block text-sm ${strong ? 'font-semibold' : ''}`}>{line}</span>
-        <span className="block text-xs text-muted truncate">{sub}</span>
-      </span>
-      <ChevronRight size={18} className="text-muted shrink-0" aria-hidden="true" />
-    </button>
-  );
-}
-
 /** What to make for a day, at a glance: Reel, Image or Carousel (and Trial reel for remakes). */
 const FORMAT: Record<string, { label: string; Icon: typeof Clapperboard; tone: string }> = {
   reel: { label: 'Reel', Icon: Clapperboard, tone: 'text-socia border-socia/40' },
@@ -229,44 +198,117 @@ function FestivalCard({ today, posts, settings, onCreate }: { today: string; pos
   );
 }
 
-function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreate; onOpen: (p: Post) => void }) {
-  if (!day.slot) {
-    return (
-      <Card tone="quiet">
-        <CardHeader eyebrow="Today" title="Rest day" />
-        <p className="m-0 text-sm text-muted">No post today. A story reshare or nothing at all is fine.</p>
-      </Card>
-    );
-  }
+/** Makes (or updates) the day's post row, which also holds the story choices. */
+function saveDay(day: DayPlan, patch: Partial<Post>) {
+  const slot = day.slot!;
+  const base = day.post ?? { id: `day-${day.date}`, date: day.date, time: slot.time, format: slot.format, theme: slot.theme, status: 'empty' as const };
+  void upsertPost({ ...base, ...patch });
+}
+
+/** Today's three jobs in one place: the post, the story, the replies. */
+function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCreate: OnCreate; onOpen: (p: Post) => void; onComments: () => void }) {
+  const { data: comments, error: commentsError, loading: commentsLoading } = useComments();
   const status = day.post?.status ?? 'empty';
-  const format = FORMAT[day.post?.format ?? day.slot.format]?.label ?? 'Post';
-  const [badge, tone] = isDraft(day.post)
-    ? (['Draft to review', 'info'] as const)
-    : status === 'empty' || status === 'idea'
-      ? (['To write', 'warn'] as const)
-      : status === 'ready'
-        ? (['Ready', 'good'] as const)
-        : (['Posted', 'good'] as const);
+  const slot = day.slot;
+  const format = slot ? (FORMAT[day.post?.format ?? slot.format]?.label ?? 'Post') : null;
+  const time = day.post?.time ?? slot?.time ?? '07:00';
+
+  const postDone = status === 'posted';
+  const storyDone = !!day.post?.storyDone;
+  const waiting = comments?.totals.waiting ?? 0;
+  const repliesKnown = !!comments?.ok;
+  const repliesDone = repliesKnown && waiting === 0;
+  const allDone = (!slot || (postDone && storyDone)) && repliesDone;
+
+  const tier: StoryTier = day.post?.storyTier ?? (slot?.sticker ? 'normal' : 'minimum');
+  const storyText = !slot
+    ? 'One calm frame, or nothing'
+    : `Reshare at ${addMinutes(time, 5)}${tier !== 'minimum' && slot.sticker ? ` + ${stickerLabel[slot.sticker]} sticker` : tier !== 'minimum' ? ' + a sticker' : ''}${tier === 'bonus' ? ' + extra frame' : ''}`;
+
   return (
-    <Card tone={status === 'posted' ? 'good' : 'hero'}>
-      <CardHeader eyebrow={`Today · ${day.post?.time ?? day.slot.time} · ${format}`} title={day.post?.firstLine ?? day.slot.theme} right={<Badge tone={tone}>{badge}</Badge>} />
-      {status !== 'posted' && (
-        <div className="flex gap-2">
-          {status === 'empty' || status === 'idea' ? (
-            <Button variant="primary" className="flex-1" onClick={() => onCreate(day.date)}>
-              {isDraft(day.post) ? "Review today's draft" : "Write today's post"}
-            </Button>
-          ) : (
-            <>
-              {day.post?.pkg && <Button className="flex-1 bg-card" onClick={() => onOpen(day.post!)}>Open package</Button>}
-              <Button variant="primary" className="flex-1" onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
-                Mark posted
+    <Card tone={allDone ? 'good' : 'hero'}>
+      <CardHeader
+        eyebrow={`Today · ${shortLabel(day.date).slice(0, 6)}`}
+        title={allDone ? 'All done for today' : slot ? (day.post?.firstLine ?? slot.theme) : 'Rest day'}
+        right={slot && <span className="text-xs text-muted whitespace-nowrap">{[postDone, storyDone, repliesDone].filter(Boolean).length} of 3</span>}
+      />
+      <ul className="m-0 p-0 list-none flex flex-col divide-y divide-line">
+        {slot ? (
+          <TodayJob
+            done={postDone}
+            label={`${format} · ${time}`}
+            detail={isDraft(day.post) ? 'Draft to review' : status === 'ready' ? 'Ready to post' : status === 'posted' ? 'Posted' : 'Not written yet'}
+            action={
+              status === 'empty' || status === 'idea' ? (
+                <Button variant="primary" className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
+                  {isDraft(day.post) ? 'Review' : 'Write'}
+                </Button>
+              ) : status === 'ready' ? (
+                <>
+                  {day.post?.pkg && (
+                    <Button className="min-h-9 px-3 text-xs bg-card" onClick={() => onOpen(day.post!)}>
+                      Open
+                    </Button>
+                  )}
+                  <Button variant="primary" className="min-h-9 px-3 text-xs" onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
+                    Posted
+                  </Button>
+                </>
+              ) : null
+            }
+          />
+        ) : (
+          <TodayJob done label="No post today" detail="Rest days keep the page from feeling pushy" />
+        )}
+        {slot && (
+          <TodayJob
+            done={storyDone}
+            label="Story"
+            detail={storyText}
+            action={
+              <Button className="min-h-9 px-3 text-xs bg-card" aria-pressed={storyDone} onClick={() => saveDay(day, { storyDone: !storyDone })}>
+                {storyDone ? 'Undo' : 'Done'}
               </Button>
-            </>
-          )}
-        </div>
-      )}
+            }
+          />
+        )}
+        <TodayJob
+          done={repliesDone}
+          label="Replies"
+          detail={
+            comments?.problem === 'needs-permission'
+              ? 'Needs one Instagram permission'
+              : commentsError || (comments && !comments.ok)
+                ? "Couldn't read comments"
+                : !comments
+                  ? commentsLoading ? 'Checking…' : 'Open Comments to check'
+                  : waiting
+                    ? `${waiting} comment${waiting > 1 ? 's' : ''} waiting`
+                    : 'All caught up'
+          }
+          action={
+            waiting > 0 || (comments && !comments.ok) ? (
+              <Button variant={waiting > 0 ? 'primary' : 'ghost'} className="min-h-9 px-3 text-xs" onClick={onComments}>
+                {waiting > 0 ? 'Reply' : 'Open'}
+              </Button>
+            ) : null
+          }
+        />
+      </ul>
     </Card>
+  );
+}
+
+function TodayJob({ done, label, detail, action }: { done: boolean; label: string; detail: string; action?: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+      {done ? <CircleCheck size={20} className="text-good shrink-0" aria-label="Done" /> : <Circle size={20} className="text-muted shrink-0" aria-label="To do" />}
+      <div className="flex-1 min-w-0">
+        <div className={`text-sm font-medium ${done ? 'text-muted' : ''}`}>{label}</div>
+        <div className="text-xs text-muted truncate">{detail}</div>
+      </div>
+      {action && <div className="flex items-center gap-2 shrink-0">{action}</div>}
+    </li>
   );
 }
 
@@ -355,10 +397,7 @@ function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreat
   if (tier === 'bonus') steps.push('add one extra frame (a quote or a calm picture)');
 
   /** The day's post row holds the story choices; make an empty one if nothing is written yet. */
-  function save(patch: Partial<Post>) {
-    const base = day.post ?? { id: `day-${day.date}`, date: day.date, time: slot.time, format: slot.format, theme: slot.theme, status: 'empty' as const };
-    void upsertPost({ ...base, ...patch });
-  }
+  const save = (patch: Partial<Post>) => saveDay(day, patch);
 
   return (
     <div className="flex flex-col gap-2 text-xs border-t border-line pt-2">

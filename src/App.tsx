@@ -5,24 +5,22 @@ import { startSync } from './sync';
 import { watchSystemTheme } from './theme';
 import { onSession, supabase, useAuth } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
+import { CalendarDays, ChartColumn, ListOrdered, MessageCircle, PenLine, Settings as Gear } from 'lucide-react';
 import { db, getSettings, saveSettings } from './db';
 import { PlanTab } from './tabs/PlanTab';
 import { CreateTab } from './tabs/CreateTab';
-import { CheckTab } from './tabs/CheckTab';
 import { NumbersTab } from './tabs/NumbersTab';
 import { LogTab } from './tabs/LogTab';
 import { CommentsTab } from './tabs/CommentsTab';
-import { loadComments } from './comments';
+import { loadComments, useComments } from './comments';
 import { AccountCard, SettingsSheet } from './SettingsSheet';
 
-/** 'comments' is a screen without its own nav button: opened from Plan or a reminder. */
-type Tab = 'plan' | 'create' | 'check' | 'numbers' | 'log' | 'comments';
+type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
 const TABS: { id: Tab; label: string; Icon: typeof CalendarDays }[] = [
   { id: 'plan', label: 'Plan', Icon: CalendarDays },
   { id: 'create', label: 'Create', Icon: PenLine },
-  { id: 'check', label: 'Check', Icon: ShieldCheck },
+  { id: 'comments', label: 'Comments', Icon: MessageCircle },
   { id: 'numbers', label: 'Numbers', Icon: ChartColumn },
   { id: 'log', label: 'Log', Icon: ListOrdered },
 ];
@@ -36,7 +34,8 @@ function tabFromUrl(): Tab {
       url.searchParams.delete('tab');
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
-    return t === 'comments' || TABS.some((x) => x.id === t) ? (t as Tab) : 'plan';
+    if (t === 'check') return 'create'; // Check now lives at the bottom of Create
+    return TABS.some((x) => x.id === t) ? (t as Tab) : 'plan';
   } catch {
     return 'plan';
   }
@@ -47,6 +46,7 @@ export default function App() {
   const [target, setTarget] = useState<{ date?: string; remakeOf?: string; format?: 'story' } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useLiveQuery(getSettings, []);
+  const waiting = useComments().data?.totals.waiting ?? 0;
   const posts = useLiveQuery(() => db.posts.toArray(), []);
 
   // Background sync between devices once signed in (does nothing until login is set up).
@@ -99,21 +99,15 @@ export default function App() {
 
   if (!settings || !posts) return <div className="p-6 text-muted">Loading…</div>;
 
-  const title = settingsOpen ? 'Settings' : tab === 'comments' ? 'Comments' : TABS.find((t) => t.id === tab)!.label;
+  const title = settingsOpen ? 'Settings' : TABS.find((t) => t.id === tab)!.label;
 
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-10 bg-ground/95 backdrop-blur border-b border-line">
         <div className="mx-auto max-w-xl flex items-center gap-3 px-4 py-3">
-          {tab === 'comments' && !settingsOpen ? (
-            <button type="button" aria-label="Back to Plan" onClick={() => setTab('plan')} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-ink">
-              <ArrowLeft size={20} aria-hidden="true" />
-            </button>
-          ) : (
-            <span className="w-8 h-8 rounded-lg bg-socia text-ground font-bold flex items-center justify-center" aria-hidden="true">
-              S
-            </span>
-          )}
+          <span className="w-8 h-8 rounded-lg bg-socia text-ground font-bold flex items-center justify-center" aria-hidden="true">
+            S
+          </span>
           <h1 className="m-0 flex-1 font-display text-xl font-semibold">{title}</h1>
           <button
             type="button"
@@ -143,8 +137,6 @@ export default function App() {
           <CreateTab settings={settings} posts={posts} target={target} onSaved={() => setTab('plan')} />
         ) : tab === 'comments' ? (
           <CommentsTab settings={settings} />
-        ) : tab === 'check' ? (
-          <CheckTab settings={settings} />
         ) : tab === 'numbers' ? (
           <NumbersTab
             posts={posts}
@@ -181,8 +173,16 @@ export default function App() {
                 }}
                 className={`flex flex-col items-center justify-center gap-1 min-h-13 text-[11px] ${active ? 'text-socia font-semibold' : 'text-muted'}`}
               >
-                <Icon size={22} aria-hidden="true" />
+                <span className="relative">
+                  <Icon size={22} aria-hidden="true" />
+                  {id === 'comments' && waiting > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-accent text-ground text-[10px] font-bold leading-4 text-center">
+                      {waiting > 99 ? '99+' : waiting}
+                    </span>
+                  )}
+                </span>
                 {label}
+                {id === 'comments' && waiting > 0 && <span className="sr-only">, {waiting} waiting</span>}
               </button>
             );
           })}
