@@ -7,7 +7,11 @@
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 let resolved: string | null = null;
 
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
+/** Fast and reliable for this key (Nov 2026): 2.5 Flash answers 404, the newest Flash is often slow or busy. */
+export const DEFAULT_MODEL = 'gemini-3.6-flash';
+/** Tried first after a 404 or a busy answer, when the key has them; then the ranked rest. */
+const PREFERRED = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.7-flash'];
+const preferredFirst = (names: string[]) => [...PREFERRED.filter((m) => names.includes(m)), ...rankModels(names)].filter((m, i, all) => all.indexOf(m) === i);
 
 /** The model to try first: one found earlier in this warm function, else GEMINI_MODEL, else the default. */
 export function configuredModel(): string {
@@ -55,7 +59,7 @@ export const bestFlash = (names: string[]): string | null => rankModels(names)[0
 
 /** After a 404: the other models worth trying, best first (the failed ones left out). */
 export async function fallbackModels(key: string, failed: string[]): Promise<string[]> {
-  return rankModels(await listModels(key)).filter((m) => !failed.includes(m)).slice(0, 3);
+  return preferredFirst(await listModels(key)).filter((m) => !failed.includes(m)).slice(0, 3);
 }
 
 /** Remember a model that worked, for the rest of this warm function. */
@@ -86,7 +90,7 @@ export async function busyFallbacks(key: string, tried: string[], ms = 2500): Pr
     names = ['gemini-flash-latest', 'gemini-2.5-flash-lite']; // couldn't list in time: common names
   }
   const lite = names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(n)).sort((a, b) => version(b) - version(a));
-  return [...rankModels(names), ...lite].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 2);
+  return [...preferredFirst(names), ...lite].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 2);
 }
 
 export interface GeminiOptions {
@@ -99,7 +103,7 @@ export interface GeminiOptions {
 
 async function callModel(key: string, model: string, system: string, user: string, o: GeminiOptions, ms: number): Promise<Response> {
   const generationConfig: Record<string, unknown> = { responseMimeType: 'application/json', temperature: o.temperature ?? 0.8 };
-  if (o.fast && /^gemini-2\.5-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  if (o.fast && /^gemini-[\d.]+-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
   try {
     return await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
@@ -124,7 +128,12 @@ export async function geminiJson(key: string, system: string, user: string, opts
   const left = () => (o.budgetMs ?? 8500) - (Date.now() - start);
   const first = configuredModel();
   const tried = [first];
-  let res = await callModel(key, first, system, user, o, left());
+  // A full-thinking call leaves time for one quick retry without thinking if it runs long.
+  let res = await callModel(key, first, system, user, o, o.fast ? left() : left() - 2500);
+  if (res.status === SLOW && !o.fast && left() > 2000) {
+    console.log(`gemini: ${first} slow; retrying without thinking`);
+    res = await callModel(key, first, system, user, { ...o, fast: true }, left());
+  }
   if (res.status === 404 || BUSY.has(res.status) || res.status === SLOW) {
     const busy = res.status !== 404;
     const next = left() > 1500 ? await (busy ? busyFallbacks(key, tried, Math.min(2500, left() - 1000)) : fallbackModels(key, tried)).catch(() => [] as string[]) : [];
@@ -157,11 +166,15 @@ export async function geminiJson(key: string, system: string, user: string, opts
   return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
 }
 
-/** For the health check: is the configured model there, and what would be used instead? */
-export async function modelStatus(key: string): Promise<{ model: string; ok: boolean; fallback?: string | null }> {
+/** For the health check: a real tiny request (listing a model doesn't mean it still answers). */
+export async function modelStatus(key: string): Promise<{ model: string; ok: boolean; detail: string }> {
   const model = configuredModel();
-  const res = await fetch(`${API}/models/${encodeURIComponent(model)}`, { headers: { 'x-goog-api-key': key } });
-  if (res.ok) return { model, ok: true };
-  if (res.status !== 404) return { model, ok: false };
-  return { model, ok: false, fallback: bestFlash(await listModels(key)) };
+  const t = Date.now();
+  try {
+    const text = await geminiJson(key, 'Return only JSON.', 'Return {"ok":true}', { fast: true, budgetMs: 6000 });
+    const used = configuredModel();
+    return { model: used, ok: true, detail: `answered in ${((Date.now() - t) / 1000).toFixed(1)}s${used !== model ? ` (switched from ${model})` : ''}${text.includes('ok') ? '' : ' (odd reply)'}` };
+  } catch (e) {
+    return { model, ok: false, detail: (e as Error).message.slice(0, 160) };
+  }
 }
