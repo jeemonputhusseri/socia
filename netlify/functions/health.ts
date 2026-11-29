@@ -2,15 +2,21 @@ import { dbHint, serverDb } from '../lib/db';
 import { modelStatus } from '../lib/gemini';
 import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
+import { waitingFrom } from '../lib/comments';
 
 /** Can the token read comments? Tries the newest post; reports only ok / the fix, never the comments. */
 async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Promise<string> {
   try {
-    const { data } = await db.from('ig_media').select('id').order('posted_at', { ascending: false }).limit(1);
-    if (!data?.[0]) return 'no posts pulled yet';
     const ig = await Ig.connect((await loadToken(db)).token);
-    await ig.comments(data[0].id);
-    return 'ok';
+    const me = (await ig.me()).username ?? '';
+    // Counts only, from the 3 newest posts listed live: when, what Instagram says, what Socia can read.
+    const recent = (await ig.media(3)).map(async (m) => {
+      const read = await ig.comments(m.id);
+      const replies = read.reduce((n, c) => n + c.replies.length, 0);
+      const waiting = waitingFrom(read, me, new Set()).waiting.length;
+      return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting`;
+    });
+    return `ok · ${(await Promise.all(recent)).join(' | ')}`;
   } catch (e) {
     const msg = (e as Error).message;
     return isPermissionError(msg) ? 'needs the comments permission on the token' : `error · ${msg.slice(0, 160)}`;
