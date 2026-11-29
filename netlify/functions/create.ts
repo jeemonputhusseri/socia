@@ -52,7 +52,7 @@ export default async (req: Request): Promise<Response> => {
 export const config = { path: '/api/create' };
 
 
-function systemPrompt(b: CreateRequest): string {
+export function systemPrompt(b: CreateRequest): string {
   return [
     'You write Instagram content for @life.is.beautiful_._, a faceless good-morning quote page.',
     'Follow the page voice exactly. Write like a warm person, not a brand. Plain words, varied sentence length.',
@@ -65,7 +65,7 @@ function systemPrompt(b: CreateRequest): string {
   ].join('\n');
 }
 
-function reelPrompt(b: CreateRequest): string {
+export function reelPrompt(b: CreateRequest): string {
   return [
     `Write one reel package for ${b.weekday} ${b.date} at ${b.time} IST.`,
     `Theme: ${b.theme}.`,
