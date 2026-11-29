@@ -49,7 +49,8 @@ describe('geminiJson when Gemini is busy', () => {
       return u.includes('gemini-3-flash') ? ok('{"a":1}') : busy();
     }) as typeof fetch;
     try {
-      expect(await geminiJson('k', 's', 'u')).toBe('{"a":1}');
+      const got = await geminiJson('k', 's', 'u').catch((e) => `ERR ${(e as Error).message} ${JSON.stringify(calls)}`);
+      expect(got).toBe('{"a":1}');
       expect(calls).toEqual(['gemini-3.6-flash', '', 'gemini-3-flash']);
 
       globalThis.fetch = vi.fn(async (url: string | URL | Request) => (String(url).includes(':generateContent') ? busy() : models())) as typeof fetch;

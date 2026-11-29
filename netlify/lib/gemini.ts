@@ -109,7 +109,7 @@ async function callModel(key: string, model: string, system: string, user: strin
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig }),
-      signal: AbortSignal.timeout(Math.max(500, ms)),
+      signal: AbortSignal.timeout(Math.round(Math.max(500, ms))), // whole milliseconds only, or it throws
     });
   } catch {
     return new Response('{}', { status: SLOW });

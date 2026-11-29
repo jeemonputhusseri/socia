@@ -33,6 +33,26 @@ export interface IgComment {
   timestamp: string;
   likeCount: number;
   replies: { id: string; text: string; username: string; timestamp: string }[];
+  /** Set when Instagram lists a reply as if it were a top-level comment. */
+  parentId?: string;
+}
+
+/**
+ * Instagram sometimes lists a reply (often one to your reply) as its own top-level comment, with a
+ * parent_id. Move each such entry into the thread it belongs to. Pure.
+ */
+export function foldReplies(list: IgComment[]): IgComment[] {
+  const threads = list.filter((c) => !c.parentId);
+  const orphans: IgComment[] = [];
+  for (const c of list.filter((x) => x.parentId)) {
+    const home = threads.find((t) => t.id === c.parentId || t.replies.some((r) => r.id === c.parentId));
+    if (!home) {
+      orphans.push(c);
+      continue;
+    }
+    if (!home.replies.some((r) => r.id === c.id)) home.replies.push({ id: c.id, text: c.text, username: c.username, timestamp: c.timestamp });
+  }
+  return [...threads, ...orphans];
 }
 
 /** Instagram's way of saying the token lacks a permission. */
@@ -95,7 +115,10 @@ export class Ig {
 
   /** Top-level comments on a post, each with its replies (needs instagram_business_manage_comments). */
   async comments(mediaId: string): Promise<IgComment[]> {
-    const body = await this.get(`${mediaId}/comments`, { fields: 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp}', limit: 50 });
+    const base = 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp}';
+    const body = await this.get(`${mediaId}/comments`, { fields: `${base},parent_id`, limit: 50 }).catch(() =>
+      this.get(`${mediaId}/comments`, { fields: base, limit: 50 }),
+    );
     const out: IgComment[] = (body.data ?? []).map((c: any) => ({
       id: c.id,
       text: c.text ?? '',
@@ -103,6 +126,7 @@ export class Ig {
       timestamp: c.timestamp,
       likeCount: c.like_count ?? 0,
       replies: (c.replies?.data ?? []).map((r: any) => ({ id: r.id, text: r.text ?? '', username: r.username ?? '', timestamp: r.timestamp ?? c.timestamp })),
+      parentId: c.parent_id || undefined,
     }));
     // Instagram often leaves the username off replies read this way, which would make your own
     // replies look like someone else's. Read those threads' replies directly, which names them.
@@ -111,8 +135,11 @@ export class Ig {
       out
         .filter((c) => !c.username)
         .map(async (c) => {
-          const one = (await this.get(c.id, { fields: 'username,from' }).catch(() => ({}))) as { username?: string; from?: { username?: string } };
+          const one = (await this.get(c.id, { fields: 'username,from,parent_id' }).catch(() =>
+            this.get(c.id, { fields: 'username,from' }).catch(() => ({})),
+          )) as { username?: string; from?: { username?: string }; parent_id?: string };
           c.username = one.username || one.from?.username || '';
+          c.parentId ||= one.parent_id || undefined;
         }),
     );
     for (const c of out) {
@@ -123,7 +150,7 @@ export class Ig {
         /* keep what we have */
       }
     }
-    return out;
+    return foldReplies(out);
   }
 
   /** The replies under one comment, each with its author's username. */

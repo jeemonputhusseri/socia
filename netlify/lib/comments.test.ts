@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { waitingFrom } from './comments';
-import { isPermissionError, type IgComment } from './instagram';
+import { foldReplies, isPermissionError, type IgComment } from './instagram';
 
 const c = (id: string, username: string, timestamp: string, replies: string[] = []): IgComment => ({
   id,
@@ -47,5 +47,20 @@ describe('comments waiting for a reply', () => {
   it('spots a missing permission', () => {
     expect(isPermissionError('(#10) Application does not have permission for this action')).toBe(true);
     expect(isPermissionError('Invalid OAuth access token')).toBe(false);
+  });
+});
+
+describe('replies Instagram lists as top-level comments', () => {
+  it('folds a reply to your reply back into its thread, where it counts as an optional follow-up', () => {
+    const me = 'life.is.beautiful_._';
+    const thread: IgComment = { ...c('1', 'anu', '2026-11-23T02:00:00Z'), replies: [{ id: '1-r', text: 'Thank you 🤍', username: me, timestamp: '2026-11-23T03:00:00Z' }] };
+    const stray: IgComment = { ...c('2', 'anu', '2026-11-23T04:00:00Z'), parentId: '1-r' };
+    const folded = foldReplies([thread, stray]);
+    expect(folded).toHaveLength(1);
+    const w = waitingFrom(folded, me, new Set());
+    expect(w.waiting).toMatchObject([{ id: '1', lastId: '2', followUp: true }]);
+  });
+  it('keeps one whose parent is not in the list', () => {
+    expect(foldReplies([{ ...c('5', 'ravi', '2026-11-23T04:00:00Z'), parentId: 'gone' }])).toHaveLength(1);
   });
 });
