@@ -3,7 +3,7 @@ import { canCallServer } from './api';
 import { syncStats } from './stats';
 import { startSync } from './sync';
 import { watchSystemTheme } from './theme';
-import { onSession } from './supabase';
+import { onSession, supabase, useAuth } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
 import { db, getSettings } from './db';
@@ -14,7 +14,7 @@ import { NumbersTab } from './tabs/NumbersTab';
 import { LogTab } from './tabs/LogTab';
 import { CommentsTab } from './tabs/CommentsTab';
 import { loadComments } from './comments';
-import { SettingsSheet } from './SettingsSheet';
+import { AccountCard, SettingsSheet } from './SettingsSheet';
 
 /** 'comments' is a screen without its own nav button: opened from Plan or a reminder. */
 type Tab = 'plan' | 'create' | 'check' | 'numbers' | 'log' | 'comments';
@@ -66,6 +66,29 @@ export default function App() {
       }
     });
   }, []);
+
+  const auth = useAuth();
+
+  // Signed out: only the sign-in screen. Your plan, voice notes and numbers stay hidden.
+  if (supabase && !auth.session) {
+    if (!auth.ready) return <div className="p-6 text-muted">Loading…</div>;
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm flex flex-col gap-5">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-socia text-ground text-lg font-bold flex items-center justify-center" aria-hidden="true">
+              S
+            </span>
+            <div>
+              <h1 className="m-0 font-display text-2xl font-semibold">Socia</h1>
+              <p className="m-0 text-xs text-muted">JP Labs · private app</p>
+            </div>
+          </div>
+          <AccountCard />
+        </div>
+      </div>
+    );
+  }
 
   if (!settings || !posts) return <div className="p-6 text-muted">Loading…</div>;
 

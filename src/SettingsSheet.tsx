@@ -15,7 +15,7 @@ import { compact, pullNow, syncStats, type StatsResponse } from './stats';
 const when = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '–';
 
-function AccountCard() {
+export function AccountCard() {
   const session = useSession();
   const sync = useSync();
   const [email, setEmail] = useState('');

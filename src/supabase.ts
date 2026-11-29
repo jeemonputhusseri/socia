@@ -15,14 +15,18 @@ export const supabase: SupabaseClient<any, 'socia'> | null =
     : null;
 
 let current: Session | null = null;
+/** False until the saved session (if any) has been read, so a signed-in app doesn't flash the sign-in screen. */
+let ready = !supabase;
 const listeners = new Set<(s: Session | null) => void>();
 if (supabase) {
   supabase.auth.getSession().then(({ data }) => {
     current = data.session;
+    ready = true;
     listeners.forEach((l) => l(current));
   });
   supabase.auth.onAuthStateChange((_event, session) => {
     current = session;
+    ready = true;
     listeners.forEach((l) => l(current));
   });
 }
@@ -40,6 +44,16 @@ export function useSession(): Session | null {
   const [s, setS] = useState<Session | null>(current);
   useEffect(() => onSession(setS), []);
   return s;
+}
+
+/** Whether the saved session has been read yet, and the session itself. */
+export function useAuth(): { ready: boolean; session: Session | null } {
+  const [state, setState] = useState({ ready, session: current });
+  useEffect(() => {
+    setState({ ready, session: current });
+    return onSession((s) => setState({ ready, session: s }));
+  }, []);
+  return state;
 }
 
 /* ---------- sign-in ---------- */
