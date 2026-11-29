@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { authHeaders, canCallServer } from './api';
+import { authHeaders, canCallServer, serverError } from './api';
 import { getSettings, saveSettings } from './db';
 
 /** Comments waiting for a reply: fetched from /api/comments, shared by Plan and the Comments screen. */
@@ -62,7 +62,7 @@ export async function loadComments(force = false, maxAgeMs = 5 * 60_000): Promis
   set({ loading: true, error: '' });
   try {
     const res = await fetch('/api/comments', { headers: authHeaders() });
-    const body = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+    const body = await res.json().catch(() => ({ error: serverError(res.status) }));
     if (!res.ok && !('posts' in body)) throw new Error(body.error ?? `Server returned ${res.status}`);
     set({ data: body as CommentsResult, at: Date.now() });
   } catch (e) {
@@ -82,7 +82,7 @@ function drop(id: string) {
 
 export async function draftReplies(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {
   const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'draft', items, voice }) });
-  const body = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+  const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return Object.fromEntries((body.drafts as { id: string; reply: string }[]).map((d) => [d.id, d.reply]));
 }
@@ -90,7 +90,7 @@ export async function draftReplies(items: { id: string; text: string; username: 
 /** Posts the reply on Instagram. Only ever called from your tap on Send. */
 export async function sendReply(commentId: string, message: string): Promise<void> {
   const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'reply', commentId, message }) });
-  const body = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+  const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   if (state.data) set({ data: { ...state.data, totals: { ...state.data.totals, replied: state.data.totals.replied + 1 } } });
   drop(commentId);

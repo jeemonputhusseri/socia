@@ -36,7 +36,14 @@ export function canCallServer(): boolean {
 
 export async function createPackage(req: CreateRequest): Promise<CreateResponse> {
   const res = await fetch('/api/create', { method: 'POST', headers: authHeaders(), body: JSON.stringify(req) });
-  const data = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+  const data = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
   return CreateResponse.parse(data);
+}
+
+/** A reply with no JSON body: Netlify cut the function off (about 10 seconds) or it crashed. */
+export function serverError(status: number): string {
+  return status === 502 || status === 504
+    ? 'The server took too long (usually Gemini being slow). Try again in a minute.'
+    : `Server returned ${status}`;
 }

@@ -70,7 +70,7 @@ export default async (req: Request): Promise<Response> => {
   const user = draft.data.items.map((i) => `id ${i.id} · @${i.username}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`).join('\n');
 
   try {
-    const parsed = DraftOut.safeParse(JSON.parse(await geminiJson(key, system, user)));
+    const parsed = DraftOut.safeParse(JSON.parse(await geminiJson(key, system, user, { fast: true, budgetMs: 8500 })));
     if (!parsed.success) return json({ error: 'The AI drafts came back in the wrong shape. Try again.' }, 502);
     return json(parsed.data);
   } catch (e) {

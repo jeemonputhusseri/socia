@@ -65,49 +65,79 @@ export function rememberModel(model: string): void {
 
 /** Gemini answered "busy" (overloaded or rate-limited) rather than "no such model". */
 const BUSY = new Set([429, 500, 503]);
+/** Status used here for a call we gave up on because time ran out. */
+const SLOW = 504;
+
+let listed: string[] | null = null;
+/** The model list, fetched once per warm function, within `ms`. */
+async function modelsFast(key: string, ms: number): Promise<string[]> {
+  if (listed) return listed;
+  const timer = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), ms));
+  listed = await Promise.race([listModels(key), timer]);
+  return listed;
+}
 
 /** After a busy answer: other models have their own capacity. Best first, Lite models last. */
-export async function busyFallbacks(key: string, tried: string[]): Promise<string[]> {
-  const names = await listModels(key);
-  const lite = names
-    .filter((n) => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(n))
-    .sort((a, b) => version(b) - version(a));
+export async function busyFallbacks(key: string, tried: string[], ms = 2500): Promise<string[]> {
+  let names: string[];
+  try {
+    names = await modelsFast(key, ms);
+  } catch {
+    names = ['gemini-flash-latest', 'gemini-2.5-flash-lite']; // couldn't list in time: common names
+  }
+  const lite = names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(n)).sort((a, b) => version(b) - version(a));
   return [...rankModels(names), ...lite].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 2);
 }
 
-async function callModel(key: string, model: string, system: string, user: string, temperature: number): Promise<Response> {
-  return fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature },
-    }),
-  });
+export interface GeminiOptions {
+  temperature?: number;
+  /** Skip the model's slow "thinking" step (2.5 Flash): much faster, fine for short replies. */
+  fast?: boolean;
+  /** Give up after this long in total (Netlify stops a function at about 10 seconds). */
+  budgetMs?: number;
+}
+
+async function callModel(key: string, model: string, system: string, user: string, o: GeminiOptions, ms: number): Promise<Response> {
+  const generationConfig: Record<string, unknown> = { responseMimeType: 'application/json', temperature: o.temperature ?? 0.8 };
+  if (o.fast && /^gemini-2\.5-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  try {
+    return await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig }),
+      signal: AbortSignal.timeout(Math.max(500, ms)),
+    });
+  } catch {
+    return new Response('{}', { status: SLOW });
+  }
 }
 
 /**
  * One JSON answer from Gemini (the raw JSON string). A retired model (404) switches to the next
- * best one and remembers it; a busy model (429, 500, 503) tries up to two others for this call.
+ * best one and remembers it; a busy or slow model tries others while time remains. Everything
+ * stays inside `budgetMs`, so the function answers with a clear reason instead of timing out.
  * Throws an Error with a plain reason, including Google's own words when it gave some.
  */
-export async function geminiJson(key: string, system: string, user: string, temperature = 0.8): Promise<string> {
+export async function geminiJson(key: string, system: string, user: string, opts: GeminiOptions | number = {}): Promise<string> {
+  const o: GeminiOptions = typeof opts === 'number' ? { temperature: opts } : opts;
+  const start = Date.now();
+  const left = () => (o.budgetMs ?? 8500) - (Date.now() - start);
   const first = configuredModel();
   const tried = [first];
-  let res = await callModel(key, first, system, user, temperature);
-  if (res.status === 404 || BUSY.has(res.status)) {
+  let res = await callModel(key, first, system, user, o, left());
+  if (res.status === 404 || BUSY.has(res.status) || res.status === SLOW) {
     const busy = res.status !== 404;
-    const next = await (busy ? busyFallbacks(key, tried) : fallbackModels(key, tried)).catch(() => [] as string[]);
+    const next = left() > 1500 ? await (busy ? busyFallbacks(key, tried, Math.min(2500, left() - 1000)) : fallbackModels(key, tried)).catch(() => [] as string[]) : [];
     for (const model of next) {
+      if (left() < 1500) break;
       tried.push(model);
-      res = await callModel(key, model, system, user, temperature);
+      res = await callModel(key, model, system, user, o, left());
       if (res.ok) {
         if (!busy) rememberModel(model);
         console.log(`gemini: ${first} ${busy ? 'busy' : 'unavailable'}; used ${model}`);
         break;
       }
-      if (res.status !== 404 && !BUSY.has(res.status)) break;
+      if (res.status !== 404 && !BUSY.has(res.status) && res.status !== SLOW) break;
     }
   }
   if (!res.ok) {
@@ -119,7 +149,8 @@ export async function geminiJson(key: string, system: string, user: string, temp
       /* not JSON */
     }
     if (res.status === 429) throw new Error("Gemini's free limit is used up for the moment. Try again in a minute; if it keeps happening, it resets tomorrow.");
-    if (BUSY.has(res.status)) throw new Error(`Gemini is busy right now (Google's servers are overloaded; tried ${tried.length} model${tried.length > 1 ? 's' : ''}). Try again in a minute.`);
+    if (BUSY.has(res.status) || res.status === SLOW)
+      throw new Error(`Gemini is busy right now (Google's servers are overloaded; tried ${tried.length} model${tried.length > 1 ? 's' : ''}). Try again in a minute.`);
     throw new Error(`Gemini returned ${res.status}.${reason ? ` Google says: ${reason.slice(0, 220)}` : ''}`);
   }
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };

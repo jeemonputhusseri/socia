@@ -24,10 +24,13 @@ export default async (req: Request): Promise<Response> => {
   const system = systemPrompt(brief);
   let user = { reel: reelPrompt, image: imagePrompt, carousel: carouselPrompt, story: storyPrompt }[brief.format](brief);
 
+  const t0 = Date.now();
   for (let attempt = 0; attempt < 2; attempt++) {
+    const budgetMs = 8800 - (Date.now() - t0); // Netlify stops a function at about 10 seconds
+    if (attempt > 0 && budgetMs < 2500) break;
     let text: string;
     try {
-      text = await geminiJson(key, system, user, 0.9);
+      text = await geminiJson(key, system, user, { temperature: 0.9, budgetMs });
     } catch (e) {
       return json({ error: (e as Error).message }, 502);
     }
