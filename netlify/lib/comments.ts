@@ -33,7 +33,8 @@ export interface CommentsResult {
   username?: string;
   posts: PostComments[];
   /** Over the posts checked: comments from others, and how many have a reply from you. */
-  totals: { fromOthers: number; replied: number; waiting: number };
+  /** waiting = new comments (what counts and pings); followUps = replies after yours (optional). */
+  totals: { fromOthers: number; replied: number; waiting: number; followUps: number };
 }
 
 /**
@@ -71,7 +72,7 @@ export function waitingFrom(comments: IgComment[], me: string, skips: Set<string
  * after the 6am pull counts too). Posts with no comments are skipped without a call.
  */
 export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<string>, days = 30, maxPosts = 20): Promise<CommentsResult> {
-  const empty: CommentsResult = { ok: false, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0 } };
+  const empty: CommentsResult = { ok: false, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0, followUps: 0 } };
   let ig: Ig;
   let username = '';
   try {
@@ -93,7 +94,7 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
     return { ...empty, username, problem: 'error', message: `Instagram said: ${(e as Error).message}` };
   }
 
-  const out: CommentsResult = { ok: true, username, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0 } };
+  const out: CommentsResult = { ok: true, username, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0, followUps: 0 } };
   let failed = 0;
   let firstError = '';
   let onInstagram = 0;
@@ -114,7 +115,8 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
     const w = waitingFrom(comments, username, skips);
     out.totals.fromOthers += w.fromOthers;
     out.totals.replied += w.replied;
-    out.totals.waiting += w.waiting.length;
+    out.totals.waiting += w.waiting.filter((x) => !x.followUp).length;
+    out.totals.followUps += w.waiting.filter((x) => x.followUp).length;
     if (w.waiting.length) out.posts.push({ mediaId: m.id, permalink: m.permalink, firstLine: m.first_line, postedAt: m.posted_at, waiting: w.waiting });
   }
   // Every post failed: say why, rather than a false "all caught up".

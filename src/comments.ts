@@ -29,7 +29,8 @@ export interface CommentsResult {
   message?: string;
   username?: string;
   posts: PostComments[];
-  totals: { fromOthers: number; replied: number; waiting: number };
+  /** waiting = new comments; followUps = people who wrote back after your reply (optional). */
+  totals: { fromOthers: number; replied: number; waiting: number; followUps?: number };
 }
 
 interface State {
@@ -76,8 +77,9 @@ export async function loadComments(force = false, maxAgeMs = 5 * 60_000): Promis
 function drop(id: string) {
   if (!state.data) return;
   const posts = state.data.posts.map((p) => ({ ...p, waiting: p.waiting.filter((c) => c.id !== id) })).filter((p) => p.waiting.length);
-  const waiting = posts.reduce((n, p) => n + p.waiting.length, 0);
-  set({ data: { ...state.data, posts, totals: { ...state.data.totals, waiting } } });
+  const all = posts.flatMap((p) => p.waiting);
+  const waiting = all.filter((c) => !c.followUp).length;
+  set({ data: { ...state.data, posts, totals: { ...state.data.totals, waiting, followUps: all.length - waiting } } });
 }
 
 export async function draftReplies(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {

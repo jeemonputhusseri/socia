@@ -286,7 +286,9 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
                   ? commentsLoading ? 'Checking…' : 'Open Comments to check'
                   : waiting
                     ? `${waiting} comment${waiting > 1 ? 's' : ''} waiting`
-                    : 'All caught up'
+                    : comments.totals.followUps
+                      ? `All caught up · ${comments.totals.followUps} optional`
+                      : 'All caught up'
           }
           action={
             waiting > 0 || (comments && !comments.ok) ? (
