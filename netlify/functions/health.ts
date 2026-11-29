@@ -28,7 +28,34 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
  * GET /api/health: is the server set up? Reports only yes/no per part and a fix to try,
  * never data or secret values, so it needs no passcode.
  */
-export default async (): Promise<Response> => {
+/** ?probe=gemini: one tiny request per model, reporting only status and time (no content). */
+async function probeGemini(key: string): Promise<string> {
+  const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  const one = async (model: string, thinkingOff: boolean) => {
+    const t = Date.now();
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: 'Reply with {"ok":true}' }] }],
+          generationConfig: { responseMimeType: 'application/json', ...(thinkingOff ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      return `${model}${thinkingOff ? ' (fast)' : ''}: ${res.status} in ${((Date.now() - t) / 1000).toFixed(1)}s`;
+    } catch {
+      return `${model}${thinkingOff ? ' (fast)' : ''}: no answer in ${((Date.now() - t) / 1000).toFixed(1)}s`;
+    }
+  };
+  const out = await Promise.all([one(models[0], true), one(models[0], false), ...models.slice(1).map((m) => one(m, false))]);
+  return out.join(' | ');
+}
+
+export default async (req?: Request): Promise<Response> => {
+  if (req && new URL(req.url).searchParams.get('probe') === 'gemini' && process.env.GEMINI_API_KEY) {
+    return new Response(JSON.stringify({ gemini: await probeGemini(process.env.GEMINI_API_KEY) }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
   const out: Record<string, string> = {
     gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? 'set' : 'missing',
     passcode: process.env.APP_PASSCODE ? 'set' : 'off',
