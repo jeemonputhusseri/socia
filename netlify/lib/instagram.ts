@@ -106,6 +106,15 @@ export class Ig {
     }));
     // Instagram often leaves the username off replies read this way, which would make your own
     // replies look like someone else's. Read those threads' replies directly, which names them.
+    // The same happens to some top-level comments: ask for each nameless one's author directly.
+    await Promise.all(
+      out
+        .filter((c) => !c.username)
+        .map(async (c) => {
+          const one = (await this.get(c.id, { fields: 'username,from' }).catch(() => ({}))) as { username?: string; from?: { username?: string } };
+          c.username = one.username || one.from?.username || '';
+        }),
+    );
     for (const c of out) {
       if (!c.replies.some((r) => !r.username)) continue;
       try {

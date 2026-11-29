@@ -82,7 +82,18 @@ function drop(id: string) {
   set({ data: { ...state.data, posts, totals: { ...state.data.totals, waiting, followUps: all.length - waiting } } });
 }
 
-export async function draftReplies(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {
+export async function draftReplies(items: { id: string; text: string; username: string; post?: string }[], voice: string, retry = true): Promise<Record<string, string>> {
+  try {
+    return await draftOnce(items, voice);
+  } catch (e) {
+    // Gemini is often busy for a few seconds only: wait and try once more before showing the error.
+    if (!retry || !/busy|too long/i.test((e as Error).message)) throw e;
+    await new Promise((r) => setTimeout(r, 4000));
+    return draftOnce(items, voice);
+  }
+}
+
+async function draftOnce(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {
   const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'draft', items, voice }) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);

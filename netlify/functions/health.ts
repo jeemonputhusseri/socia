@@ -14,23 +14,8 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
       const read = await ig.comments(m.id);
       const replies = read.reduce((n, c) => n + c.replies.length, 0);
       const w = waitingFrom(read, me, new Set()).waiting;
-      // Nameless ones: ask Instagram for the author another way, and compare ids with the account's.
-      const ids = (await ig.get('me', { fields: 'id,user_id' }).catch(() => ({}))) as { id?: string; user_id?: string };
-      const who = await Promise.all(
-        w.filter((x) => !x.username).map(async (x) => {
-          const one = (await ig.get(x.lastId, { fields: 'from,username,user' }).catch((e: Error) => ({ err: e.message.slice(0, 80) }))) as {
-            from?: { id?: string; username?: string };
-            username?: string;
-            user?: { id?: string };
-            err?: string;
-          };
-          if (one.err) return `lookup error: ${one.err}`;
-          const fid = one.from?.id ?? one.user?.id;
-          return `from ${fid ? (fid === ids.id || fid === ids.user_id ? 'MINE by id' : 'other id') : 'none'}, name ${one.username || one.from?.username ? ((one.username || one.from?.username)!.toLowerCase() === me.toLowerCase() ? 'MINE' : 'other') : 'none'}`;
-        }),
-      );
       const waiting = `${w.length} [${w.map((x) => `${x.lastId === x.id ? 'comment' : 'reply'}${x.username ? (x.username.toLowerCase() === me.toLowerCase() ? ' MINE' : ' named') : ' nameless'}${x.followUp ? ' follow-up' : ''}`).join(', ')}]`;
-      return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting${who.length ? ` {${who.join('; ')}}` : ''}`;
+      return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting`;
     });
     const lines = await Promise.all(recent);
     // Exactly what the Comments tab gets (30 days, skips applied), described without names.
