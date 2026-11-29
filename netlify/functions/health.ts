@@ -2,7 +2,7 @@ import { dbHint, serverDb } from '../lib/db';
 import { configuredModel, modelStatus } from '../lib/gemini';
 import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
-import { waitingFrom } from '../lib/comments';
+import { loadComments, loadSkips, waitingFrom } from '../lib/comments';
 
 /** Can the token read comments? Tries the newest post; reports only ok / the fix, never the comments. */
 async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Promise<string> {
@@ -33,7 +33,13 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
       return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting${who.length ? ` {${who.join('; ')}}` : ''}`;
     });
     const lines = await Promise.all(recent);
-    return `ok · ${lines.join(' | ')}`;
+    // Exactly what the Comments tab gets (30 days, skips applied), described without names.
+    const full = await loadComments(db, await loadSkips(db));
+    const kinds = full.posts.map(
+      (p) =>
+        `${p.postedAt.slice(5, 10)}: ${p.waiting.map((x) => `${x.lastId === x.id ? 'comment' : 'reply'}${x.username ? (x.username.toLowerCase() === me.toLowerCase() ? ' MINE' : '') : ' nameless'}${x.followUp ? ' follow-up' : ''}`).join(', ')}`,
+    );
+    return `ok · ${lines.join(' | ')} || app view: ${full.ok ? `${full.totals.waiting} new + ${full.totals.followUps} optional; ${kinds.join(' / ') || 'nothing'}` : full.message}`;
   } catch (e) {
     const msg = (e as Error).message;
     return isPermissionError(msg) ? 'needs the comments permission on the token' : `error · ${msg.slice(0, 160)}`;
