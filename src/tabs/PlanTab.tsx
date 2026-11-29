@@ -155,28 +155,29 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   );
 }
 
-/** "3 comments waiting": shown only when there are some (or when the token needs the comments permission). */
+/** Comments at a glance: how many wait for a reply, all caught up, or what is stopping it. */
 function CommentsCard({ onOpen }: { onOpen: () => void }) {
-  const { data } = useComments();
-  if (!data) return null;
-  const n = data.totals.waiting;
-  if (data.problem === 'needs-permission') {
-    return (
-      <button type="button" onClick={onOpen} className="text-left rounded-2xl border border-line bg-card p-3 flex items-center gap-3">
-        <MessageCircle size={18} className="text-muted shrink-0" aria-hidden="true" />
-        <span className="flex-1 text-sm text-ink-soft">Comments: one Instagram permission to add, then replies work from here.</span>
-      </button>
-    );
-  }
-  if (!n) return null;
+  const { data, error, loading } = useComments();
+  if (!data && !error) return null; // not signed in, or still loading the first time
+  const n = data?.totals.waiting ?? 0;
+  const problem = error || (data && !data.ok);
+  const [line, sub, strong] = problem
+    ? data?.problem === 'needs-permission'
+      ? ['Comments need one Instagram permission', 'Tap to see how to turn it on', false]
+      : ["Couldn't read comments", data?.message ?? error, false]
+    : n
+      ? [`${n} comment${n > 1 ? 's' : ''} waiting for a reply`, 'Tap to read them and send replies', true]
+      : ['Comments · all caught up', loading ? 'Checking…' : 'No one is waiting for a reply', false];
   return (
-    <button type="button" onClick={onOpen} className="text-left rounded-2xl border border-socia/40 bg-card p-3 flex items-center gap-3">
-      <MessageCircle size={18} className="text-socia shrink-0" aria-hidden="true" />
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`text-left rounded-2xl border bg-card p-3 flex items-center gap-3 ${strong ? 'border-socia/40' : problem ? 'border-warn/40' : 'border-line'}`}
+    >
+      <MessageCircle size={18} className={`shrink-0 ${strong ? 'text-socia' : problem ? 'text-warn' : 'text-muted'}`} aria-hidden="true" />
       <span className="flex-1 min-w-0">
-        <span className="block text-sm font-semibold">
-          {n} comment{n > 1 ? 's' : ''} waiting for a reply
-        </span>
-        <span className="block text-xs text-muted">Tap to read them and send replies</span>
+        <span className={`block text-sm ${strong ? 'font-semibold' : ''}`}>{line}</span>
+        <span className="block text-xs text-muted truncate">{sub}</span>
       </span>
       <ChevronRight size={18} className="text-muted shrink-0" aria-hidden="true" />
     </button>

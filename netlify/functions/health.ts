@@ -1,5 +1,21 @@
 import { dbHint, serverDb } from '../lib/db';
 import { modelStatus } from '../lib/gemini';
+import { loadToken } from '../lib/pull';
+import { Ig, isPermissionError } from '../lib/instagram';
+
+/** Can the token read comments? Tries the newest post; reports only ok / the fix, never the comments. */
+async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Promise<string> {
+  try {
+    const { data } = await db.from('ig_media').select('id').order('posted_at', { ascending: false }).limit(1);
+    if (!data?.[0]) return 'no posts pulled yet';
+    const ig = await Ig.connect((await loadToken(db)).token);
+    await ig.comments(data[0].id);
+    return 'ok';
+  } catch (e) {
+    const msg = (e as Error).message;
+    return isPermissionError(msg) ? 'needs the comments permission on the token' : `error · ${msg.slice(0, 160)}`;
+  }
+}
 
 /**
  * GET /api/health: is the server set up? Reports only yes/no per part and a fix to try,
@@ -44,6 +60,7 @@ export default async (): Promise<Response> => {
       out.instagram = token.data ? 'token stored' : process.env.IG_TOKEN ? 'IG_TOKEN set, waiting for the first pull' : 'no token yet';
       const run = last.data?.[0];
       if (run) out.lastPull = `${run.finished_at ?? 'running'} · ${run.ok ? 'ok' : 'failed'}`;
+      if (token.data) out.comments = await commentAccess(db);
     }
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

@@ -64,6 +64,8 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
     .limit(maxPosts);
 
   const out: CommentsResult = { ok: true, username, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0 } };
+  let failed = 0;
+  let firstError = '';
   for (const m of media ?? []) {
     let comments: IgComment[];
     try {
@@ -71,6 +73,8 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
     } catch (e) {
       const msg = (e as Error).message;
       if (isPermissionError(msg)) return { ...empty, username, problem: 'needs-permission', message: msg };
+      failed++;
+      firstError ||= msg;
       continue; // one post failing shouldn't hide the others
     }
     const w = waitingFrom(comments, username, skips);
@@ -79,6 +83,8 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
     out.totals.waiting += w.waiting.length;
     if (w.waiting.length) out.posts.push({ mediaId: m.id, permalink: m.permalink, firstLine: m.first_line, postedAt: m.posted_at, waiting: w.waiting });
   }
+  // Every post failed: say why, rather than a false "all caught up".
+  if (failed && failed === (media ?? []).length) return { ...empty, username, problem: 'error', message: `Instagram said: ${firstError}` };
   return out;
 }
 
