@@ -95,7 +95,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         // push-sw.js adds the notification handlers to the generated service worker.
-        workbox: { navigateFallbackDenylist: [/^\/api\//], importScripts: ['push-sw.js'] },
+        workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/(privacy|data-deletion)\.html$/], importScripts: ['push-sw.js'] },
       }),
     ],
     test: { environment: 'node' },
