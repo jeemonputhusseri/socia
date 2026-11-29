@@ -1,5 +1,5 @@
 import { dbHint, serverDb } from '../lib/db';
-import { modelStatus } from '../lib/gemini';
+import { listModels, modelStatus, rankModels } from '../lib/gemini';
 import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
 import { waitingFrom } from '../lib/comments';
@@ -30,7 +30,10 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
  */
 /** ?probe=gemini: one tiny request per model, reporting only status and time (no content). */
 async function probeGemini(key: string): Promise<string> {
-  const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  const listed = await listModels(key).catch(() => [] as string[]);
+  const ranked = rankModels(listed);
+  const lite = listed.filter((n) => /flash-lite/.test(n) && !/image|tts|live|audio/.test(n));
+  const models = [...new Set([...ranked.slice(0, 3), ...lite.slice(0, 2)])];
   const one = async (model: string, thinkingOff: boolean) => {
     const t = Date.now();
     try {
@@ -48,8 +51,8 @@ async function probeGemini(key: string): Promise<string> {
       return `${model}${thinkingOff ? ' (fast)' : ''}: no answer in ${((Date.now() - t) / 1000).toFixed(1)}s`;
     }
   };
-  const out = await Promise.all([one(models[0], true), one(models[0], false), ...models.slice(1).map((m) => one(m, false))]);
-  return out.join(' | ');
+  const out = await Promise.all(models.flatMap((m) => [one(m, false), ...(/2\.5-flash/.test(m) ? [one(m, true)] : [])]));
+  return `${listed.length} models listed; flash-type: ${listed.filter((n) => n.includes('flash')).join(', ')} || ${out.join(' | ')}`;
 }
 
 export default async (req?: Request): Promise<Response> => {
