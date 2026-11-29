@@ -13,7 +13,8 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
     const recent = (await ig.media(3)).map(async (m) => {
       const read = await ig.comments(m.id);
       const replies = read.reduce((n, c) => n + c.replies.length, 0);
-      const waiting = waitingFrom(read, me, new Set()).waiting.length;
+      const w = waitingFrom(read, me, new Set()).waiting;
+      const waiting = `${w.length} [${w.map((x) => `${x.lastId === x.id ? 'comment' : 'reply'}${x.username ? (x.username.toLowerCase() === me.toLowerCase() ? ' MINE' : ' named') : ' nameless'}${x.followUp ? ' follow-up' : ''}`).join(', ')}]`;
       return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting`;
     });
     const lines = await Promise.all(recent);
