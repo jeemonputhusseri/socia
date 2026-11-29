@@ -92,3 +92,25 @@ describe('playbook reminders', () => {
     expect(titles('morning', '2026-12-01', [post({ date: '2026-11-29', status: 'posted' })], null)).toEqual(['2 days since your last post']);
   });
 });
+
+describe('comments waiting and the 7:05 story', () => {
+  it('says how many comments wait and opens Comments; quiet at 0; plain reminder when unknown', () => {
+    const msgs = messagesFor('morning730', MON, [post({ date: MON, status: 'posted' })], null, { waitingComments: 3 });
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toMatchObject({ title: '3 comments waiting for a reply', url: '/?tab=comments' });
+    expect(titles('evening8', '2026-12-01', [], null, { waitingComments: 1 })).toEqual(['1 comment waiting for a reply']);
+    expect(titles('morning830', MON, [post({ date: MON, status: 'posted' })], null, { waitingComments: 0 })).toEqual([]);
+    expect(titles('morning730', MON, [post({ date: MON, status: 'posted' })], null, { waitingComments: null })).toEqual(['Reply to the first comments']);
+    expect(titles('morning730', MON, [], { notify: { ...defaultSettings.notify, comments: false } }, { waitingComments: 3 })).toEqual([]);
+  });
+  it('7:05am: reshare to story with the day sticker, until Story done', () => {
+    expect(slotForIstTime(7, 5, 1)).toBe('story705');
+    const msgs = messagesFor('story705', MON, [post({ date: MON, status: 'posted' })], null);
+    expect(msgs[0]).toMatchObject({ title: "Reshare today's reel to your story", tag: 'story' });
+    expect(msgs[0].body).toContain('Coffee or tea');
+    expect(messagesFor('story705', MON, [post({ date: MON, status: 'posted', storyTier: 'minimum' })], null)[0].body).toBe('One tap: share the post to your story.');
+    expect(titles('story705', MON, [post({ date: MON, status: 'posted', storyDone: true })], null)).toEqual([]);
+    expect(titles('story705', MON, [post({ date: MON, status: 'empty' })], null)).toEqual([]);
+    expect(titles('story705', MON, [post({ date: MON, status: 'posted' })], { notify: { ...defaultSettings.notify, story: false } })).toEqual([]);
+  });
+});

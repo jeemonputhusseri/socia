@@ -1,0 +1,105 @@
+import { useSyncExternalStore } from 'react';
+import { authHeaders, canCallServer } from './api';
+import { getSettings, saveSettings } from './db';
+
+/** Comments waiting for a reply: fetched from /api/comments, shared by Plan and the Comments screen. */
+
+export interface WaitingComment {
+  id: string;
+  text: string;
+  username: string;
+  timestamp: string;
+  likeCount: number;
+}
+export interface PostComments {
+  mediaId: string;
+  permalink: string | null;
+  firstLine: string | null;
+  postedAt: string;
+  waiting: WaitingComment[];
+}
+export interface CommentsResult {
+  ok: boolean;
+  problem?: 'needs-permission' | 'no-token' | 'error';
+  message?: string;
+  username?: string;
+  posts: PostComments[];
+  totals: { fromOthers: number; replied: number; waiting: number };
+}
+
+interface State {
+  loading: boolean;
+  data: CommentsResult | null;
+  error: string;
+  at: number;
+}
+let state: State = { loading: false, data: null, error: '', at: 0 };
+const listeners = new Set<() => void>();
+const set = (s: Partial<State>) => {
+  state = { ...state, ...s };
+  listeners.forEach((l) => l());
+};
+
+export function useComments(): State {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+  );
+}
+
+/** Loads (or reloads) the waiting comments; skips a reload within `maxAgeMs` unless forced. */
+export async function loadComments(force = false, maxAgeMs = 5 * 60_000): Promise<void> {
+  if (!canCallServer() || state.loading) return;
+  if (!force && state.data && Date.now() - state.at < maxAgeMs) return;
+  set({ loading: true, error: '' });
+  try {
+    const res = await fetch('/api/comments', { headers: authHeaders() });
+    const body = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+    if (!res.ok && !('posts' in body)) throw new Error(body.error ?? `Server returned ${res.status}`);
+    set({ data: body as CommentsResult, at: Date.now() });
+  } catch (e) {
+    set({ error: (e as Error).message });
+  } finally {
+    set({ loading: false });
+  }
+}
+
+/** Drops a comment from the local list (after a reply or a skip). */
+function drop(id: string) {
+  if (!state.data) return;
+  const posts = state.data.posts.map((p) => ({ ...p, waiting: p.waiting.filter((c) => c.id !== id) })).filter((p) => p.waiting.length);
+  const waiting = posts.reduce((n, p) => n + p.waiting.length, 0);
+  set({ data: { ...state.data, posts, totals: { ...state.data.totals, waiting } } });
+}
+
+export async function draftReplies(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {
+  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'draft', items, voice }) });
+  const body = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+  if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
+  return Object.fromEntries((body.drafts as { id: string; reply: string }[]).map((d) => [d.id, d.reply]));
+}
+
+/** Posts the reply on Instagram. Only ever called from your tap on Send. */
+export async function sendReply(commentId: string, message: string): Promise<void> {
+  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'reply', commentId, message }) });
+  const body = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+  if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
+  if (state.data) set({ data: { ...state.data, totals: { ...state.data.totals, replied: state.data.totals.replied + 1 } } });
+  drop(commentId);
+}
+
+/** Leaves a comment without a reply (emoji-only, spam). Synced, so other devices skip it too. */
+export async function skipComment(commentId: string): Promise<void> {
+  const s = await getSettings();
+  await saveSettings({ ...s, commentSkips: [...(s.commentSkips ?? []).filter((x) => x !== commentId), commentId].slice(-500) });
+  drop(commentId);
+}
+
+/** Share of comments from others that got your reply, over the posts checked (null if none). */
+export function replyRate(d: CommentsResult | null): number | null {
+  if (!d?.ok || !d.totals.fromOthers) return null;
+  return (d.totals.replied / d.totals.fromOthers) * 100;
+}

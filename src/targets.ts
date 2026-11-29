@@ -25,7 +25,13 @@ export interface Target {
 
 const perThousand = (shares: number | null | undefined, views: number | null | undefined) => (shares != null && views ? (shares / views) * 1000 : null);
 
-export function playbookTargets(posts: Post[], account: { day: string; followers: number | null }[], today: string): Target[] {
+export function playbookTargets(
+  posts: Post[],
+  account: { day: string; followers: number | null }[],
+  today: string,
+  /** Share of others' comments you replied to, from /api/comments; undefined leaves the row out. */
+  replyRate?: number | null,
+): Target[] {
   const feed = posts.filter((p) => !p.deleted_at && p.format !== 'story');
   const last = (days: number) => feed.filter((p) => p.date > addDays(today, -days) && p.date <= today);
 
@@ -38,12 +44,26 @@ export function playbookTargets(posts: Post[], account: { day: string; followers
   const span = follow.length >= 2 ? daysBetween(follow[0].day, follow[follow.length - 1].day) : 0;
   const perDay = span > 0 ? (follow[follow.length - 1].followers! - follow[0].followers!) / span : null;
 
-  return [
+  const rows: Target[] = [
     { label: 'Reels a week', baseline: '0–2', actual: reelsWeek, shown: String(reelsWeek), week4: 5, week12: 5, week4Text: '5', week12Text: '5–6', note: 'Posted in the last 7 days' },
     { label: 'Median reel views', baseline: '~2,200', actual: views, shown: views != null ? Math.round(views).toLocaleString('en-IN') : '–', week4: 5000, week12: 10000, week4Text: '5K', week12Text: '10K–15K', note: 'Reels from the last 30 days' },
     { label: 'Shares per 1,000 views', baseline: '~7', actual: shares, shown: shares != null ? shares.toFixed(1) : '–', week4: 20, week12: 25, week4Text: '20', week12Text: '25+', note: 'Your strongest growth signal' },
     { label: 'New followers a day', baseline: '~10', actual: perDay, shown: perDay != null ? perDay.toFixed(1) : '–', week4: 15, week12: 25, week4Text: '15', week12Text: '25', note: perDay == null ? 'Needs two mornings of follower counts' : `Over ${span} days` },
   ];
+  if (replyRate !== undefined) {
+    rows.push({
+      label: 'Comments replied to',
+      baseline: '~12%',
+      actual: replyRate,
+      shown: replyRate != null ? `${Math.round(replyRate)}%` : '–',
+      week4: 100,
+      week12: 100,
+      week4Text: '100%',
+      week12Text: '100%',
+      note: replyRate == null ? 'No comments from others yet' : 'Posts of the last 14 days',
+    });
+  }
+  return rows;
 }
 
 /** Where today sits on the playbook's timeline: 0 to 12 weeks in. */

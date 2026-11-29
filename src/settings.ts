@@ -37,6 +37,8 @@ export interface Settings {
   lastReview: string | null;
   /** Proven past winners to remake, in order, one a week (the playbook's remake bank). */
   remakeBank: { line: string; proof: string }[];
+  /** Comment ids you chose not to reply to (kept to the latest 500). */
+  commentSkips: string[];
 }
 
 export interface NotifyPrefs {
@@ -44,6 +46,8 @@ export interface NotifyPrefs {
   tomorrow: boolean;
   sunday: boolean;
   comments: boolean;
+  /** 7:05am: reshare today's post to your story (and the sticker, on sticker days). */
+  story: boolean;
 }
 
 export const defaultSettings: Settings = {
@@ -101,7 +105,8 @@ export const defaultSettings: Settings = {
   negativePrompt:
     'text, words, letters, captions, subtitles, logo, watermark, signature, people, hands, faces, fast motion, shaky camera, oversaturated, cartoon',
   limits: { firstLineMin: 40, firstLineMax: 80, emojiMin: 2, emojiMax: 6, variationMin: 0.55 },
-  notify: { today: true, tomorrow: true, sunday: true, comments: true },
+  notify: { today: true, tomorrow: true, sunday: true, comments: true, story: true },
+  commentSkips: [],
   askMode: 'alternate',
   lastReview: null,
   // From the Life is Beautiful Playbook (Nov 2026): the order to remake them in.

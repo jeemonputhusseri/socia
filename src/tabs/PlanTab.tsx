@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
@@ -11,6 +11,7 @@ import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
 import { ReviewCard } from '../components/ReviewCard';
 import { reviewDue } from '../review';
+import { useComments } from '../comments';
 
 const statusTone = { empty: 'neutral', idea: 'info', ready: 'good', posted: 'good' } as const;
 const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Ready', posted: 'Posted' } as const;
@@ -18,7 +19,9 @@ const stickerLabel = { poll: 'Poll', addyours: 'Add Yours', question: 'Question 
 /** A post written by Plan my week (or saved before Check passed): it has a package but isn't Ready yet. */
 const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 
-export function PlanTab({ settings, posts, onCreate }: { settings: Settings; posts: Post[]; onCreate: (date: string) => void }) {
+type OnCreate = (date: string, format?: 'story') => void;
+
+export function PlanTab({ settings, posts, onCreate, onComments }: { settings: Settings; posts: Post[]; onCreate: OnCreate; onComments: () => void }) {
   const today = todayIST();
   const dueReview = reviewDue(today, settings);
   const [monday, setMonday] = useState(mondayOf(today));
@@ -44,6 +47,8 @@ export function PlanTab({ settings, posts, onCreate }: { settings: Settings; pos
   return (
     <div className="flex flex-col gap-4">
       {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} />}
+
+      {isThisWeek && <CommentsCard onOpen={onComments} />}
 
       {isThisWeek && dueReview && <ReviewCard posts={live} settings={settings} end={dueReview} scheduled />}
 
@@ -150,6 +155,34 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   );
 }
 
+/** "3 comments waiting": shown only when there are some (or when the token needs the comments permission). */
+function CommentsCard({ onOpen }: { onOpen: () => void }) {
+  const { data } = useComments();
+  if (!data) return null;
+  const n = data.totals.waiting;
+  if (data.problem === 'needs-permission') {
+    return (
+      <button type="button" onClick={onOpen} className="text-left rounded-2xl border border-line bg-card p-3 flex items-center gap-3">
+        <MessageCircle size={18} className="text-muted shrink-0" aria-hidden="true" />
+        <span className="flex-1 text-sm text-ink-soft">Comments: one Instagram permission to add, then replies work from here.</span>
+      </button>
+    );
+  }
+  if (!n) return null;
+  return (
+    <button type="button" onClick={onOpen} className="text-left rounded-2xl border border-socia/40 bg-card p-3 flex items-center gap-3">
+      <MessageCircle size={18} className="text-socia shrink-0" aria-hidden="true" />
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold">
+          {n} comment{n > 1 ? 's' : ''} waiting for a reply
+        </span>
+        <span className="block text-xs text-muted">Tap to read them and send replies</span>
+      </span>
+      <ChevronRight size={18} className="text-muted shrink-0" aria-hidden="true" />
+    </button>
+  );
+}
+
 /** What to make for a day, at a glance: Reel, Image or Carousel (and Trial reel for remakes). */
 const FORMAT: Record<string, { label: string; Icon: typeof Clapperboard; tone: string }> = {
   reel: { label: 'Reel', Icon: Clapperboard, tone: 'text-socia border-socia/40' },
@@ -169,7 +202,7 @@ function FormatTag({ format, trial }: { format: string; trial?: boolean }) {
 }
 
 /** The next festival within 3 weeks, from the playbook: festival greetings get forwarded. */
-function FestivalCard({ today, posts, settings, onCreate }: { today: string; posts: Post[]; settings: Settings; onCreate: (d: string) => void }) {
+function FestivalCard({ today, posts, settings, onCreate }: { today: string; posts: Post[]; settings: Settings; onCreate: OnCreate }) {
   const fest = nextFestival(today, 21);
   if (!fest) return null;
   const post = posts.find((p) => p.date === fest.date && p.format !== 'story');
@@ -194,7 +227,7 @@ function FestivalCard({ today, posts, settings, onCreate }: { today: string; pos
   );
 }
 
-function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: (d: string) => void; onOpen: (p: Post) => void }) {
+function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreate; onOpen: (p: Post) => void }) {
   if (!day.slot) {
     return (
       <Card>
@@ -231,13 +264,12 @@ function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: (d: stri
   );
 }
 
-function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boolean; onCreate: (d: string) => void; onOpen: (p: Post) => void }) {
+function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void }) {
   const status = day.post?.status ?? 'empty';
   const past = day.date < todayIST();
   const missed = past && (status === 'empty' || status === 'idea');
   const time = day.post?.time ?? day.slot?.time;
   const theme = day.post?.theme ?? day.slot?.theme;
-  const tier: StoryTier = day.post?.storyTier ?? (day.slot?.sticker ? 'normal' : 'minimum');
   return (
     <div className={`rounded-2xl border bg-card p-3 flex flex-col gap-2 ${isToday ? 'border-accent/50' : 'border-line'}`}>
       <div className="flex items-center gap-3">
@@ -281,40 +313,85 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
           </div>
         )}
       </div>
-      {day.slot && (day.post || day.story) && (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted border-t border-line pt-2">
-          {day.post && (
-            <label className="flex items-center gap-2">
-              Story
-              <select
-                value={tier}
-                onChange={(e) => upsertPost({ ...day.post!, storyTier: e.target.value as StoryTier })}
-                className="rounded-md border border-line bg-ground px-2 py-1 text-xs"
-              >
-                <option value="minimum">Minimum · reshare</option>
-                <option value="normal">Normal · + sticker</option>
-                <option value="bonus">Bonus · extra frame</option>
-              </select>
-            </label>
-          )}
-          {day.slot.sticker && (
-            <span>
-              {stickerLabel[day.slot.sticker]}: {day.slot.stickerText}
-            </span>
-          )}
-          {day.story?.pkg && (
-            <Button className="min-h-8 px-3 text-xs" onClick={() => onOpen(day.story!)}>
-              Frames
-            </Button>
-          )}
-          {day.post && (
-            <label className="flex items-center gap-2 ml-auto min-h-8">
-              <input type="checkbox" checked={!!day.post.storyDone} onChange={(e) => upsertPost({ ...day.post!, storyDone: e.target.checked })} />
-              Story done
-            </label>
-          )}
-        </div>
+      {day.slot ? (
+        <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
+      ) : (
+        <div className="text-xs text-muted border-t border-line pt-2">Story: one calm frame, or nothing.</div>
       )}
     </div>
   );
 }
+
+const TIERS: { value: StoryTier; label: string }[] = [
+  { value: 'minimum', label: 'Just reshare' },
+  { value: 'normal', label: 'Reshare + sticker' },
+  { value: 'bonus', label: 'Reshare + sticker + extra frame' },
+];
+
+/** The day's story in plain words: what to put up at 7:05, a size to pick, and a tick when it's done. */
+function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreate; onOpen: (p: Post) => void }) {
+  const slot = day.slot!;
+  const tier: StoryTier = day.post?.storyTier ?? (slot.sticker ? 'normal' : 'minimum');
+  const what = day.post?.format === 'image' || slot.format === 'image' ? 'image' : day.post?.format === 'carousel' ? 'carousel' : 'reel';
+  const sticker = slot.sticker ? `${stickerLabel[slot.sticker]} sticker: “${slot.stickerText}”` : 'a Poll or Question sticker';
+  const steps = [`reshare the ${what} at about ${addMinutes(day.post?.time ?? slot.time, 5)}`];
+  if (tier !== 'minimum') steps.push(`add the ${sticker}`);
+  if (tier === 'bonus') steps.push('add one extra frame (a quote or a calm picture)');
+
+  /** The day's post row holds the story choices; make an empty one if nothing is written yet. */
+  function save(patch: Partial<Post>) {
+    const base = day.post ?? { id: `day-${day.date}`, date: day.date, time: slot.time, format: slot.format, theme: slot.theme, status: 'empty' as const };
+    void upsertPost({ ...base, ...patch });
+  }
+
+  return (
+    <div className="flex flex-col gap-2 text-xs border-t border-line pt-2">
+      <p className={`m-0 leading-snug ${day.post?.storyDone ? 'text-muted line-through' : 'text-ink-soft'}`}>
+        <span className="font-semibold text-ink">Story: </span>
+        {steps.join(', then ')}.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor={`tier-${day.date}`}>
+          How much story for {day.date}
+        </label>
+        <select
+          id={`tier-${day.date}`}
+          value={tier}
+          onChange={(e) => save({ storyTier: e.target.value as StoryTier })}
+          className="rounded-md border border-line bg-ground px-2 py-1 text-xs text-ink-soft"
+        >
+          {TIERS.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+        {tier === 'bonus' &&
+          (day.story?.pkg ? (
+            <Button className="min-h-8 px-3 text-xs" onClick={() => onOpen(day.story!)}>
+              Frames
+            </Button>
+          ) : (
+            <Button className="min-h-8 px-3 text-xs" onClick={() => onCreate(day.date, 'story')}>
+              Write frames
+            </Button>
+          ))}
+        {tier !== 'bonus' && day.story?.pkg && (
+          <Button className="min-h-8 px-3 text-xs" onClick={() => onOpen(day.story!)}>
+            Frames
+          </Button>
+        )}
+        <label className="flex items-center gap-2 ml-auto min-h-8 text-muted">
+          <input type="checkbox" checked={!!day.post?.storyDone} onChange={(e) => save({ storyDone: e.target.checked })} />
+          Story done
+        </label>
+      </div>
+    </div>
+  );
+}
+
+const addMinutes = (hhmm: string, mins: number) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  const t = h * 60 + m + mins;
+  return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};

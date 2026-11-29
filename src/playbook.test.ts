@@ -97,6 +97,9 @@ describe('playbook targets and carousels', () => {
       ['New followers a day', '20.0'],
     ]);
     expect(weeksIn(today)).toBe(3);
+    // The reply-rate row appears only when comments could be read.
+    expect(playbookTargets(posts, [], today, 50).at(-1)).toMatchObject({ label: 'Comments replied to', shown: '50%' });
+    expect(playbookTargets(posts, [], today, null).at(-1)?.shown).toBe('–');
   });
 
   it('warns about a second carousel in the same month', async () => {

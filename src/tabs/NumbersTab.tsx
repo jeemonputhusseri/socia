@@ -12,6 +12,7 @@ import { ReviewCard } from '../components/ReviewCard';
 import { playbookTargets, weeksIn } from '../targets';
 import { Check } from 'lucide-react';
 import { reviewDue } from '../review';
+import { replyRate, useComments } from '../comments';
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -168,7 +169,9 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
 
 /** The playbook's targets: where you are now against the 4-week and 12-week marks. */
 function TargetsCard({ posts, account, today }: { posts: Post[]; account: { day: string; followers: number | null }[]; today: string }) {
-  const rows = playbookTargets(posts, account, today);
+  const comments = useComments().data;
+  // The reply-rate row appears once the token can read comments.
+  const rows = playbookTargets(posts, account, today, comments?.ok ? replyRate(comments) : undefined);
   const week = weeksIn(today);
   return (
     <Card>
@@ -205,8 +208,8 @@ function TargetsCard({ posts, account, today }: { posts: Post[]; account: { day:
         </tbody>
       </table>
       <p className="m-0 text-xs text-muted">
-        From the Life is Beautiful Playbook (27 Nov). Estimates, not promises. Not measured here: followers reached (needs account reach) and comment reply rate (needs
-        comment access on the Instagram token).
+        From the Life is Beautiful Playbook (27 Nov). Estimates, not promises. Not measured here: followers reached (needs account reach)
+        {comments?.ok ? '.' : ' and comment reply rate (needs comment access on the Instagram token).'}
       </p>
     </Card>
   );

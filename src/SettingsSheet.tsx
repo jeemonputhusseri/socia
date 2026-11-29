@@ -180,7 +180,8 @@ const REMINDERS: { key: keyof Settings['notify']; label: string }[] = [
   { key: 'today', label: "6:15am · today's post: Ready, a draft waiting, or empty; and any 2-day gap" },
   { key: 'tomorrow', label: "9:00pm · tomorrow's slot is still empty" },
   { key: 'sunday', label: 'Sunday 6:00pm · Plan my week' },
-  { key: 'comments', label: 'Comment checks · 7:30 and 8:30am after a morning post, 8 and 9pm after an evening one' },
+  { key: 'story', label: "7:05am · reshare today's post to your story, with the day's sticker" },
+  { key: 'comments', label: 'Comments waiting · 7:30, 8:30am, 8 and 9pm, with how many (quiet when there are none)' },
 ];
 
 function NotificationsCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {

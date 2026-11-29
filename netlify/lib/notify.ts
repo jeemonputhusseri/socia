@@ -6,23 +6,29 @@ import { reviewDue } from '../../src/review';
 import type { PushMessage } from './push';
 
 /**
+ * When the server could count the comments still waiting (`waitingComments`), the comment
+ * reminders say how many and open Socia's Comments screen, and stay quiet at 0. When it
+ * couldn't (no comments permission yet), they fall back to the plain reminder.
+ *
  * What to remind you of, at a given India-time slot, from the synced plan. Pure, so it is tested.
  *
  *  06:15  today      Today's post is Ready / your draft is waiting / the slot is empty / a 2-day gap
- *  07:30  comments   You posted this morning: reply to the first comments
+ *  07:05  story      Reshare today's post to your story (and the day's sticker)
+ *  07:30  comments   N comments waiting (or: you posted this morning, reply to the first comments)
  *  08:30  comments   ...second check
  *  18:00  sunday     (Sundays) Plan my week: how many slots next week are open
  *  20:00  comments   You posted this evening: check comments
  *  21:00  comments   ...second reminder
  *  21:00  tomorrow   Tomorrow's slot is still empty
  */
-export type Slot = 'morning' | 'morning730' | 'morning830' | 'sunday' | 'evening8' | 'evening9';
+export type Slot = 'morning' | 'story705' | 'morning730' | 'morning830' | 'sunday' | 'evening8' | 'evening9';
 
 const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 const open = (d: DayPlan) => !!d.slot && (!d.post || d.post.status === 'empty' || (d.post.status === 'idea' && !d.post.pkg));
 
 export function slotForIstTime(hour: number, minute: number, weekday: number): Slot | null {
   if (hour === 6 && minute >= 0 && minute < 45) return 'morning';
+  if (hour === 7 && minute < 15) return 'story705';
   if (hour === 7 && minute >= 15) return 'morning730';
   if (hour === 8) return 'morning830';
   if (hour === 18 && weekday === 0) return 'sunday';
@@ -31,7 +37,27 @@ export function slotForIstTime(hour: number, minute: number, weekday: number): S
   return null;
 }
 
-export function messagesFor(slot: Slot, today: string, posts: Post[], settingsIn: Partial<Settings> | null): PushMessage[] {
+const STICKER = { poll: 'Poll', addyours: 'Add Yours', question: 'Question box' } as const;
+
+/** "3 comments waiting": the count-aware comment reminder. */
+function waitingMessage(n: number, slot: Slot): PushMessage {
+  const evening = slot === 'evening8' || slot === 'evening9';
+  return {
+    title: `${n} comment${n > 1 ? 's' : ''} waiting for a reply`,
+    body: evening ? 'A warm reply with a small question back keeps the post going. Drafts are ready in one tap.' : 'The first 2 hours matter most. Socia drafts the replies; you tap Send.',
+    url: '/?tab=comments',
+    tag: 'comments',
+  };
+}
+
+export function messagesFor(
+  slot: Slot,
+  today: string,
+  posts: Post[],
+  settingsIn: Partial<Settings> | null,
+  extra: { waitingComments?: number | null } = {},
+): PushMessage[] {
+  const waiting = extra.waitingComments ?? null;
   const settings: Settings = { ...defaultSettings, ...(settingsIn ?? {}) };
   const prefs = { ...defaultSettings.notify, ...(settings.notify ?? {}) };
   const live = posts.filter((p) => !p.deleted_at);
@@ -61,8 +87,26 @@ export function messagesFor(slot: Slot, today: string, posts: Post[], settingsIn
     }
   }
 
+  // 7:05am: put today's post on your story (stories send people to the post), plus the sticker.
+  if (slot === 'story705' && prefs.story) {
+    const d = day(today);
+    const p = d.post;
+    if (d.slot && p && !p.storyDone && (p.status === 'posted' || p.status === 'ready')) {
+      const tier = p.storyTier ?? (d.slot.sticker ? 'normal' : 'minimum');
+      const sticker = d.slot.sticker ? `${STICKER[d.slot.sticker]} sticker: "${d.slot.stickerText}"` : 'a Poll or Question sticker';
+      const body = tier === 'minimum' ? 'One tap: share the post to your story.' : `Then add the ${sticker}${tier === 'bonus' ? ', and one extra frame' : ''}.`;
+      out.push({ title: `Reshare today's ${p.format} to your story`, body, url: p.permalink?.startsWith('https://') ? p.permalink : '/?tab=plan', tag: 'story' });
+    }
+  }
+
+  // Comments waiting, counted by the server: say how many, or nothing at 0.
+  const commentSlot = slot === 'morning730' || slot === 'morning830' || slot === 'evening8' || slot === 'evening9';
+  if (commentSlot && prefs.comments && waiting != null) {
+    if (waiting > 0) out.push(waitingMessage(waiting, slot));
+  }
+
   // Reply to every comment within 2 hours of a morning post: checks at 7:30 and 8:30am.
-  if ((slot === 'morning730' || slot === 'morning830') && prefs.comments) {
+  if ((slot === 'morning730' || slot === 'morning830') && prefs.comments && waiting == null) {
     const thisMorning = live.find((p) => p.date === today && p.format !== 'story' && p.time < '12:00' && (p.status === 'posted' || p.status === 'ready'));
     if (thisMorning) {
       out.push({
@@ -90,7 +134,7 @@ export function messagesFor(slot: Slot, today: string, posts: Post[], settingsIn
     }
   }
 
-  if ((slot === 'evening8' || slot === 'evening9') && prefs.comments) {
+  if ((slot === 'evening8' || slot === 'evening9') && prefs.comments && waiting == null) {
     const tonight = live.find((p) => p.date === today && p.format !== 'story' && p.time >= '17:00' && (p.status === 'posted' || p.status === 'ready'));
     if (tonight) {
       out.push({

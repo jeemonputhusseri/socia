@@ -15,7 +15,7 @@ import type { Settings } from '../settings';
 interface Props {
   settings: Settings;
   posts: Post[];
-  target: { date?: string; remakeOf?: string } | null;
+  target: { date?: string; remakeOf?: string; format?: 'story' } | null;
   onSaved: () => void;
 }
 
@@ -63,7 +63,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     if (target?.remakeOf) setRemakeOf(target.remakeOf);
     else if (target?.date) setRemakeOf(defaultRemake(target.date));
     // A draft from "Plan my week" opens here for review: its package, caption and ask come with it.
-    if (target?.date) setFormat(planSlot(target.date, settings)?.format ?? 'reel');
+    if (target?.format) setFormat(target.format);
+    else if (target?.date) setFormat(planSlot(target.date, settings)?.format ?? 'reel');
     const draft = target?.date ? live.find((p) => p.date === target.date && p.format !== 'story' && p.status === 'idea' && p.pkg) : undefined;
     if (draft?.pkg) {
       setFormat(draft.format);

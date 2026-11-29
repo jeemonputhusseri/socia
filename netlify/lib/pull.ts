@@ -60,7 +60,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
  * The live token lives in socia.secrets, where the server renews it. IG_TOKEN in Netlify is only
  * the seed: when you paste a new one there, its fingerprint changes and it replaces the stored one.
  */
-async function loadToken(db: SupabaseClient<any, 'socia'>): Promise<{ token: string; updatedAt: string; expiresAt: string | null }> {
+export async function loadToken(db: SupabaseClient<any, 'socia'>): Promise<{ token: string; updatedAt: string; expiresAt: string | null }> {
   const { data, error } = await db.from('secrets').select('name,value,expires_at,updated_at').in('name', ['ig_token', 'ig_token_seed']);
   if (error) throw new Error(`Database: ${error.message}`);
   const stored = data?.find((r) => r.name === 'ig_token');

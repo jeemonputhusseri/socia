@@ -26,6 +26,18 @@ export interface IgMedia {
   comments_count?: number;
 }
 
+export interface IgComment {
+  id: string;
+  text: string;
+  username: string;
+  timestamp: string;
+  likeCount: number;
+  replies: { id: string; text: string; username: string; timestamp: string }[];
+}
+
+/** Instagram's way of saying the token lacks a permission. */
+export const isPermissionError = (msg: string) => /permission|\(#10\)|\(#200\)|not authorized|scope/i.test(msg);
+
 export interface IgInsights {
   views?: number;
   reach?: number;
@@ -56,7 +68,11 @@ export class Ig {
     return this.base === IG_API;
   }
 
-  async get(path: string, params: Record<string, string | number> = {}): Promise<any> {
+  get(path: string, params: Record<string, string | number> = {}): Promise<any> {
+    return this.request('GET', path, params);
+  }
+
+  async request(method: 'GET' | 'POST', path: string, params: Record<string, string | number> = {}): Promise<any> {
     const url = path.startsWith('http')
       ? path
       : `${this.base}/${path.replace(/^me(?=\/|$)/, this.meId)}?${new URLSearchParams({
@@ -65,7 +81,7 @@ export class Ig {
         })}`;
     let res: Response;
     try {
-      res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      res = await fetch(url, { method, signal: AbortSignal.timeout(15_000) });
     } catch (e) {
       throw new IgError(`Network error reaching Instagram: ${(e as Error).message}`);
     }
@@ -75,6 +91,25 @@ export class Ig {
       throw new IgError(msg.split(this.token).join('<token>'));
     }
     return body;
+  }
+
+  /** Top-level comments on a post, each with its replies (needs instagram_business_manage_comments). */
+  async comments(mediaId: string): Promise<IgComment[]> {
+    const body = await this.get(`${mediaId}/comments`, { fields: 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp}', limit: 50 });
+    return (body.data ?? []).map((c: any) => ({
+      id: c.id,
+      text: c.text ?? '',
+      username: c.username ?? '',
+      timestamp: c.timestamp,
+      likeCount: c.like_count ?? 0,
+      replies: (c.replies?.data ?? []).map((r: any) => ({ id: r.id, text: r.text ?? '', username: r.username ?? '', timestamp: r.timestamp })),
+    }));
+  }
+
+  /** Posts a reply under a comment, as the account. Returns the new reply's id. */
+  async reply(commentId: string, message: string): Promise<string> {
+    const body = await this.request('POST', `${commentId}/replies`, { message });
+    return body.id;
   }
 
   me(): Promise<{ username?: string; followers_count?: number; media_count?: number }> {

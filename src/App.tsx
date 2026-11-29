@@ -5,16 +5,19 @@ import { startSync } from './sync';
 import { watchSystemTheme } from './theme';
 import { onSession } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
 import { db, getSettings } from './db';
 import { PlanTab } from './tabs/PlanTab';
 import { CreateTab } from './tabs/CreateTab';
 import { CheckTab } from './tabs/CheckTab';
 import { NumbersTab } from './tabs/NumbersTab';
 import { LogTab } from './tabs/LogTab';
+import { CommentsTab } from './tabs/CommentsTab';
+import { loadComments } from './comments';
 import { SettingsSheet } from './SettingsSheet';
 
-type Tab = 'plan' | 'create' | 'check' | 'numbers' | 'log';
+/** 'comments' is a screen without its own nav button: opened from Plan or a reminder. */
+type Tab = 'plan' | 'create' | 'check' | 'numbers' | 'log' | 'comments';
 
 const TABS: { id: Tab; label: string; Icon: typeof CalendarDays }[] = [
   { id: 'plan', label: 'Plan', Icon: CalendarDays },
@@ -33,7 +36,7 @@ function tabFromUrl(): Tab {
       url.searchParams.delete('tab');
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
-    return TABS.some((x) => x.id === t) ? (t as Tab) : 'plan';
+    return t === 'comments' || TABS.some((x) => x.id === t) ? (t as Tab) : 'plan';
   } catch {
     return 'plan';
   }
@@ -41,7 +44,7 @@ function tabFromUrl(): Tab {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromUrl);
-  const [target, setTarget] = useState<{ date?: string; remakeOf?: string } | null>(null);
+  const [target, setTarget] = useState<{ date?: string; remakeOf?: string; format?: 'story' } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useLiveQuery(getSettings, []);
   const posts = useLiveQuery(() => db.posts.toArray(), []);
@@ -52,23 +55,35 @@ export default function App() {
 
   // Bring in the morning pull's numbers once per launch, and again on sign-in (quietly; Settings shows errors).
   useEffect(() => {
-    if (canCallServer()) syncStats().catch(() => {});
+    if (canCallServer()) {
+      syncStats().catch(() => {});
+      void loadComments();
+    }
     return onSession((s) => {
-      if (s) syncStats().catch(() => {});
+      if (s) {
+        syncStats().catch(() => {});
+        void loadComments();
+      }
     });
   }, []);
 
   if (!settings || !posts) return <div className="p-6 text-muted">Loading…</div>;
 
-  const title = settingsOpen ? 'Settings' : TABS.find((t) => t.id === tab)!.label;
+  const title = settingsOpen ? 'Settings' : tab === 'comments' ? 'Comments' : TABS.find((t) => t.id === tab)!.label;
 
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-10 bg-ground/95 backdrop-blur border-b border-line">
         <div className="mx-auto max-w-xl flex items-center gap-3 px-4 py-3">
-          <span className="w-8 h-8 rounded-lg bg-socia text-ground font-bold flex items-center justify-center" aria-hidden="true">
-            S
-          </span>
+          {tab === 'comments' && !settingsOpen ? (
+            <button type="button" aria-label="Back to Plan" onClick={() => setTab('plan')} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-ink">
+              <ArrowLeft size={20} aria-hidden="true" />
+            </button>
+          ) : (
+            <span className="w-8 h-8 rounded-lg bg-socia text-ground font-bold flex items-center justify-center" aria-hidden="true">
+              S
+            </span>
+          )}
           <h1 className="m-0 flex-1 font-display text-xl font-semibold">{title}</h1>
           <button
             type="button"
@@ -88,13 +103,16 @@ export default function App() {
           <PlanTab
             settings={settings}
             posts={posts}
-            onCreate={(date) => {
-              setTarget({ date });
+            onCreate={(date, format) => {
+              setTarget({ date, format });
               setTab('create');
             }}
+            onComments={() => setTab('comments')}
           />
         ) : tab === 'create' ? (
           <CreateTab settings={settings} posts={posts} target={target} onSaved={() => setTab('plan')} />
+        ) : tab === 'comments' ? (
+          <CommentsTab settings={settings} />
         ) : tab === 'check' ? (
           <CheckTab settings={settings} />
         ) : tab === 'numbers' ? (
