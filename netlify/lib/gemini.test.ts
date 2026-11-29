@@ -30,3 +30,32 @@ describe('rankModels: the order Create tries after a 404', () => {
     ]);
   });
 });
+
+describe('geminiJson when Gemini is busy', () => {
+  const ok = (text: string) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200 });
+  const busy = () => new Response(JSON.stringify({ error: { message: 'The model is overloaded.' } }), { status: 503 });
+  const models = () =>
+    new Response(JSON.stringify({ models: ['gemini-2.5-flash', 'gemini-3-flash', 'gemini-2.5-flash-lite'].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 });
+
+  it('switches to another model for this call, and says plainly when all are busy', async () => {
+    const { vi } = await import('vitest');
+    const { geminiJson } = await import('./gemini');
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+      const u = String(url);
+      calls.push(u.replace(/.*models\/?/, '').replace(/:generateContent|\?.*/g, ''));
+      if (!u.includes(':generateContent')) return models();
+      return u.includes('gemini-3-flash') ? ok('{"a":1}') : busy();
+    }) as typeof fetch;
+    try {
+      expect(await geminiJson('k', 's', 'u')).toBe('{"a":1}');
+      expect(calls).toEqual(['gemini-2.5-flash', '', 'gemini-3-flash']);
+
+      globalThis.fetch = vi.fn(async (url: string | URL | Request) => (String(url).includes(':generateContent') ? busy() : models())) as typeof fetch;
+      await expect(geminiJson('k', 's', 'u')).rejects.toThrow(/Gemini is busy right now .*tried 3 models.*Try again in a minute/);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});

@@ -63,30 +63,51 @@ export function rememberModel(model: string): void {
   resolved = model;
 }
 
+/** Gemini answered "busy" (overloaded or rate-limited) rather than "no such model". */
+const BUSY = new Set([429, 500, 503]);
+
+/** After a busy answer: other models have their own capacity. Best first, Lite models last. */
+export async function busyFallbacks(key: string, tried: string[]): Promise<string[]> {
+  const names = await listModels(key);
+  const lite = names
+    .filter((n) => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(n))
+    .sort((a, b) => version(b) - version(a));
+  return [...rankModels(names), ...lite].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 2);
+}
+
+async function callModel(key: string, model: string, system: string, user: string, temperature: number): Promise<Response> {
+  return fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature },
+    }),
+  });
+}
+
 /**
- * One JSON answer from Gemini, with the same 404 recovery as Create. Throws an Error whose
- * message carries Google's own reason. `text` is the raw JSON string.
+ * One JSON answer from Gemini (the raw JSON string). A retired model (404) switches to the next
+ * best one and remembers it; a busy model (429, 500, 503) tries up to two others for this call.
+ * Throws an Error with a plain reason, including Google's own words when it gave some.
  */
 export async function geminiJson(key: string, system: string, user: string, temperature = 0.8): Promise<string> {
-  const call = async (model: string) =>
-    fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature },
-      }),
-    });
   const first = configuredModel();
-  let res = await call(first);
-  if (res.status === 404) {
-    for (const next of await fallbackModels(key, [first]).catch(() => [] as string[])) {
-      res = await call(next);
-      if (res.status !== 404) {
-        if (res.ok) rememberModel(next);
+  const tried = [first];
+  let res = await callModel(key, first, system, user, temperature);
+  if (res.status === 404 || BUSY.has(res.status)) {
+    const busy = res.status !== 404;
+    const next = await (busy ? busyFallbacks(key, tried) : fallbackModels(key, tried)).catch(() => [] as string[]);
+    for (const model of next) {
+      tried.push(model);
+      res = await callModel(key, model, system, user, temperature);
+      if (res.ok) {
+        if (!busy) rememberModel(model);
+        console.log(`gemini: ${first} ${busy ? 'busy' : 'unavailable'}; used ${model}`);
         break;
       }
+      if (res.status !== 404 && !BUSY.has(res.status)) break;
     }
   }
   if (!res.ok) {
@@ -97,6 +118,8 @@ export async function geminiJson(key: string, system: string, user: string, temp
     } catch {
       /* not JSON */
     }
+    if (res.status === 429) throw new Error("Gemini's free limit is used up for the moment. Try again in a minute; if it keeps happening, it resets tomorrow.");
+    if (BUSY.has(res.status)) throw new Error(`Gemini is busy right now (Google's servers are overloaded; tried ${tried.length} model${tried.length > 1 ? 's' : ''}). Try again in a minute.`);
     throw new Error(`Gemini returned ${res.status}.${reason ? ` Google says: ${reason.slice(0, 220)}` : ''}`);
   }
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };

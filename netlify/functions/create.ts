@@ -2,7 +2,7 @@ import { CarouselPackage, CreateRequest, ImagePackage, ReelPackage, StoryPackage
 import { sampleCarousel, sampleImage, sampleReel, sampleStory } from '../lib/sample';
 import { authError, json } from '../lib/http';
 import { FORMULAS } from '../../src/hooks';
-import { configuredModel, fallbackModels, rememberModel } from '../lib/gemini';
+import { geminiJson } from '../lib/gemini';
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -19,33 +19,18 @@ export default async (req: Request): Promise<Response> => {
 
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: 'GEMINI_API_KEY is not set. Add it to .env.local, or set MOCK_AI=1.' }, 500);
-  let model = configuredModel();
 
   const schema = { reel: ReelPackage, image: ImagePackage, carousel: CarouselPackage, story: StoryPackage }[brief.format];
   const system = systemPrompt(brief);
   let user = { reel: reelPrompt, image: imagePrompt, carousel: carouselPrompt, story: storyPrompt }[brief.format](brief);
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    let text = await callGemini(key, model, system, user);
-    // 404 = this model can't be used (retired, misspelt, or closed to new projects): try the next best ones.
-    if (text instanceof Response && text.status === 404) {
-      const tried = [model];
-      for (const next of await fallbackModels(key, tried).catch(() => [] as string[])) {
-        tried.push(next);
-        text = await callGemini(key, next, system, user);
-        if (!(text instanceof Response && text.status === 404)) {
-          console.log(`create: ${tried[0]} unavailable; using ${next}`);
-          model = next;
-          rememberModel(next);
-          break;
-        }
-      }
-      if (text instanceof Response && text.status === 404) {
-        const body = (await text.clone().json().catch(() => ({}))) as { detail?: string };
-        return json({ error: `Gemini couldn't use any model (tried ${tried.join(', ')}). ${googleMessage(body.detail)}`.trim() }, 502);
-      }
+    let text: string;
+    try {
+      text = await geminiJson(key, system, user, 0.9);
+    } catch (e) {
+      return json({ error: (e as Error).message }, 502);
     }
-    if (text instanceof Response) return text;
     let candidate: unknown;
     try {
       candidate = JSON.parse(text);
@@ -63,34 +48,6 @@ export default async (req: Request): Promise<Response> => {
 
 export const config = { path: '/api/create' };
 
-/** Google's own one-line reason from an error body (it never contains the key). */
-function googleMessage(detail: string | undefined): string {
-  try {
-    const msg = (JSON.parse(detail ?? '') as { error?: { message?: string } }).error?.message;
-    return msg ? `Google says: ${msg.slice(0, 220)}` : '';
-  } catch {
-    return '';
-  }
-}
-
-async function callGemini(key: string, model: string, system: string, user: string): Promise<string | Response> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.9 },
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    // Keep Gemini's own status on a 404, so the caller can recover by switching models.
-    return json({ error: `Gemini returned ${res.status} for ${model}. ${googleMessage(detail)}`.trim(), detail: detail.slice(0, 300) }, res.status === 404 ? 404 : 502);
-  }
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
-}
 
 function systemPrompt(b: CreateRequest): string {
   return [
