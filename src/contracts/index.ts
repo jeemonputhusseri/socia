@@ -27,6 +27,8 @@ export const CreateRequest = z.object({
   insights: z.array(z.string().max(200)).max(6).optional(),
   promptTemplate: z.string().max(3000),
   negativePrompt: z.string().max(1000),
+  /** Words people search; one belongs in the caption body. */
+  searchWords: z.array(z.string()).max(20).optional(),
 });
 export type CreateRequest = z.infer<typeof CreateRequest>;
 

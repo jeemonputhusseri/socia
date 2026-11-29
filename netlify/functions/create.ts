@@ -26,8 +26,9 @@ export default async (req: Request): Promise<Response> => {
 
   const t0 = Date.now();
   for (let attempt = 0; attempt < 2; attempt++) {
-    const budgetMs = 8800 - (Date.now() - t0); // Netlify stops a function at about 10 seconds
-    if (attempt > 0 && budgetMs < 2500) break;
+    // Netlify lets this run for well over 10 seconds (tested: 25s; Netlify documents up to 26s), so full thinking fits.
+    const budgetMs = 24000 - (Date.now() - t0);
+    if (attempt > 0 && budgetMs < 8000) break;
     let text: string;
     try {
       text = await geminiJson(key, system, user, { temperature: 0.9, budgetMs });
@@ -61,6 +62,12 @@ export function systemPrompt(b: CreateRequest): string {
     b.voice,
     '',
     `Never use: long dashes (— or –), ${b.avoid.join(', ')}.`,
+    '',
+    'CAPTION RULES THE APP CHECKS (a caption that misses one cannot be saved as Ready):',
+    ...(b.searchWords?.length ? [`- Use one of these words naturally in the caption body, because people search them: ${b.searchWords.join(', ')}.`] : []),
+    '- Vary sentence length on purpose: put one very short sentence (3 to 5 words) next to a longer one (12 to 20 words).',
+    '- The first line is 40 to 80 characters and starts with a word, not an emoji.',
+    '- Exactly one ask, the one given. No second question or call to action.',
     'Return only one JSON object, no markdown.',
   ].join('\n');
 }

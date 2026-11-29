@@ -113,5 +113,6 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     insights: winningInsights(posts, todayIST()),
     promptTemplate: settings.promptTemplate,
     negativePrompt: settings.negativePrompt,
+    searchWords: settings.searchWords,
   };
 }

@@ -129,8 +129,8 @@ export async function geminiJson(key: string, system: string, user: string, opts
   const first = configuredModel();
   const tried = [first];
   // A full-thinking call leaves time for one quick retry without thinking if it runs long.
-  let res = await callModel(key, first, system, user, o, o.fast ? left() : left() - 2500);
-  if (res.status === SLOW && !o.fast && left() > 2000) {
+  let res = await callModel(key, first, system, user, o, o.fast ? left() : left() - 6000);
+  if (res.status === SLOW && !o.fast && left() > 4000) {
     console.log(`gemini: ${first} slow; retrying without thinking`);
     res = await callModel(key, first, system, user, { ...o, fast: true }, left());
   }
