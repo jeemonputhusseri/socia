@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
@@ -132,8 +132,10 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
 
   if (jobs.length === 0) return null;
   const reels = jobs.filter((j) => j.format === 'reel').length;
-  const stories = jobs.length - reels;
-  const parts = [reels && `${reels} reel${reels > 1 ? 's' : ''}`, stories && `${stories} story sticker${stories > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+  const images = jobs.filter((j) => j.format === 'image').length;
+  const stories = jobs.filter((j) => j.format === 'story').length;
+  const list = [reels && `${reels} reel${reels > 1 ? 's' : ''}`, images && `${images} image${images > 1 ? 's' : ''}`, stories && `${stories} story sticker${stories > 1 ? 's' : ''}`].filter(Boolean) as string[];
+  const parts = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
   return (
     <Card>
       <CardHeader title="Plan my week" />
@@ -145,6 +147,24 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
         {batch.running ? 'Another week is being planned…' : `Write ${jobs.length} draft${jobs.length > 1 ? 's' : ''}`}
       </Button>
     </Card>
+  );
+}
+
+/** What to make for a day, at a glance: Reel, Image or Carousel (and Trial reel for remakes). */
+const FORMAT: Record<string, { label: string; Icon: typeof Clapperboard; tone: string }> = {
+  reel: { label: 'Reel', Icon: Clapperboard, tone: 'text-socia border-socia/40' },
+  image: { label: 'Image', Icon: ImageIcon, tone: 'text-info border-info/40' },
+  carousel: { label: 'Carousel', Icon: GalleryHorizontal, tone: 'text-arth border-arth/40' },
+  story: { label: 'Story', Icon: Sparkles, tone: 'text-muted border-line' },
+};
+
+function FormatTag({ format, trial }: { format: string; trial?: boolean }) {
+  const f = FORMAT[format] ?? FORMAT.reel;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-[11px] font-medium mb-0.5 ${f.tone}`}>
+      <f.Icon size={12} aria-hidden="true" />
+      {trial && format === 'reel' ? 'Trial reel' : f.label}
+    </span>
   );
 }
 
@@ -187,7 +207,7 @@ function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: (d: stri
   return (
     <Card className="border-accent/40">
       <CardHeader
-        title={`Today · ${day.slot.time} ${day.slot.format === 'image' ? 'Image' : 'Reel'}`}
+        title={`Today · ${day.post?.time ?? day.slot.time} · ${FORMAT[day.post?.format ?? day.slot.format]?.label ?? 'Post'}`}
         right={<Badge tone={statusTone[status]}>{isDraft(day.post) ? 'Draft' : statusLabel[status]}</Badge>}
       />
       <p className="m-0 text-[15px] font-medium leading-snug">{day.post?.firstLine ?? day.slot.theme}</p>
@@ -228,11 +248,9 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
         <div className="flex-1 min-w-0">
           {day.slot ? (
             <>
+              <FormatTag format={day.post?.format ?? day.slot.format} trial={!!day.post?.remakeOf} />
               <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{day.post?.firstLine ?? theme}</div>
-              <div className="text-xs text-muted truncate">
-                {day.post?.remakeOf && <span className="text-socia font-medium">Trial reel · </span>}
-                {day.post?.firstLine ? theme : day.slot.format === 'image' ? 'Single image' : 'Reel'}
-              </div>
+              {day.post?.firstLine && <div className="text-xs text-muted truncate">{theme}</div>}
             </>
           ) : (
             <div className="text-sm text-muted">No post</div>
