@@ -37,6 +37,24 @@ export function slotForIstTime(hour: number, minute: number, weekday: number): S
   return null;
 }
 
+/** What the server remembers about today's comment pings. */
+export interface PingState {
+  date: string;
+  sent: number;
+  ids: string[];
+}
+
+/**
+ * At most two comment pings a day, and only when a comment arrived that no earlier ping covered.
+ * Returns whether to ping and the state to store afterwards. Pure.
+ */
+export function commentPing(state: PingState | null, today: string, waitingIds: string[], maxPerDay = 2): { ping: boolean; next: PingState } {
+  const cur = state?.date === today ? state : { date: today, sent: 0, ids: [] };
+  const fresh = waitingIds.some((id) => !cur.ids.includes(id));
+  const ping = waitingIds.length > 0 && fresh && cur.sent < maxPerDay;
+  return { ping, next: ping ? { date: today, sent: cur.sent + 1, ids: [...new Set([...cur.ids, ...waitingIds])].slice(-300) } : cur };
+}
+
 const STICKER = { poll: 'Poll', addyours: 'Add Yours', question: 'Question box' } as const;
 
 /** "3 comments waiting": the count-aware comment reminder. */

@@ -81,6 +81,21 @@ describe('reconcile', () => {
     expect(out.map((o) => o.id)).toEqual(['sat', 'ig-b']);
   });
 
+  it('links a post whose line was changed on Instagram when it is the only one planned that day', () => {
+    const [row] = reconcile([sat], [media({ id: '333', posted_at: '2026-11-28T01:35:00+0000', first_line: 'A softer version of the line' })]);
+    expect(row).toMatchObject({ id: 'sat', igId: '333', status: 'posted', firstLine: 'A softer version of the line', time: '07:05' });
+    // Two planned that day: too unsure, it stays Untagged.
+    const two = reconcile([sat, post({ id: 'sat2', date: '2026-11-28', status: 'idea' })], [media({ id: '333', posted_at: '2026-11-28T01:35:00+0000', first_line: 'Other' })]);
+    expect(two[0].id).toBe('ig-333');
+  });
+
+  it('moves an earlier Untagged row onto the day plan', () => {
+    const untagged = post({ id: 'ig-444', date: '2026-11-28', status: 'posted', theme: 'Untagged', igId: '444', firstLine: 'Other' });
+    const out = reconcile([sat, untagged], [media({ id: '444', posted_at: '2026-11-28T01:35:00+0000', first_line: 'Other' })]);
+    expect(out.find((o) => o.id === 'ig-444')?.deleted_at).toBeTruthy();
+    expect(out.find((o) => o.id === 'sat')).toMatchObject({ igId: '444', status: 'posted' });
+  });
+
   it('leaves story rows alone', () => {
     const story = post({ id: 'st', date: '2026-11-28', format: 'story', firstLine: sat.firstLine });
     expect(reconcile([story], [media({ id: 'x', posted_at: '2026-11-28T01:42:00+0000', first_line: sat.firstLine! })])[0].id).toBe('ig-x');

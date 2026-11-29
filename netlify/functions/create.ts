@@ -134,7 +134,7 @@ function reelPrompt(b: CreateRequest): string {
     '{"kind":"reel",',
     ' "hooks":[{"line":"40-80 characters, starts with a word","why":"one short reason","formula":"the formula name it uses"}] (3 options, best first, each from a different formula),',
     ' "cards":[{"from":0,"to":5,"text":"on-screen text"}] (the first card is the cover: hooks[0].line with "Good morning!" under it on a new line, as on 18 of the 19 top reels; on morning posts the last card is "Good morning!" too),',
-    ' "shotPlan":{"lengthSec":8,"clips":[{"id":"A","look":"what the clip shows"}],"audio":"soft instrumental suggestion"} (7 to 10 seconds: watch time is 4 to 6 seconds, so short and loopable wins; 1 clip, at most 2),',
+    ' "shotPlan":{"lengthSec":8,"clips":[{"id":"A","look":"what the clip shows"}],"audio":"2 or 3 search words for the Instagram audio library that fit the mood, then the feel in a few words, e.g. soft piano morning · slow, warm, no vocals"} (7 to 10 seconds: watch time is 4 to 6 seconds, so short and loopable wins; 1 clip, at most 2),',
     ' "prompts":[{"clip":"A","prompt":"full video generator prompt from the template"}],',
     ' "negativePrompt":"...",',
     ' "pexels":["3 to 5 search terms for free real footage"],',

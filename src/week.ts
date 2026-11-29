@@ -11,6 +11,12 @@ export interface DayPlan {
   story: Post | undefined;
 }
 
+const RANK = { posted: 0, ready: 1, idea: 2, empty: 3 } as const;
+/** When a day has more than one feed post, show the one that went out (then Ready, a draft, empty). */
+export function bestOf(list: Post[]): Post | undefined {
+  return [...list].sort((a, b) => RANK[a.status] - RANK[b.status] || Number(!a.igId) - Number(!b.igId))[0];
+}
+
 /** The 7 days starting at `monday`, each with its slot (if any) and the post filling it. */
 export function buildWeek(monday: string, settings: Settings, posts: Post[]): DayPlan[] {
   return Array.from({ length: 7 }, (_, i) => {
@@ -22,7 +28,7 @@ export function buildWeek(monday: string, settings: Settings, posts: Post[]): Da
     else if (weekday === 4 && isImageThursday(date, settings)) {
       slot = { weekday, time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
     }
-    const post = posts.find((p) => p.date === date && !p.deleted_at && p.format !== 'story');
+    const post = bestOf(posts.filter((p) => p.date === date && !p.deleted_at && p.format !== 'story'));
     const story = posts.find((p) => p.date === date && !p.deleted_at && p.format === 'story');
     return { date, weekday, slot, post, story };
   });

@@ -1,9 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Post } from '../../src/db';
 import type { Settings } from '../../src/settings';
-import { messagesFor, slotForIstTime, type Slot } from './notify';
+import { commentPing, messagesFor, slotForIstTime, type PingState, type Slot } from './notify';
 import { sendToAll } from './push';
 import { loadComments, loadSkips } from './comments';
+
+/** Not a secret: a small key-value row remembering today's comment pings. */
+const STATE_KEY = 'state:comment_pings';
 
 /** India-time parts of a moment. */
 export function istParts(now: Date): { date: string; hour: number; minute: number; weekday: number } {
@@ -32,10 +35,24 @@ export async function runReminders(db: SupabaseClient<any, 'socia'>, now = new D
   const commentSlot = slot === 'morning730' || slot === 'morning830' || slot === 'evening8' || slot === 'evening9';
   // Count the comments still waiting; null (plain reminder) when the token can't read comments yet.
   let waitingComments: number | null = null;
+  let saveState: PingState | null = null;
   if (commentSlot && prefs?.comments !== false) {
     try {
       const c = await loadComments(db, await loadSkips(db));
-      if (c.ok) waitingComments = c.totals.waiting;
+      if (c.ok) {
+        // At most two comment pings a day, and only for comments no earlier ping covered.
+        const ids = c.posts.flatMap((p) => p.waiting.map((w) => w.id));
+        const { data: row } = await db.from('secrets').select('value').eq('name', STATE_KEY).maybeSingle();
+        let state: PingState | null = null;
+        try {
+          state = row?.value ? (JSON.parse(row.value) as PingState) : null;
+        } catch {
+          state = null;
+        }
+        const decision = commentPing(state, ist.date, ids);
+        waitingComments = decision.ping ? c.totals.waiting : 0;
+        if (decision.ping) saveState = decision.next;
+      }
     } catch {
       /* fall back to the plain reminder */
     }
@@ -44,5 +61,8 @@ export async function runReminders(db: SupabaseClient<any, 'socia'>, now = new D
 
   let sent = 0;
   for (const m of msgs) sent += (await sendToAll(db, m)).sent;
+  if (saveState) {
+    await db.from('secrets').upsert({ name: STATE_KEY, value: JSON.stringify(saveState), expires_at: null, updated_at: new Date().toISOString() });
+  }
   return { slot, sent, messages: msgs.map((m) => m.title) };
 }

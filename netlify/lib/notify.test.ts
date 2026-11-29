@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { messagesFor, slotForIstTime } from './notify';
+import { commentPing, messagesFor, slotForIstTime } from './notify';
 import { defaultSettings } from '../../src/settings';
 import type { Post } from '../../src/db';
 import type { CreateResponse } from '../../src/contracts';
@@ -112,5 +112,19 @@ describe('comments waiting and the 7:05 story', () => {
     expect(titles('story705', MON, [post({ date: MON, status: 'posted', storyDone: true })], null)).toEqual([]);
     expect(titles('story705', MON, [post({ date: MON, status: 'empty' })], null)).toEqual([]);
     expect(titles('story705', MON, [post({ date: MON, status: 'posted' })], { notify: { ...defaultSettings.notify, story: false } })).toEqual([]);
+  });
+});
+
+describe('comment pings', () => {
+  it('pings at most twice a day, and only for comments no ping covered', () => {
+    const a = commentPing(null, MON, ['1', '2']);
+    expect(a.ping).toBe(true);
+    const b = commentPing(a.next, MON, ['1', '2']);
+    expect(b.ping).toBe(false); // nothing new
+    const c = commentPing(b.next, MON, ['1', '2', '3']);
+    expect(c.ping).toBe(true);
+    expect(commentPing(c.next, MON, ['4']).ping).toBe(false); // already pinged twice today
+    expect(commentPing(c.next, '2026-12-01', ['1']).ping).toBe(true); // a new day starts over
+    expect(commentPing(null, MON, []).ping).toBe(false);
   });
 });

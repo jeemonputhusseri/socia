@@ -16,7 +16,7 @@ export const sampleReel: ReelPackage = {
   shotPlan: {
     lengthSec: 8,
     clips: [{ id: 'A', look: 'Small pink and white flowers on a sunny windowsill, petals moving in a light breeze' }],
-    audio: 'Soft acoustic or piano from the Instagram library; mute the generated audio.',
+    audio: 'soft piano morning · slow, warm, no vocals',
   },
   prompts: [
     {

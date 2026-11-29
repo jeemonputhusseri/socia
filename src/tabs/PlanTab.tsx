@@ -274,9 +274,11 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
   const status = day.post?.status ?? 'empty';
   const past = day.date < todayIST();
   const missed = past && (status === 'empty' || status === 'idea');
+  // Saved as Ready but the morning pull never found it on Instagram: posted with a changed line, or not posted.
+  const unseen = past && status === 'ready';
   const time = day.post?.time ?? day.slot?.time;
   const theme = day.post?.theme ?? day.slot?.theme;
-  if (!day.slot) {
+  if (!day.slot && (!day.post || status === 'empty')) {
     // Rest days recede: no card, just a quiet line.
     return (
       <div className="rounded-2xl border border-dashed border-line px-3 py-2 flex items-center gap-3 text-muted">
@@ -285,54 +287,53 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
       </div>
     );
   }
-  // The coloured edge says what the day needs: amber to write, blue a draft to review, green ready or posted.
-  const stripe = missed ? 'bg-line-strong' : isDraft(day.post) ? 'bg-info' : status === 'empty' || status === 'idea' ? 'bg-warn' : 'bg-good';
+  // The coloured edge says what the day needs: amber to write (or check), blue a draft to review, green ready or posted.
+  const stripe = missed ? 'bg-line-strong' : unseen ? 'bg-warn' : isDraft(day.post) ? 'bg-info' : status === 'empty' || status === 'idea' ? 'bg-warn' : 'bg-good';
   return (
-    <div className={`relative overflow-hidden rounded-2xl border p-3 pl-4 flex flex-col gap-2 ${isToday ? cardTones.hero : cardTones.default} ${past && !isToday ? 'opacity-75' : ''}`}>
+    <div className={`relative overflow-hidden rounded-2xl border p-3 pl-4 flex flex-col gap-2 ${isToday ? cardTones.hero : cardTones.default} ${past && !isToday && !unseen ? 'opacity-75' : ''}`}>
       <span className={`absolute left-0 inset-y-0 w-1 ${stripe}`} aria-hidden="true" />
       <div className="flex items-center gap-3">
         <div className="w-20 shrink-0">
           <div className="text-sm font-semibold">{shortLabel(day.date).slice(0, 6)}</div>
           {isToday && <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">Today</div>}
-          <div className="text-xs text-muted">{day.slot ? time : 'Rest'}</div>
+          <div className="text-xs text-muted">{time}{day.slot ? '' : ' · extra'}</div>
         </div>
         <div className="flex-1 min-w-0">
-          {day.slot ? (
+          <FormatTag format={day.post?.format ?? day.slot!.format} trial={!!day.post?.remakeOf} />
+          <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{day.post?.firstLine ?? theme}</div>
+          {day.post?.firstLine && <div className="text-xs text-muted truncate">{theme}</div>}
+        </div>
+        <div className="flex items-center gap-2">
+          {missed ? (
+            <Badge>Not posted</Badge>
+          ) : unseen ? (
+            <Button className="min-h-9 px-3 text-xs" onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
+              Mark posted
+            </Button>
+          ) : isDraft(day.post) ? (
             <>
-              <FormatTag format={day.post?.format ?? day.slot.format} trial={!!day.post?.remakeOf} />
-              <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{day.post?.firstLine ?? theme}</div>
-              {day.post?.firstLine && <div className="text-xs text-muted truncate">{theme}</div>}
+              <Badge tone="info">Draft</Badge>
+              <Button className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>Review</Button>
+            </>
+          ) : status === 'empty' || status === 'idea' ? (
+            <>
+              {status === 'idea' && <Badge tone="info">Idea</Badge>}
+              <Button variant={isToday ? 'primary' : 'ghost'} className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
+                Write
+              </Button>
             </>
           ) : (
-            <div className="text-sm text-muted">No post</div>
+            <>
+              <Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>
+              {day.post?.pkg && <Button className="min-h-9 px-3 text-xs" onClick={() => onOpen(day.post!)}>Open</Button>}
+            </>
           )}
         </div>
-        {day.slot && (
-          <div className="flex items-center gap-2">
-            {missed ? (
-              <Badge>Not posted</Badge>
-            ) : isDraft(day.post) ? (
-              <>
-                <Badge tone="info">Draft</Badge>
-                <Button className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>Review</Button>
-              </>
-            ) : status === 'empty' || status === 'idea' ? (
-              <>
-                {status === 'idea' && <Badge tone="info">Idea</Badge>}
-                <Button variant={isToday ? 'primary' : 'ghost'} className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
-                  Write
-                </Button>
-              </>
-            ) : (
-              <>
-                <Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>
-                {day.post?.pkg && <Button className="min-h-9 px-3 text-xs" onClick={() => onOpen(day.post!)}>Open</Button>}
-              </>
-            )}
-          </div>
-        )}
       </div>
-      <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
+      {unseen && (
+        <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, tap Mark posted; if you changed the line there, Socia links it on the next pull.</p>
+      )}
+      {day.slot && <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />}
     </div>
   );
 }

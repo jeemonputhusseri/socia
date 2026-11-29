@@ -52,12 +52,22 @@ export function hashtagsFor(date: string, settings: Settings): string[] {
  * The ask for the next post: the fixed one if the 2-week review set one, otherwise whichever
  * was used less in the last 14 days (future posts count too), so the test stays balanced.
  */
-export function nextAsk(posts: Post[], today: string, mode: Settings['askMode'] = 'alternate'): AskKey {
+export function nextAsk(posts: Post[], today: string, mode: Settings['askMode'] = 'send', format?: Format): AskKey {
+  if (format === 'carousel') return 'save'; // carousels are kept and revisited
   if (mode === 'send' || mode === 'save') return mode;
-  const recent = posts.filter((p) => !p.deleted_at && daysBetween(p.date, today) <= 14);
+  // The test: count what really went out in the last 14 days, plus what is planned from today on.
+  // Missed days and old drafts don't count.
+  const recent = posts.filter((p) => !p.deleted_at && p.ask && daysBetween(p.date, today) <= 14 && (p.status === 'posted' || p.date >= today));
   const sends = recent.filter((p) => p.ask === 'send').length;
   const saves = recent.filter((p) => p.ask === 'save').length;
   return sends > saves ? 'save' : 'send';
+}
+
+/** The ask's wording for a date: rotates through the variants so no two days in a row read the same. */
+export function askLine(settings: Settings, ask: AskKey, date: string): string {
+  const list = settings.askVariants?.[ask]?.filter((l) => l.trim()) ?? [];
+  if (!list.length) return settings.asks[ask];
+  return list[Math.abs(daysBetween('2026-01-01', date)) % list.length];
 }
 
 export function greetingFor(date: string): string {
@@ -94,7 +104,7 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     hashtags: hashtagsFor(date, settings),
     idea: idea || (fest ? fest.idea : undefined),
     remakeOf: remakeOf || undefined,
-    ask: settings.asks[ask],
+    ask: askLine(settings, ask, date),
     voice: settings.voice,
     captionTemplate: settings.captionTemplate,
     signOff: settings.signOff,

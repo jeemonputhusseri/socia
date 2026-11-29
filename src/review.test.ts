@@ -59,7 +59,11 @@ describe('suggestions, each backed by 5+ posts a side', () => {
   const days = (n: number, from: number) => Array.from({ length: n }, (_, i) => addDays(END, -(from + i * 2)));
 
   it('suggests the winning ask, and applying it fixes the ask', () => {
-    const posts = [...days(6, 0).map((d) => post(d, 2000, { ask: 'save' })), ...days(6, 1).map((d) => post(d, 1000, { ask: 'send' }))];
+    // Judged on shares per 1,000 views, not views: here Save posts get fewer views but more shares.
+    const posts = [
+      ...days(6, 0).map((d) => post(d, 1000, { ask: 'save', stats: { views: 1000, reach: 1000, shares: 30 } })),
+      ...days(6, 1).map((d) => post(d, 2000, { ask: 'send', stats: { views: 2000, reach: 2000, shares: 20 } })),
+    ];
     const r = fortnightReview(posts, defaultSettings, END);
     const s = r.suggestions.find((x) => x.id === 'ask')!;
     expect(s.text).toBe('Use "Save this for…" on every post for now');

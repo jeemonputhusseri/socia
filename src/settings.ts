@@ -21,6 +21,8 @@ export interface Settings {
   slots: Slot[];
   imageThursday: { time: string; firstDate: string; everyWeeks: number };
   asks: { send: string; save: string };
+  /** Ways to say each ask; Create rotates them so captions don't end with the same line every day. */
+  askVariants: { send: string[]; save: string[] };
   askPhrases: string[];
   greetings: string[];
   searchWords: string[];
@@ -31,8 +33,11 @@ export interface Settings {
   limits: { firstLineMin: number; firstLineMax: number; emojiMin: number; emojiMax: number; variationMin: number };
   /** Which reminders to send (India time): 6:15am today, 9pm tomorrow, Sunday 6pm, 8pm and 9pm comments. */
   notify: NotifyPrefs;
-  /** Alternate Send and Save (the test), or use one ask on every post (set from the 2-week review). */
+  /** Send on every reel and image (the default: sends reach new people), Save, or alternate them as a test.
+   *  Carousels always ask for a save. */
   askMode: 'alternate' | 'send' | 'save';
+  /** Bumped when a one-time settings update runs (2: Send became the default ask). */
+  settingsVersion?: number;
   /** The Sunday whose 2-week review was last finished, or null. */
   lastReview: string | null;
   /** Proven past winners to remake, in order, one a week (the playbook's remake bank). */
@@ -95,6 +100,22 @@ export const defaultSettings: Settings = {
     send: 'Send this to someone you want to say good morning to 🤍',
     save: 'Save this for a morning you need it 🤍',
   },
+  askVariants: {
+    send: [
+      'Send this to someone you want to say good morning to 🤍',
+      'Send this to someone who needs a gentle start today 🌸',
+      'Share this with someone who makes your mornings brighter ☀️',
+      'Send this to the friend you share your first coffee with ☕',
+      'Send this to someone you are thinking of this morning 🤍',
+      'Share this with someone who needs to hear it today 🌿',
+    ],
+    save: [
+      'Save this for a morning you need it 🤍',
+      'Save this for the days that feel heavy 🌿',
+      'Save this and come back to it tomorrow morning ☀️',
+      'Save this for when you need a softer day 🌸',
+    ],
+  },
   askPhrases: ['send this to', 'save this for', 'save this', 'share this with', 'tag someone'],
   greetings: ['good morning', 'good evening', 'happy monday', 'happy tuesday', 'happy wednesday', 'happy thursday', 'happy friday', 'happy saturday', 'happy sunday', 'this morning'],
   searchWords: ['calm', 'peace', 'joy'],
@@ -107,7 +128,8 @@ export const defaultSettings: Settings = {
   limits: { firstLineMin: 40, firstLineMax: 80, emojiMin: 2, emojiMax: 6, variationMin: 0.55 },
   notify: { today: true, tomorrow: true, sunday: true, comments: true, story: true },
   commentSkips: [],
-  askMode: 'alternate',
+  askMode: 'send',
+  // settingsVersion is left out on purpose: saved settings without it get the one-time update in App.
   lastReview: null,
   // From the Life is Beautiful Playbook (Nov 2026): the order to remake them in.
   remakeBank: [

@@ -63,16 +63,21 @@ export function fortnightReview(posts: Post[], settings: Settings, end: string):
   const byTitle = (t: string) => comps.find((c) => c.title === t)!;
   const suggestions: Suggestion[] = [];
 
-  const ask = byTitle('Ask');
-  const asks = enough(ask.groups);
-  if (ask.ready && asks.length === 2) {
-    const [win, lose] = [...asks].sort((a, b) => b.lift! - a.lift!);
-    const key = win.label.startsWith('Send') ? 'send' : 'save';
-    if (win.lift! / lose.lift! >= 1.25 && settings.askMode !== key) {
+  // Which ask, judged on what the ask changes: shares per 1,000 views (views mostly follow the hook).
+  const window90 = measured(live, addDays(end, -89), end).filter((m) => m.post.format !== 'carousel');
+  const sharesBy = (k: 'send' | 'save') =>
+    window90.filter((m) => m.post.ask === k && m.shares != null && m.views > 0).map((m) => (m.shares! / m.views) * 1000);
+  const [sendRate, saveRate] = [sharesBy('send'), sharesBy('save')];
+  if (sendRate.length >= 5 && saveRate.length >= 5) {
+    const ratio = median(sendRate)! / median(saveRate)!;
+    const key = ratio >= 1.25 ? 'send' : ratio <= 0.8 ? 'save' : null;
+    if (key && settings.askMode !== key) {
+      const [win, lose] = key === 'send' ? ['Send this to…', 'Save this for…'] : ['Save this for…', 'Send this to…'];
+      const r = key === 'send' ? ratio : 1 / ratio;
       suggestions.push({
         id: 'ask',
-        text: `Use "${win.label}" on every post for now`,
-        why: `It gets ${x(win.lift! / lose.lift!)} the views of "${lose.label}" across ${win.n + lose.n} posts.`,
+        text: `Use "${win}" on every post for now`,
+        why: `It gets ${x(r)} the shares per 1,000 views of "${lose}" across ${sendRate.length + saveRate.length} posts.`,
         apply: (s) => ({ ...s, askMode: key }),
       });
     }

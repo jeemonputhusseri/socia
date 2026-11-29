@@ -91,12 +91,34 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
     const stats = statsOf(m);
     const key = lineKey(m.first_line);
 
+    // Planned posts for that exact day that nothing on Instagram has claimed yet.
+    const openOn = (d: string) => live.filter((p) => !claimed.has(p) && !p.igId && p.format !== 'story' && p.status !== 'posted' && p.date === d);
+
     let post = byIg.get(m.id);
+    let byDate = false;
     if (!post && key) {
       post = live.find(
         (p) => !claimed.has(p) && !p.igId && p.format !== 'story' && lineKey(p.firstLine) === key && Math.abs(daysBetween(p.date, date)) <= 1,
       );
-      if (post) claimed.add(post);
+    }
+    // The line was changed on Instagram: if that day has exactly one planned post, it is this one.
+    if (!post) {
+      const open = openOn(date);
+      if (open.length === 1) [post, byDate] = [open[0], true];
+    }
+    // An earlier pull filed it as Untagged; move it onto the day's single planned post.
+    if (post && post.id === `ig-${m.id}` && post.theme === 'Untagged') {
+      const open = openOn(date);
+      if (open.length === 1) {
+        out.push({ ...post, deleted_at: new Date().toISOString() });
+        [post, byDate] = [open[0], true];
+      }
+    }
+    if (post) claimed.add(post);
+
+    if (byDate && post) {
+      out.push({ ...post, igId: m.id, status: 'posted', time, firstLine: m.first_line ?? post.firstLine, permalink: m.permalink ?? undefined, stats });
+      continue;
     }
 
     if (post) {

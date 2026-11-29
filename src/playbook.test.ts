@@ -110,3 +110,25 @@ describe('playbook targets and carousels', () => {
     expect(weekWarnings(week, two, new Date('2026-12-01T06:00:00Z')).some((w) => w.startsWith('2 carousels in December'))).toBe(true);
   });
 });
+
+describe('asks', () => {
+  it('Send by default, Save on carousels, and the wording rotates by day', async () => {
+    const { nextAsk, askLine } = await import('./brief');
+    const { defaultSettings } = await import('./settings');
+    expect(nextAsk([], '2026-12-01')).toBe('send');
+    expect(nextAsk([], '2026-12-01', 'send', 'carousel')).toBe('save');
+    const lines = ['2026-12-01', '2026-12-02', '2026-12-03'].map((d) => askLine(defaultSettings, 'send', d));
+    expect(new Set(lines).size).toBe(3);
+    expect(lines.every((l) => /^(send|share) this (to|with)/i.test(l))).toBe(true);
+  });
+  it('the alternate test ignores missed days and stale drafts', async () => {
+    const { nextAsk } = await import('./brief');
+    const base = { time: '07:00', format: 'reel' as const, theme: 'x', created_at: '', updated_at: '', deleted_at: null };
+    const posts = [
+      { ...base, id: 'a', date: '2026-11-28', status: 'posted' as const, ask: 'send' as const },
+      { ...base, id: 'b', date: '2026-11-29', status: 'ready' as const, ask: 'save' as const }, // missed: never went out
+      { ...base, id: 'c', date: '2026-11-27', status: 'idea' as const, ask: 'save' as const },
+    ];
+    expect(nextAsk(posts, '2026-11-30', 'alternate')).toBe('save');
+  });
+});

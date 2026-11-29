@@ -1,4 +1,5 @@
 import type { CreateResponse } from '../contracts';
+import { Music } from 'lucide-react';
 import { Badge, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
 import { checkCards } from '../cards';
@@ -126,8 +127,18 @@ export function PackageView({
           </div>
         ))}
         <p className="m-0 text-xs text-muted">
-          {pkg.shotPlan.lengthSec}s · {pkg.shotPlan.clips.map((c) => `${c.id}: ${c.look}`).join(' · ')} · {pkg.shotPlan.audio}
+          {pkg.shotPlan.lengthSec}s · {pkg.shotPlan.clips.map((c) => `${c.id}: ${c.look}`).join(' · ')}
         </p>
+        <div className="rounded-xl border border-info-line bg-info-ground p-2.5 flex gap-2 text-[13px]">
+          <Music size={16} className="text-info shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <div className="font-semibold">Audio</div>
+            <div className="text-ink-soft">{pkg.shotPlan.audio}</div>
+            <div className="text-xs text-muted mt-0.5">
+              In Instagram's audio picker, prefer a track with the trending arrow ↗. Mute the generated clip's own sound.
+            </div>
+          </div>
+        </div>
         {(() => {
           const issues = checkCards(pkg.cards, pkg.shotPlan.lengthSec);
           return issues.length ? (

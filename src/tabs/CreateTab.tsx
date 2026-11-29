@@ -84,7 +84,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const existing = hasCaption(format) ? feedPost(date) : live.find((p) => p.date === date && p.format === 'story');
 
   // Alternate the ask: whichever was used less in the last 14 days (a reviewed draft keeps its own)
-  const askKey: AskKey = draftAsk ?? nextAsk(live, today, settings.askMode);
+  const askKey: AskKey = draftAsk ?? nextAsk(live, today, settings.askMode, format);
 
   const results = caption
     ? checkCaption(caption, { morning: (slot?.time ?? '07:00') < '12:00', hashtagSet: hashtags, hardDay: /hard|heal/i.test(slot?.theme ?? ''), year: yearOf(date) }, settings)

@@ -6,7 +6,7 @@ import { watchSystemTheme } from './theme';
 import { onSession, supabase, useAuth } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, CalendarDays, ChartColumn, ListOrdered, PenLine, Settings as Gear, ShieldCheck } from 'lucide-react';
-import { db, getSettings } from './db';
+import { db, getSettings, saveSettings } from './db';
 import { PlanTab } from './tabs/PlanTab';
 import { CreateTab } from './tabs/CreateTab';
 import { CheckTab } from './tabs/CheckTab';
@@ -52,6 +52,13 @@ export default function App() {
   // Background sync between devices once signed in (does nothing until login is set up).
   useEffect(() => startSync(), []);
   useEffect(() => watchSystemTheme(), []);
+
+  // One-time update for settings saved before version 2: Send becomes the default ask.
+  useEffect(() => {
+    if (settings && (settings.settingsVersion ?? 1) < 2) {
+      void saveSettings({ ...settings, askMode: settings.askMode === 'alternate' ? 'send' : settings.askMode, settingsVersion: 2 });
+    }
+  }, [settings]);
 
   // Bring in the morning pull's numbers once per launch, and again on sign-in (quietly; Settings shows errors).
   useEffect(() => {
