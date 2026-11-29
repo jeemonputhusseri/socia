@@ -96,14 +96,44 @@ export class Ig {
   /** Top-level comments on a post, each with its replies (needs instagram_business_manage_comments). */
   async comments(mediaId: string): Promise<IgComment[]> {
     const body = await this.get(`${mediaId}/comments`, { fields: 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp}', limit: 50 });
-    return (body.data ?? []).map((c: any) => ({
+    const out: IgComment[] = (body.data ?? []).map((c: any) => ({
       id: c.id,
       text: c.text ?? '',
       username: c.username ?? '',
       timestamp: c.timestamp,
       likeCount: c.like_count ?? 0,
-      replies: (c.replies?.data ?? []).map((r: any) => ({ id: r.id, text: r.text ?? '', username: r.username ?? '', timestamp: r.timestamp })),
+      replies: (c.replies?.data ?? []).map((r: any) => ({ id: r.id, text: r.text ?? '', username: r.username ?? '', timestamp: r.timestamp ?? c.timestamp })),
     }));
+    // Instagram often leaves the username off replies read this way, which would make your own
+    // replies look like someone else's. Read those threads' replies directly, which names them.
+    for (const c of out) {
+      if (!c.replies.some((r) => !r.username)) continue;
+      try {
+        c.replies = await this.replies(c.id);
+      } catch {
+        /* keep what we have */
+      }
+    }
+    return out;
+  }
+
+  /** The replies under one comment, each with its author's username. */
+  async replies(commentId: string): Promise<IgComment['replies']> {
+    const body = await this.get(`${commentId}/replies`, { fields: 'id,text,username,timestamp,from', limit: 50 });
+    const list: IgComment['replies'] = (body.data ?? []).map((r: any) => ({
+      id: r.id,
+      text: r.text ?? '',
+      username: r.username ?? r.from?.username ?? '',
+      timestamp: r.timestamp ?? '',
+    }));
+    // Still nameless: ask for each reply on its own.
+    for (const r of list) {
+      if (r.username && r.timestamp) continue;
+      const one = await this.get(r.id, { fields: 'username,timestamp,from' }).catch(() => ({}) as any);
+      r.username ||= one.username ?? one.from?.username ?? '';
+      r.timestamp ||= one.timestamp ?? '';
+    }
+    return list;
   }
 
   /** Posts a reply under a comment, as the account. Returns the new reply's id. */
