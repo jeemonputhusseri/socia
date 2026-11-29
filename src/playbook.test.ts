@@ -132,3 +132,24 @@ describe('asks', () => {
     expect(nextAsk(posts, '2026-11-30', 'alternate')).toBe('save');
   });
 });
+
+describe('monthly carousel', () => {
+  it('goes on the first Saturday of each month, drafted with a Save ask, replacing an older reel draft', async () => {
+    const { isCarouselDay, buildWeek } = await import('./week');
+    const { batchJobs } = await import('./batch');
+    const { planSlot } = await import('./brief');
+    const { defaultSettings } = await import('./settings');
+    expect(isCarouselDay('2026-12-05', defaultSettings)).toBe(true);
+    expect(isCarouselDay('2026-12-12', defaultSettings)).toBe(false);
+    expect(isCarouselDay('2027-01-02', defaultSettings)).toBe(true);
+    expect(planSlot('2026-12-05', defaultSettings)?.format).toBe('carousel');
+    expect(isCarouselDay('2026-12-05', { ...defaultSettings, monthlyCarousel: { enabled: false, weekday: 6 } })).toBe(false);
+
+    const reelDraft = { id: 'd', date: '2026-12-05', time: '07:00', format: 'reel' as const, theme: 'x', status: 'idea' as const, pkg: {} as never, created_at: '', updated_at: '', deleted_at: null };
+    const week = buildWeek('2026-11-30', defaultSettings, [reelDraft]);
+    const jobs = batchJobs(week, '2026-11-30', 'send');
+    expect(jobs.find((j) => j.date === '2026-12-05')).toMatchObject({ format: 'carousel', ask: 'save', existingId: 'd' });
+    // The reels around it keep alternating as before.
+    expect(jobs.filter((j) => j.format === 'reel').map((j) => j.ask)).toEqual(['send', 'save', 'send', 'save']);
+  });
+});

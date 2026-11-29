@@ -5,7 +5,7 @@ import { addDays, daysBetween, hourIST, todayIST, weekdayOf } from './dates';
 export interface DayPlan {
   date: string;
   weekday: number;
-  slot: (Slot & { format: 'reel' | 'image' }) | null;
+  slot: (Slot & { format: 'reel' | 'image' | 'carousel' }) | null;
   post: Post | undefined;
   /** The day's story frames, if any were written. */
   story: Post | undefined;
@@ -24,7 +24,7 @@ export function buildWeek(monday: string, settings: Settings, posts: Post[]): Da
     const weekday = weekdayOf(date);
     let slot: DayPlan['slot'] = null;
     const reel = settings.slots.find((s) => s.weekday === weekday);
-    if (reel) slot = { ...reel, format: 'reel' };
+    if (reel) slot = isCarouselDay(date, settings) ? { ...reel, theme: CAROUSEL_THEME, format: 'carousel' } : { ...reel, format: 'reel' };
     else if (weekday === 4 && isImageThursday(date, settings)) {
       slot = { weekday, time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
     }
@@ -32,6 +32,15 @@ export function buildWeek(monday: string, settings: Settings, posts: Post[]): Da
     const story = posts.find((p) => p.date === date && !p.deleted_at && p.format === 'story');
     return { date, weekday, slot, post, story };
   });
+}
+
+/** The theme of the monthly carousel (the playbook's sendable wishes carousel). */
+export const CAROUSEL_THEME = 'Sendable wishes carousel';
+
+/** The first chosen weekday of the month (first Saturday by default), when it has a reel slot. */
+export function isCarouselDay(date: string, settings: Settings): boolean {
+  const m = settings.monthlyCarousel ?? { enabled: true, weekday: 6 }; // older saved settings lack it
+  return m.enabled && weekdayOf(date) === m.weekday && Number(date.slice(8, 10)) <= 7 && settings.slots.some((s) => s.weekday === m.weekday);
 }
 
 /** The theme of the every-other-Thursday single-image post. */

@@ -3,7 +3,7 @@ import type { Post } from './db';
 import type { DayKey, Settings, Slot } from './settings';
 import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
 import { winningInsights } from './analytics';
-import { IMAGE_THEME, isImageThursday } from './week';
+import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './week';
 import { festivalOn } from './festivals';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
@@ -22,14 +22,14 @@ export interface PlanSlot {
   time: string;
   theme: string;
   set: DayKey;
-  /** The planned format: a reel slot, or the every-other-Thursday image. */
-  format: 'reel' | 'image';
+  /** The planned format: a reel slot, the monthly carousel, or the every-other-Thursday image. */
+  format: 'reel' | 'image' | 'carousel';
 }
 
 /** The plan for a date: its reel slot, an image Thursday, or nothing (a rest day). */
 export function planSlot(date: string, settings: Settings): PlanSlot | undefined {
   const s = slotFor(date, settings);
-  if (s) return { time: s.time, theme: s.theme, set: s.set, format: 'reel' };
+  if (s) return isCarouselDay(date, settings) ? { time: s.time, theme: CAROUSEL_THEME, set: s.set, format: 'carousel' } : { time: s.time, theme: s.theme, set: s.set, format: 'reel' };
   if (weekdayOf(date) === 4 && isImageThursday(date, settings)) return { time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
   return undefined;
 }

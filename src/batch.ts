@@ -26,7 +26,8 @@ const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question b
 /**
  * The jobs for one week: a reel for every reel slot from today on that has no package yet,
  * and the sticker story frame for each sticker day. Asks alternate, starting with `firstAsk`.
- * Image Thursdays get an image draft; carousels are made by hand in Create.
+ * Image Thursdays get an image draft and the monthly carousel day a carousel (always a Save ask).
+ * A draft written for another format (a reel draft on what is now the carousel day) is rewritten.
  * Remake slots take the next unused remake-bank lines (`remakes`, in order); festival days get
  * a festival greeting idea.
  */
@@ -37,12 +38,17 @@ export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixe
   for (const day of week) {
     if (day.date < today || !day.slot) continue;
     const p = day.post;
-    if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg)) {
+    const wrongFormat = !!p && p.status === 'idea' && !!p.pkg && p.format !== 'story' && p.format !== day.slot.format;
+    if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg) || wrongFormat) {
       const fest = festivalOn(day.date);
       const remakeOf = day.slot.format === 'reel' && isRemakeTheme(day.slot.theme) && !fest ? queue.shift() : undefined;
       const idea = p?.idea ?? (fest ? `${fest.name} greeting: ${fest.idea}` : undefined);
-      jobs.push({ date: day.date, format: day.slot.format, ask, idea, existingId: p?.id, remakeOf });
-      if (!fixedAsk) ask = ask === 'send' ? 'save' : 'send';
+      if (day.slot.format === 'carousel') {
+        jobs.push({ date: day.date, format: 'carousel', ask: 'save', idea, existingId: p?.id });
+      } else {
+        jobs.push({ date: day.date, format: day.slot.format, ask, idea, existingId: p?.id, remakeOf });
+        if (!fixedAsk) ask = ask === 'send' ? 'save' : 'send';
+      }
     }
     const { sticker, stickerText } = day.slot;
     if (sticker && !day.story?.pkg) {

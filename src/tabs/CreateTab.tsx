@@ -168,7 +168,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
               key={u.date}
               type="button"
               aria-pressed={date === u.date}
-              aria-label={`${shortLabel(u.date)}, ${u.format === 'image' ? 'image day' : 'reel day'}`}
+              aria-label={`${shortLabel(u.date)}, ${u.format} day`}
               onClick={() => {
                 setDate(u.date);
                 // Story stays story; otherwise follow the day's plan (image Thursdays default to Image).

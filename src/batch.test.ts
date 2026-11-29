@@ -35,8 +35,8 @@ describe('Plan my week: which slots get drafts', () => {
       '12-02 story',
       '12-04 reel send',
       '12-04 story',
-      '12-05 reel save',
-      '12-06 reel send',
+      '12-05 carousel save', // the monthly carousel: always a Save, and the reels keep alternating
+      '12-06 reel save',
     ]);
   });
 
@@ -59,7 +59,7 @@ describe('Plan my week: which slots get drafts', () => {
     ];
     const week = buildWeek(MON, defaultSettings, posts);
     const jobs = batchJobs(week, MON, 'send');
-    expect(jobs.map((j) => `${j.date.slice(5)} ${j.format}`)).toEqual(['12-02 story', '12-04 story', '12-05 reel', '12-06 reel']);
+    expect(jobs.map((j) => `${j.date.slice(5)} ${j.format}`)).toEqual(['12-02 story', '12-04 story', '12-05 carousel', '12-06 reel']);
     const sat = jobs.find((j) => j.date === '2026-12-05')!;
     expect(sat.idea).toBe('rain on the window');
     expect(sat.existingId).toBe('id-2026-12-05-reel');

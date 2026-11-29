@@ -20,6 +20,8 @@ export interface Settings {
   hashtagSets: Record<DayKey | 'hard', string[]>;
   slots: Slot[];
   imageThursday: { time: string; firstDate: string; everyWeeks: number };
+  /** One sendable carousel a month, in place of the reel on the first `weekday` (6 = Saturday). */
+  monthlyCarousel: { enabled: boolean; weekday: number };
   asks: { send: string; save: string };
   /** Ways to say each ask; Create rotates them so captions don't end with the same line every day. */
   askVariants: { send: string[]; save: string[] };
@@ -96,6 +98,7 @@ export const defaultSettings: Settings = {
     { weekday: 0, time: '07:00', theme: 'Smile and flowers', set: 'sun' },
   ],
   imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 2 },
+  monthlyCarousel: { enabled: true, weekday: 6 },
   asks: {
     send: 'Send this to someone you want to say good morning to 🤍',
     save: 'Save this for a morning you need it 🤍',

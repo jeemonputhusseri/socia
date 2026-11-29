@@ -137,8 +137,9 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   if (jobs.length === 0) return null;
   const reels = jobs.filter((j) => j.format === 'reel').length;
   const images = jobs.filter((j) => j.format === 'image').length;
+  const carousels = jobs.filter((j) => j.format === 'carousel').length;
   const stories = jobs.filter((j) => j.format === 'story').length;
-  const list = [reels && `${reels} reel${reels > 1 ? 's' : ''}`, images && `${images} image${images > 1 ? 's' : ''}`, stories && `${stories} story sticker${stories > 1 ? 's' : ''}`].filter(Boolean) as string[];
+  const list = [reels && `${reels} reel${reels > 1 ? 's' : ''}`, images && `${images} image${images > 1 ? 's' : ''}`, carousels && `${carousels} carousel${carousels > 1 ? 's' : ''}`, stories && `${stories} story sticker${stories > 1 ? 's' : ''}`].filter(Boolean) as string[];
   const parts = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
   return (
     <Card>
@@ -376,6 +377,11 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
           )}
         </div>
       </div>
+      {day.slot && isDraft(day.post) && day.post!.format !== day.slot.format && (
+        <p className="m-0 text-xs text-info">
+          This is the monthly {day.slot.format} day. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
+        </p>
+      )}
       {unseen && (
         <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, tap Mark posted; if you changed the line there, Socia links it on the next pull.</p>
       )}
