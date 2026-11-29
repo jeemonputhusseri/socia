@@ -28,7 +28,7 @@ export interface PostComments {
 export interface CommentsResult {
   ok: boolean;
   /** "needs-permission" when the token can't read comments yet. */
-  problem?: 'needs-permission' | 'no-token' | 'error';
+  problem?: 'needs-permission' | 'no-token' | 'withheld' | 'error';
   message?: string;
   username?: string;
   posts: PostComments[];
@@ -83,12 +83,12 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
   }
 
   const since = Date.now() - days * 86_400_000;
-  let media: { id: string; permalink: string | null; first_line: string | null; posted_at: string }[];
+  let media: { id: string; permalink: string | null; first_line: string | null; posted_at: string; count: number }[];
   try {
     media = (await ig.media(40))
       .filter((m) => Date.parse(m.timestamp) >= since && (m.comments_count ?? 1) > 0)
       .slice(0, maxPosts)
-      .map((m) => ({ id: m.id, permalink: m.permalink ?? null, first_line: firstLineOf(m.caption), posted_at: m.timestamp }));
+      .map((m) => ({ id: m.id, permalink: m.permalink ?? null, first_line: firstLineOf(m.caption), posted_at: m.timestamp, count: m.comments_count ?? 0 }));
   } catch (e) {
     return { ...empty, username, problem: 'error', message: `Instagram said: ${(e as Error).message}` };
   }
@@ -96,6 +96,8 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
   const out: CommentsResult = { ok: true, username, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0 } };
   let failed = 0;
   let firstError = '';
+  let onInstagram = 0;
+  let readable = 0;
   for (const m of media ?? []) {
     let comments: IgComment[];
     try {
@@ -107,6 +109,8 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
       firstError ||= msg;
       continue; // one post failing shouldn't hide the others
     }
+    onInstagram += m.count;
+    readable += comments.reduce((n, c) => n + 1 + c.replies.length, 0);
     const w = waitingFrom(comments, username, skips);
     out.totals.fromOthers += w.fromOthers;
     out.totals.replied += w.replied;
@@ -115,6 +119,16 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
   }
   // Every post failed: say why, rather than a false "all caught up".
   if (failed && failed === (media ?? []).length) return { ...empty, username, problem: 'error', message: `Instagram said: ${firstError}` };
+  // Instagram counts comments but shares none: the Meta app is in Development mode, where only
+  // comments from people with a role on the app come through. Say so, not "all caught up".
+  if (onInstagram > 0 && readable === 0) {
+    return {
+      ...empty,
+      username,
+      problem: 'withheld',
+      message: `Instagram shows ${onInstagram} comment${onInstagram > 1 ? 's' : ''} on your recent posts but isn't sharing them with Socia. In your Meta developer app, switch App Mode from Development to Live.`,
+    };
+  }
   return out;
 }
 

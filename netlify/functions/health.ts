@@ -14,10 +14,7 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
       const read = await ig.comments(m.id);
       const replies = read.reduce((n, c) => n + c.replies.length, 0);
       const waiting = waitingFrom(read, me, new Set()).waiting.length;
-      // Same call with no field list, to tell a field problem from Instagram withholding the comments.
-      const plain = ((await ig.get(`${m.id}/comments`).catch(() => ({ data: null }))) as { data?: unknown[] | null }).data;
-      const keys = Array.isArray(plain) && plain[0] && typeof plain[0] === 'object' ? Object.keys(plain[0] as object).join('/') : '';
-      return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting, plain call ${plain == null ? 'failed' : plain.length}${keys ? ` (${keys})` : ''}`;
+      return `${m.timestamp.slice(0, 16)} ${m.media_product_type ?? m.media_type ?? ''}: ${m.comments_count ?? '?'} on Instagram, ${read.length} read + ${replies} replies, ${waiting} waiting`;
     });
     return `ok · ${(await Promise.all(recent)).join(' | ')}`;
   } catch (e) {

@@ -28,7 +28,7 @@ export default async (req: Request): Promise<Response> => {
 
   if (req.method === 'GET') {
     const result = await loadComments(db, await loadSkips(db));
-    return json(result, result.ok || result.problem === 'needs-permission' ? 200 : 502);
+    return json(result, result.ok || result.problem === 'needs-permission' || result.problem === 'withheld' ? 200 : 502);
   }
   if (req.method !== 'POST') return json({ error: 'Use GET or POST.' }, 405);
 

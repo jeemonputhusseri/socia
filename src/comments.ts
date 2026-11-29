@@ -25,7 +25,7 @@ export interface PostComments {
 }
 export interface CommentsResult {
   ok: boolean;
-  problem?: 'needs-permission' | 'no-token' | 'error';
+  problem?: 'needs-permission' | 'no-token' | 'withheld' | 'error';
   message?: string;
   username?: string;
   posts: PostComments[];

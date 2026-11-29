@@ -278,6 +278,8 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
           detail={
             comments?.problem === 'needs-permission'
               ? 'Needs one Instagram permission'
+              : comments?.problem === 'withheld'
+                ? 'Instagram is holding them back: one Meta setting'
               : commentsError || (comments && !comments.ok)
                 ? "Couldn't read comments"
                 : !comments
