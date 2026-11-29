@@ -1,14 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Ig, isPermissionError, type IgComment } from './instagram';
+import { firstLineOf, Ig, isPermissionError, type IgComment } from './instagram';
 import { loadToken } from './pull';
 
-/** A comment from someone else that the account hasn't replied to yet. */
+/** A conversation waiting on you: someone else wrote last. */
 export interface WaitingComment {
+  /** The top-level comment: replies go under it. */
   id: string;
+  /** The latest message in the thread (what Skip remembers, so a new message brings it back). */
+  lastId: string;
+  /** The latest message: what you are answering. */
   text: string;
   username: string;
   timestamp: string;
   likeCount: number;
+  /** True when they wrote back after your reply. */
+  followUp: boolean;
 }
 
 export interface PostComments {
@@ -30,20 +36,41 @@ export interface CommentsResult {
   totals: { fromOthers: number; replied: number; waiting: number };
 }
 
-/** Pure: which comments still need you. Yours, ones you replied to, and skipped ones are left out. */
+/**
+ * Pure: which threads still need you. A thread waits when someone else wrote the latest message
+ * in it (a new comment, or a reply after yours). Skipped threads stay hidden until a newer message.
+ */
 export function waitingFrom(comments: IgComment[], me: string, skips: Set<string>): { waiting: WaitingComment[]; fromOthers: number; replied: number } {
   const mine = (u: string) => u.toLowerCase() === me.toLowerCase();
   const others = comments.filter((c) => !mine(c.username));
   const replied = others.filter((c) => c.replies.some((r) => mine(r.username)));
-  const waiting = others
-    .filter((c) => !c.replies.some((r) => mine(r.username)) && !skips.has(c.id))
-    .map(({ id, text, username, timestamp, likeCount }) => ({ id, text, username, timestamp, likeCount }))
-    .sort((a, b) => a.timestamp.localeCompare(b.timestamp)); // oldest first: reply in order
+  const waiting: WaitingComment[] = [];
+  for (const c of comments) {
+    const thread = [{ id: c.id, text: c.text, username: c.username, timestamp: c.timestamp }, ...c.replies].sort((a, b) =>
+      a.timestamp.localeCompare(b.timestamp),
+    );
+    const last = thread[thread.length - 1];
+    if (mine(last.username) || skips.has(last.id)) continue;
+    const answeredBefore = thread.some((m) => mine(m.username));
+    waiting.push({
+      id: c.id,
+      lastId: last.id,
+      text: last.text,
+      username: last.username,
+      timestamp: last.timestamp,
+      likeCount: c.likeCount,
+      followUp: answeredBefore,
+    });
+  }
+  waiting.sort((a, b) => a.timestamp.localeCompare(b.timestamp)); // oldest first: reply in order
   return { waiting, fromOthers: others.length, replied: replied.length };
 }
 
-/** Reads comments on the posts of the last `days` days (newest first, at most `maxPosts`). */
-export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<string>, days = 14, maxPosts = 12): Promise<CommentsResult> {
+/**
+ * Reads comments on the posts of the last `days` days, listed live from Instagram (so a post made
+ * after the 6am pull counts too). Posts with no comments are skipped without a call.
+ */
+export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<string>, days = 30, maxPosts = 20): Promise<CommentsResult> {
   const empty: CommentsResult = { ok: false, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0 } };
   let ig: Ig;
   let username = '';
@@ -55,13 +82,16 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
     return { ...empty, problem: 'no-token', message: (e as Error).message };
   }
 
-  const since = new Date(Date.now() - days * 86_400_000).toISOString();
-  const { data: media } = await db
-    .from('ig_media')
-    .select('id,permalink,first_line,posted_at')
-    .gte('posted_at', since)
-    .order('posted_at', { ascending: false })
-    .limit(maxPosts);
+  const since = Date.now() - days * 86_400_000;
+  let media: { id: string; permalink: string | null; first_line: string | null; posted_at: string }[];
+  try {
+    media = (await ig.media(40))
+      .filter((m) => Date.parse(m.timestamp) >= since && (m.comments_count ?? 1) > 0)
+      .slice(0, maxPosts)
+      .map((m) => ({ id: m.id, permalink: m.permalink ?? null, first_line: firstLineOf(m.caption), posted_at: m.timestamp }));
+  } catch (e) {
+    return { ...empty, username, problem: 'error', message: `Instagram said: ${(e as Error).message}` };
+  }
 
   const out: CommentsResult = { ok: true, username, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0 } };
   let failed = 0;

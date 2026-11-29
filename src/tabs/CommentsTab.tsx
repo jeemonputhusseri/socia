@@ -115,6 +115,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
             <div key={c.id} className="rounded-xl border border-line p-3 flex flex-col gap-2">
               <div className="text-xs text-muted">
                 @{c.username} · {ago(c.timestamp)}
+                {c.followUp ? ' · wrote back after your reply' : ''}
                 {c.likeCount ? ` · ${c.likeCount} ♥` : ''}
               </div>
               <div className="text-sm leading-snug">{c.text}</div>
@@ -135,7 +136,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
                   <Send size={14} aria-hidden="true" />
                   {busy === c.id ? 'Sending…' : 'Send reply'}
                 </Button>
-                <Button className="min-h-9 text-xs" disabled={busy === c.id} onClick={() => void skipComment(c.id)}>
+                <Button className="min-h-9 text-xs" disabled={busy === c.id} onClick={() => void skipComment(c)}>
                   Skip
                 </Button>
               </div>

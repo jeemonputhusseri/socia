@@ -5,11 +5,16 @@ import { getSettings, saveSettings } from './db';
 /** Comments waiting for a reply: fetched from /api/comments, shared by Plan and the Comments screen. */
 
 export interface WaitingComment {
+  /** The top-level comment: replies go under it. */
   id: string;
+  /** The latest message in the thread; Skip remembers this one. */
+  lastId?: string;
   text: string;
   username: string;
   timestamp: string;
   likeCount: number;
+  /** They wrote back after your reply. */
+  followUp?: boolean;
 }
 export interface PostComments {
   mediaId: string;
@@ -92,10 +97,11 @@ export async function sendReply(commentId: string, message: string): Promise<voi
 }
 
 /** Leaves a comment without a reply (emoji-only, spam). Synced, so other devices skip it too. */
-export async function skipComment(commentId: string): Promise<void> {
+export async function skipComment(c: WaitingComment): Promise<void> {
+  const key = c.lastId ?? c.id;
   const s = await getSettings();
-  await saveSettings({ ...s, commentSkips: [...(s.commentSkips ?? []).filter((x) => x !== commentId), commentId].slice(-500) });
-  drop(commentId);
+  await saveSettings({ ...s, commentSkips: [...(s.commentSkips ?? []).filter((x) => x !== key), key].slice(-500) });
+  drop(c.id);
 }
 
 /** Share of comments from others that got your reply, over the posts checked (null if none). */

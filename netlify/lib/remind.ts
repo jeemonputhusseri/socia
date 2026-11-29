@@ -41,7 +41,7 @@ export async function runReminders(db: SupabaseClient<any, 'socia'>, now = new D
       const c = await loadComments(db, await loadSkips(db));
       if (c.ok) {
         // At most two comment pings a day, and only for comments no earlier ping covered.
-        const ids = c.posts.flatMap((p) => p.waiting.map((w) => w.id));
+        const ids = c.posts.flatMap((p) => p.waiting.map((w) => w.lastId));
         const { data: row } = await db.from('secrets').select('value').eq('name', STATE_KEY).maybeSingle();
         let state: PingState | null = null;
         try {
