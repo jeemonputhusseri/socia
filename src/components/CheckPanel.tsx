@@ -4,7 +4,7 @@ import { summarise } from '../check';
 
 export function CheckPanel({ results, text, onFix }: { results: CheckResult[]; text: string; onFix?: (next: string) => void }) {
   const { fails, warns } = summarise(results);
-  const tone = fails ? 'border-bad/40 bg-bad/10' : warns ? 'border-warn/40 bg-warn/10' : 'border-good-line bg-good-ground';
+  const tone = fails ? 'border-bad-line bg-bad-ground' : warns ? 'border-warn-line bg-warn-ground' : 'border-good-line bg-good-ground';
   const shown = results.filter((r) => r.status !== 'pass');
   const passed = results.length - shown.length;
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
+import { cardTones } from '../ui/Card';
 import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
@@ -69,7 +70,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
       <FestivalCard today={today} posts={live} settings={settings} onCreate={onCreate} />
 
       {warnings.length > 0 && (
-        <div className="rounded-xl border border-warn/40 bg-warn/10 p-3 flex flex-col gap-1">
+        <div className="rounded-2xl border border-warn-line bg-warn-ground p-3 flex flex-col gap-1.5">
           {warnings.map((w) => (
             <div key={w} className="flex items-start gap-2 text-[13px]">
               <TriangleAlert size={15} className="text-warn mt-0.5 shrink-0" aria-hidden="true" />
@@ -98,7 +99,7 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
     const done = batch.items.filter((i) => i.status === 'done').length;
     const failed = batch.items.filter((i) => i.status === 'failed').length;
     return (
-      <Card className="border-socia/40">
+      <Card tone="info">
         <CardHeader
           title={batch.running ? `Planning the week · ${done} of ${batch.items.length}` : `Week planned · ${done} written${failed ? `, ${failed} failed` : ''}`}
           right={
@@ -172,7 +173,7 @@ function CommentsCard({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className={`text-left rounded-2xl border bg-card p-3 flex items-center gap-3 ${strong ? 'border-socia/40' : problem ? 'border-warn/40' : 'border-line'}`}
+      className={`text-left rounded-2xl border p-3 flex items-center gap-3 ${strong ? cardTones.hero : problem ? cardTones.warn : cardTones.quiet}`}
     >
       <MessageCircle size={18} className={`shrink-0 ${strong ? 'text-socia' : problem ? 'text-warn' : 'text-muted'}`} aria-hidden="true" />
       <span className="flex-1 min-w-0">
@@ -210,8 +211,8 @@ function FestivalCard({ today, posts, settings, onCreate }: { today: string; pos
   const restDay = !planSlot(fest.date, settings);
   const when = fest.inDays === 0 ? 'today' : fest.inDays === 1 ? 'tomorrow' : `in ${fest.inDays} days`;
   return (
-    <Card>
-      <CardHeader title={`${fest.name} · ${shortLabel(fest.date)}`} right={<Badge tone="info">{when}</Badge>} />
+    <Card tone="info">
+      <CardHeader eyebrow="Festival" title={`${fest.name} · ${shortLabel(fest.date)}`} right={<Badge tone="info">{when}</Badge>} />
       <p className="m-0 text-sm text-ink-soft">
         Festival greetings get forwarded to family and friends.
         {restDay ? ' It falls on a rest day: post one anyway.' : ' That day\'s post becomes the greeting.'}
@@ -231,36 +232,40 @@ function FestivalCard({ today, posts, settings, onCreate }: { today: string; pos
 function TodayCard({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreate; onOpen: (p: Post) => void }) {
   if (!day.slot) {
     return (
-      <Card>
-        <CardHeader title="Today" right={<Badge>Rest day</Badge>} />
-        <p className="m-0 text-sm text-ink-soft">No post today. A story reshare or nothing at all is fine.</p>
+      <Card tone="quiet">
+        <CardHeader eyebrow="Today" title="Rest day" />
+        <p className="m-0 text-sm text-muted">No post today. A story reshare or nothing at all is fine.</p>
       </Card>
     );
   }
   const status = day.post?.status ?? 'empty';
+  const format = FORMAT[day.post?.format ?? day.slot.format]?.label ?? 'Post';
+  const [badge, tone] = isDraft(day.post)
+    ? (['Draft to review', 'info'] as const)
+    : status === 'empty' || status === 'idea'
+      ? (['To write', 'warn'] as const)
+      : status === 'ready'
+        ? (['Ready', 'good'] as const)
+        : (['Posted', 'good'] as const);
   return (
-    <Card className="border-accent/40">
-      <CardHeader
-        title={`Today · ${day.post?.time ?? day.slot.time} · ${FORMAT[day.post?.format ?? day.slot.format]?.label ?? 'Post'}`}
-        right={<Badge tone={statusTone[status]}>{isDraft(day.post) ? 'Draft' : statusLabel[status]}</Badge>}
-      />
-      <p className="m-0 text-[15px] font-medium leading-snug">{day.post?.firstLine ?? day.slot.theme}</p>
-      <div className="flex gap-2">
-        {status === 'empty' || status === 'idea' ? (
-          <Button variant="primary" className="flex-1" onClick={() => onCreate(day.date)}>
-            {isDraft(day.post) ? "Review today's draft" : "Write today's post"}
-          </Button>
-        ) : (
-          <>
-            {day.post?.pkg && <Button className="flex-1" onClick={() => onOpen(day.post!)}>Open package</Button>}
-            {status === 'ready' && (
+    <Card tone={status === 'posted' ? 'good' : 'hero'}>
+      <CardHeader eyebrow={`Today · ${day.post?.time ?? day.slot.time} · ${format}`} title={day.post?.firstLine ?? day.slot.theme} right={<Badge tone={tone}>{badge}</Badge>} />
+      {status !== 'posted' && (
+        <div className="flex gap-2">
+          {status === 'empty' || status === 'idea' ? (
+            <Button variant="primary" className="flex-1" onClick={() => onCreate(day.date)}>
+              {isDraft(day.post) ? "Review today's draft" : "Write today's post"}
+            </Button>
+          ) : (
+            <>
+              {day.post?.pkg && <Button className="flex-1 bg-card" onClick={() => onOpen(day.post!)}>Open package</Button>}
               <Button variant="primary" className="flex-1" onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
                 Mark posted
               </Button>
-            )}
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -271,11 +276,24 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
   const missed = past && (status === 'empty' || status === 'idea');
   const time = day.post?.time ?? day.slot?.time;
   const theme = day.post?.theme ?? day.slot?.theme;
+  if (!day.slot) {
+    // Rest days recede: no card, just a quiet line.
+    return (
+      <div className="rounded-2xl border border-dashed border-line px-3 py-2 flex items-center gap-3 text-muted">
+        <div className="w-20 shrink-0 text-sm font-medium">{shortLabel(day.date).slice(0, 6)}</div>
+        <div className="text-xs">Rest · story: one calm frame, or nothing</div>
+      </div>
+    );
+  }
+  // The coloured edge says what the day needs: amber to write, blue a draft to review, green ready or posted.
+  const stripe = missed ? 'bg-line-strong' : isDraft(day.post) ? 'bg-info' : status === 'empty' || status === 'idea' ? 'bg-warn' : 'bg-good';
   return (
-    <div className={`rounded-2xl border bg-card p-3 flex flex-col gap-2 ${isToday ? 'border-accent/50' : 'border-line'}`}>
+    <div className={`relative overflow-hidden rounded-2xl border p-3 pl-4 flex flex-col gap-2 ${isToday ? cardTones.hero : cardTones.default} ${past && !isToday ? 'opacity-75' : ''}`}>
+      <span className={`absolute left-0 inset-y-0 w-1 ${stripe}`} aria-hidden="true" />
       <div className="flex items-center gap-3">
         <div className="w-20 shrink-0">
           <div className="text-sm font-semibold">{shortLabel(day.date).slice(0, 6)}</div>
+          {isToday && <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">Today</div>}
           <div className="text-xs text-muted">{day.slot ? time : 'Rest'}</div>
         </div>
         <div className="flex-1 min-w-0">
@@ -301,8 +319,8 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
             ) : status === 'empty' || status === 'idea' ? (
               <>
                 {status === 'idea' && <Badge tone="info">Idea</Badge>}
-                <Button className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
-                  Create
+                <Button variant={isToday ? 'primary' : 'ghost'} className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
+                  Write
                 </Button>
               </>
             ) : (
@@ -314,11 +332,7 @@ function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boo
           </div>
         )}
       </div>
-      {day.slot ? (
-        <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
-      ) : (
-        <div className="text-xs text-muted border-t border-line pt-2">Story: one calm frame, or nothing.</div>
-      )}
+      <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
     </div>
   );
 }

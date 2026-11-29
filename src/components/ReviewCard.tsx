@@ -35,7 +35,7 @@ export function ReviewCard({ posts, settings, end, scheduled, onClose }: { posts
   }
 
   return (
-    <Card className="border-socia/40">
+    <Card tone="info">
       <CardHeader title="2-week review" right={<span className="text-xs text-muted">{`${shortLabel(r.start).slice(4)} to ${shortLabel(r.end).slice(4)}`}</span>} />
 
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">

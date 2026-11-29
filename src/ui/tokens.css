@@ -22,6 +22,15 @@
   --color-good-line: #1f4d30;
   --color-warn: #f5b544;
   --color-bad: #f87171;
+  /* Tinted card grounds and lines: priority at a glance (today and actions rose, warnings amber, info blue). */
+  --color-accent-ground: #2a1621;
+  --color-accent-line: #6b3550;
+  --color-warn-ground: #2a2112;
+  --color-warn-line: #5f4720;
+  --color-info-ground: #111f31;
+  --color-info-line: #24476f;
+  --color-bad-ground: #2b1618;
+  --color-bad-line: #632b2e;
 
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
@@ -36,7 +45,7 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     color-scheme: light;
-    --color-ground: #f8f5f6;
+    --color-ground: #f4eff1;
     --color-card: #ffffff;
     --color-raised: #f2ecef;
     --color-nav: #ffffff;
@@ -48,17 +57,25 @@
     --color-accent: #c43f72;
     --color-socia: #c43f72;
     --color-arth: #0f8a63;
-    --color-info: #1d6fd6;
+    --color-info: #1a62c0;
     --color-good: #15803d;
     --color-good-ground: #e9f7ee;
     --color-good-line: #b7e2c4;
     --color-warn: #b45309;
     --color-bad: #c62828;
+    --color-accent-ground: #fcecf2;
+    --color-accent-line: #eab8cc;
+    --color-warn-ground: #fdf2e2;
+    --color-warn-line: #efcf9f;
+    --color-info-ground: #eaf2fd;
+    --color-info-line: #b9d2f3;
+    --color-bad-ground: #fdeceb;
+    --color-bad-line: #f1bdbd;
   }
 }
 :root[data-theme='light'] {
   color-scheme: light;
-  --color-ground: #f8f5f6;
+  --color-ground: #f4eff1;
   --color-card: #ffffff;
   --color-raised: #f2ecef;
   --color-nav: #ffffff;
@@ -70,12 +87,20 @@
   --color-accent: #c43f72;
   --color-socia: #c43f72;
   --color-arth: #0f8a63;
-  --color-info: #1d6fd6;
+  --color-info: #1a62c0;
   --color-good: #15803d;
   --color-good-ground: #e9f7ee;
   --color-good-line: #b7e2c4;
   --color-warn: #b45309;
   --color-bad: #c62828;
+  --color-accent-ground: #fcecf2;
+  --color-accent-line: #eab8cc;
+  --color-warn-ground: #fdf2e2;
+  --color-warn-line: #efcf9f;
+  --color-info-ground: #eaf2fd;
+  --color-info-line: #b9d2f3;
+  --color-bad-ground: #fdeceb;
+  --color-bad-line: #f1bdbd;
 }
 
 html,
