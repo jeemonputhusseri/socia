@@ -1,5 +1,5 @@
 import { dbHint, serverDb } from '../lib/db';
-import { listModels, modelStatus, rankModels } from '../lib/gemini';
+import { modelStatus } from '../lib/gemini';
 import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
 import { waitingFrom } from '../lib/comments';
@@ -28,31 +28,30 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
  * GET /api/health: is the server set up? Reports only yes/no per part and a fix to try,
  * never data or secret values, so it needs no passcode.
  */
-/** ?probe=gemini: one tiny request per model, reporting only status and time (no content). */
+/** ?probe=gemini: tiny requests with different thinking settings, reporting only status and time. */
 async function probeGemini(key: string): Promise<string> {
-  const listed = await listModels(key).catch(() => [] as string[]);
-  const ranked = rankModels(listed);
-  const lite = listed.filter((n) => /flash-lite/.test(n) && !/image|tts|live|audio/.test(n));
-  const models = [...new Set([...ranked.slice(0, 3), ...lite.slice(0, 2)])];
-  const one = async (model: string, thinkingOff: boolean) => {
+  const one = async (model: string, label: string, thinking?: Record<string, unknown>) => {
     const t = Date.now();
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: 'Reply with {"ok":true}' }] }],
-          generationConfig: { responseMimeType: 'application/json', ...(thinkingOff ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
+          contents: [{ role: 'user', parts: [{ text: 'Write one warm 15-word good-morning line. Return {"line":"..."}' }] }],
+          generationConfig: { responseMimeType: 'application/json', ...(thinking ? { thinkingConfig: thinking } : {}) },
         }),
         signal: AbortSignal.timeout(8000),
       });
-      return `${model}${thinkingOff ? ' (fast)' : ''}: ${res.status} in ${((Date.now() - t) / 1000).toFixed(1)}s`;
+      return `${model} ${label}: ${res.status} in ${((Date.now() - t) / 1000).toFixed(1)}s`;
     } catch {
-      return `${model}${thinkingOff ? ' (fast)' : ''}: no answer in ${((Date.now() - t) / 1000).toFixed(1)}s`;
+      return `${model} ${label}: none in 8s`;
     }
   };
-  const out = await Promise.all(models.flatMap((m) => [one(m, false), ...(/2\.5-flash/.test(m) ? [one(m, true)] : [])]));
-  return `${listed.length} models listed; flash-type: ${listed.filter((n) => n.includes('flash')).join(', ')} || ${out.join(' | ')}`;
+  const runs: Promise<string>[] = [];
+  for (const m of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash']) {
+    runs.push(one(m, 'default'), one(m, 'level-low', { thinkingLevel: 'low' }), one(m, 'level-minimal', { thinkingLevel: 'minimal' }), one(m, 'budget-0', { thinkingBudget: 0 }));
+  }
+  return (await Promise.all(runs)).join(' | ');
 }
 
 export default async (req?: Request): Promise<Response> => {
