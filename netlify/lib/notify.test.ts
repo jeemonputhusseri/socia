@@ -49,7 +49,9 @@ describe('Sunday 6pm', () => {
     expect(messagesFor('sunday', sun, [], null)[0].body).toBe('Next week has 5 posts and 3 story stickers open. One tap writes the drafts.');
     const planned = ['2026-11-30', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'].map((date) => post({ date }));
     const stories = ['2026-11-30', '2026-12-02', '2026-12-04'].map((date) => post({ date, format: 'story', pkg }));
-    expect(messagesFor('sunday', sun, [...planned, ...stories], null)).toEqual([]);
+    // Nothing left to plan; 29 Nov falls between 2-week reviews, so only the weekly recap remains.
+    expect(titles('sunday', sun, [...planned, ...stories], null)).toEqual(['Your week in numbers']);
+    expect(titles('sunday', '2026-12-13', [...planned, ...stories], null)).not.toContain('Your week in numbers');
   });
 });
 

@@ -1,3 +1,4 @@
+import { SCENE_BANK, type Scene } from './scenes';
 /** Default Settings, imported from ~/.claude/instagram/voice.md and plan.md (Nov 2026).
  *  Everything here is editable in the app; this is only the first-run seed. */
 
@@ -22,6 +23,8 @@ export interface Settings {
   imageThursday: { time: string; firstDate: string; everyWeeks: number };
   /** One sendable carousel a month, in place of the reel on the first `weekday` (6 = Saturday). */
   monthlyCarousel: { enabled: boolean; weekday: number };
+  /** Subjects the visuals rotate through (the house look stays the same). */
+  sceneBank: Scene[];
   asks: { send: string; save: string };
   /** Ways to say each ask; Create rotates them so captions don't end with the same line every day. */
   askVariants: { send: string[]; save: string[] };
@@ -80,7 +83,8 @@ export const defaultSettings: Settings = {
     '',
     '{The ask, exactly once}',
   ].join('\n'),
-  signOff: ['Find beauty in the little things 🌸', '@life.is.beautiful_._', '© Jeemon Puthusseri | life.is.beautiful_._ {year}'],
+  // One line: the handle repeats itself, and the © line put a personal name on a faceless page.
+  signOff: ['Find beauty in the little things 🌸'],
   oldLine: 'we remind you to appreciate life',
   hashtagSets: {
     mon: ['#goodmorning', '#morningcoffee', '#mondaymotivation', '#newbeginnings', '#lifeisbeautiful'],
@@ -99,6 +103,7 @@ export const defaultSettings: Settings = {
   ],
   imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 2 },
   monthlyCarousel: { enabled: true, weekday: 6 },
+  sceneBank: SCENE_BANK,
   asks: {
     send: 'Send this to someone you want to say good morning to 🤍',
     save: 'Save this for a morning you need it 🤍',

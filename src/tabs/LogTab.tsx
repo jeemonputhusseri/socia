@@ -226,6 +226,16 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
           <span>
             <strong className="font-semibold">{compact(p.stats.saves)}</strong> <span className="text-muted">saves</span>
           </span>
+          {p.stats.watchMs != null && (
+            <span>
+              <strong className="font-semibold">{(p.stats.watchMs / 1000).toFixed(1)}s</strong> <span className="text-muted">avg watch</span>
+            </span>
+          )}
+          {p.stats.follows != null && (
+            <span>
+              <strong className="font-semibold">+{p.stats.follows}</strong> <span className="text-muted">follows</span>
+            </span>
+          )}
           {vsUsual != null && <Badge tone={vsUsual >= 1.2 ? 'good' : vsUsual < 0.8 ? 'warn' : 'neutral'}>{vsUsual.toFixed(1)}× usual</Badge>}
         </div>
       ) : p.status === 'posted' ? (

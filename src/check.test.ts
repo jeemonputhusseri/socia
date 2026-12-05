@@ -71,7 +71,7 @@ describe('checkCaption', () => {
   it('fails banned emoji, the old line and a missing sign-off', () => {
     expect(byId(saturday.replace('🍃', '✨'))['banned-emoji'].status).toBe('fail');
     expect(byId(saturday + '\nAt @life.is.beautiful_._ we remind you to appreciate life\'s precious moments.')['old-line'].status).toBe('fail');
-    expect(byId(saturday.replace('© Jeemon Puthusseri | life.is.beautiful_._ 2026', ''))['sign-off'].status).toBe('fail');
+    expect(byId(saturday.replace('Find beauty in the little things 🌸', ''))['sign-off'].status).toBe('fail');
   });
 
   it('warns on two asks', () => {
@@ -95,8 +95,8 @@ describe('checkCaption', () => {
 
 describe('composeCaption', () => {
   it('adds the sign-off with the year and the hashtags', () => {
-    const out = composeCaption('Line one.\n\nGood morning.', defaultSettings, SAT_SET, 2027);
-    expect(out).toContain('© Jeemon Puthusseri | life.is.beautiful_._ 2027');
+    const out = composeCaption('Line one.\n\nGood morning.', { ...defaultSettings, signOff: ['Find beauty in the little things 🌸', '© {year}'] }, SAT_SET, 2027);
+    expect(out).toContain('Find beauty in the little things 🌸\n© 2027');
     expect(out.trim().split('\n').pop()).toBe(SAT_SET.join(' '));
   });
 });

@@ -65,6 +65,10 @@ export interface IgInsights {
   comments?: number;
   shares?: number;
   saves?: number;
+  /** Reels: average watch time in milliseconds (Instagram's strongest ranking signal). */
+  avg_watch_ms?: number;
+  follows?: number;
+  profile_visits?: number;
 }
 
 export class Ig {
@@ -221,6 +225,16 @@ export class Ig {
         }
       }
     }
+    // Extra numbers, each asked for on its own: not every post type has them, and one unknown
+    // metric would fail the whole request.
+    const extras = [...(m.media_product_type === 'REELS' ? ['ig_reels_avg_watch_time'] : []), 'follows', 'profile_visits'];
+    for (const metric of extras) {
+      try {
+        Object.assign(raw, parse(await this.get(`${m.id}/insights`, { metric })));
+      } catch {
+        /* not available for this post */
+      }
+    }
     return {
       views: raw.views,
       reach: raw.reach,
@@ -228,6 +242,9 @@ export class Ig {
       comments: raw.comments ?? m.comments_count,
       shares: raw.shares,
       saves: raw.saved,
+      avg_watch_ms: raw.ig_reels_avg_watch_time,
+      follows: raw.follows,
+      profile_visits: raw.profile_visits,
     };
   }
 }

@@ -14,6 +14,10 @@ export interface Scene {
 export const HOUSE_LOOK =
   'Soft golden early-morning light, warm natural colours, shallow depth of field, very slow calm camera, no people or hands, the upper third soft and empty for the text.';
 
+/** The on-screen text looks the same on every post too: people recognise a page by its type. */
+export const TEXT_STYLE =
+  'One soft serif font on every post (Playfair Display or similar), white with a light shadow, centred in the upper third, at most two lines per card, same size every time.';
+
 export const SCENE_BANK: Scene[] = [
   { key: 'coffee', scene: 'a steaming cup of coffee on a wooden windowsill' },
   { key: 'chai', scene: 'a glass of chai beside an open book on a balcony' },

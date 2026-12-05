@@ -53,11 +53,15 @@ export default function App() {
   useEffect(() => startSync(), []);
   useEffect(() => watchSystemTheme(), []);
 
-  // One-time update for settings saved before version 2: Send becomes the default ask.
+  // One-time updates for older saved settings. 2: Send becomes the default ask.
+  // 3: the three-line sign-off becomes one line (only if it was never edited).
   useEffect(() => {
-    if (settings && (settings.settingsVersion ?? 1) < 2) {
-      void saveSettings({ ...settings, askMode: settings.askMode === 'alternate' ? 'send' : settings.askMode, settingsVersion: 2 });
-    }
+    const v = settings?.settingsVersion ?? 1;
+    if (!settings || v >= 3) return;
+    const next = { ...settings, settingsVersion: 3 };
+    if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
+    if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
+    void saveSettings(next);
   }, [settings]);
 
   // Bring in the morning pull's numbers once per launch, and again on sign-in (quietly; Settings shows errors).

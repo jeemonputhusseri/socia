@@ -178,3 +178,23 @@ describe('visual variety', () => {
     expect(CreateRequest.safeParse(req).success).toBe(true);
   });
 });
+
+describe('weekly recap', () => {
+  it('shows on the Sundays (and Mondays) between 2-week reviews, numbers only', async () => {
+    const { recapDue, weeklyRecap } = await import('./review');
+    const { defaultSettings } = await import('./settings');
+    expect(recapDue('2026-12-06')).toBe('2026-12-06'); // between reviews
+    expect(recapDue('2026-12-07')).toBe('2026-12-06');
+    expect(recapDue('2026-12-13')).toBeNull(); // a review Sunday
+    expect(recapDue('2026-12-08')).toBeNull();
+    const base = { time: '07:00', format: 'reel' as const, theme: 'x', status: 'posted' as const, created_at: '', updated_at: '', deleted_at: null };
+    const posts = [
+      { ...base, id: 'a', date: '2026-12-02', firstLine: 'A', stats: { views: 3000, shares: 60, watchMs: 4200 } },
+      { ...base, id: 'b', date: '2026-12-04', firstLine: 'B', stats: { views: 1000, shares: 10, watchMs: 3000 } },
+      { ...base, id: 'c', date: '2026-11-27', firstLine: 'C', stats: { views: 1000 } },
+    ];
+    const r = weeklyRecap(posts, defaultSettings, '2026-12-06');
+    expect(r).toMatchObject({ made: 2, medianViews: 2000, prevMedianViews: 1000, best: { firstLine: 'A', views: 3000 } });
+    expect(r.watchSeconds).toBeCloseTo(3.6);
+  });
+});

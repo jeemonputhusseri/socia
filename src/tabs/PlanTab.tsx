@@ -11,7 +11,8 @@ import { nextFestival } from '../festivals';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
 import { ReviewCard } from '../components/ReviewCard';
-import { reviewDue } from '../review';
+import { recapDue, reviewDue } from '../review';
+import { RecapCard } from '../components/RecapCard';
 import { loadComments, useComments } from '../comments';
 import { syncStats } from '../stats';
 import { usePullToRefresh } from '../usePullToRefresh';
@@ -45,7 +46,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
           ← Back to the week
         </Button>
         <h2 className="m-0 font-display text-lg">{shortLabel(open.date)} · {open.theme}</h2>
-        {open.pkg ? <PackageView pkg={open.pkg} caption={open.caption} /> : <Card><p className="m-0 text-sm text-ink-soft">{open.firstLine ?? 'No package saved for this post.'}</p></Card>}
+        {open.pkg ? <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} /> : <Card><p className="m-0 text-sm text-ink-soft">{open.firstLine ?? 'No package saved for this post.'}</p></Card>}
       </div>
     );
   }
@@ -56,6 +57,8 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
       {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} onComments={onComments} />}
 
       {isThisWeek && dueReview && <ReviewCard posts={live} settings={settings} end={dueReview} scheduled />}
+
+      {isThisWeek && !dueReview && recapDue(today) && <RecapCard posts={live} settings={settings} end={recapDue(today)!} />}
 
       <div className="flex items-center justify-between">
         <Button variant="quiet" aria-label="Previous week" className="px-2" onClick={() => setMonday(addDays(monday, -7))}>

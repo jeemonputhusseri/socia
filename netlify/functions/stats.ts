@@ -17,7 +17,7 @@ export default async (req: Request): Promise<Response> => {
     db.from('ig_account_daily').select('day,followers').order('day', { ascending: false }).limit(120),
     db
       .from('ig_media')
-      .select('id,posted_at,media_type,product_type,permalink,first_line,views,reach,likes,comments,shares,saves,insights_at')
+      .select('*') // every column, so watch time appears once 0004_watch_time.sql has run
       .order('posted_at', { ascending: false })
       .limit(400),
   ]);

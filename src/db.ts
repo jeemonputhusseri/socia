@@ -11,6 +11,10 @@ export interface PostStats {
   comments?: number | null;
   shares?: number | null;
   saves?: number | null;
+  /** Reels: average watch time, milliseconds. */
+  watchMs?: number | null;
+  /** People who followed from this post. */
+  follows?: number | null;
   /** When Instagram's numbers were fetched. */
   at?: string | null;
 }

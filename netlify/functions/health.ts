@@ -36,11 +36,27 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
  * never data or secret values, so it needs no passcode.
  */
 export default async (req?: Request): Promise<Response> => {
-  // A real Gemini request uses free-tier quota, so it runs only when asked: /api/health?gemini=1
-  const probe = !!req && new URL(req.url).searchParams.get('gemini') === '1';
+  // The deep checks (?gemini=1 makes a real Gemini request, ?comments=1 several Instagram calls)
+  // use free quota, so they run at most once every 10 minutes; sooner, the saved result is shown.
+  const params = req ? new URL(req.url).searchParams : new URLSearchParams();
+  const wantGemini = params.get('gemini') === '1';
+  const wantComments = params.get('comments') === '1';
+  const cacheDb = wantGemini || wantComments ? serverDb() : null;
+  let cached: { at: string; fields: Record<string, string> } | null = null;
+  if (cacheDb) {
+    const { data } = await cacheDb.from('secrets').select('value').eq('name', 'state:health_deep').maybeSingle();
+    try {
+      const c = data?.value ? (JSON.parse(data.value) as { at: string; fields: Record<string, string> }) : null;
+      if (c && Date.now() - Date.parse(c.at) < 10 * 60_000) cached = c;
+    } catch {
+      cached = null;
+    }
+  }
+  const probe = wantGemini && !cached;
+  const deepComments = wantComments && !cached;
   const out: Record<string, string> = {
     gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? 'set' : 'missing',
-    passcode: process.env.APP_PASSCODE ? 'set' : 'off',
+    passcode: process.env.APP_PASSCODE ? 'set but ignored (delete APP_PASSCODE in Netlify)' : 'off',
     login: process.env.ALLOWED_EMAIL && process.env.SUPABASE_PUBLISHABLE_KEY ? 'ready' : process.env.ALLOWED_EMAIL ? 'needs SUPABASE_PUBLISHABLE_KEY' : 'needs ALLOWED_EMAIL',
   };
 
@@ -75,12 +91,18 @@ export default async (req?: Request): Promise<Response> => {
       const run = last.data?.[0];
       if (run) out.lastPull = `${run.finished_at ?? 'running'} · ${run.ok ? 'ok' : 'failed'}`;
       // Reading comments makes several Instagram calls, so it runs only when asked: ?comments=1
-      if (token.data && req && new URL(req.url).searchParams.get('comments') === '1') {
+      if (token.data && deepComments) {
         out.comments = await commentAccess(db);
         const { data: errs } = await db.from('secrets').select('value').eq('name', 'state:draft_errors').maybeSingle();
         out.draftErrors = errs?.value ? (JSON.parse(errs.value) as { at: string; error: string }[]).slice(-3).map((x) => `${x.at.slice(5, 16)} ${x.error}`).join(' | ') : 'none logged';
       }
     }
+  }
+  if (cached) {
+    Object.assign(out, cached.fields, { deepChecks: `saved ${Math.round((Date.now() - Date.parse(cached.at)) / 60_000)} min ago (they run at most every 10 min)` });
+  } else if (cacheDb && (probe || deepComments)) {
+    const fields = Object.fromEntries(['geminiModel', 'comments', 'draftErrors'].filter((k) => out[k]).map((k) => [k, out[k]]));
+    await cacheDb.from('secrets').upsert({ name: 'state:health_deep', value: JSON.stringify({ at: new Date().toISOString(), fields }), expires_at: null, updated_at: new Date().toISOString() });
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 };

@@ -3,6 +3,7 @@ import { Music } from 'lucide-react';
 import { Badge, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
 import { checkCards } from '../cards';
+import { TEXT_STYLE } from '../scenes';
 
 const verdictTone = { STRONG: 'good', OK: 'neutral', WEAK: 'warn' } as const;
 
@@ -12,11 +13,14 @@ export function PackageView({
   caption,
   onCaptionChange,
   onPickHook,
+  remake,
 }: {
   pkg: CreateResponse;
   caption?: string;
   onCaptionChange?: (v: string) => void;
   onPickHook?: (line: string) => void;
+  /** A remake of a past winner: post it as a Trial reel. */
+  remake?: boolean;
 }) {
   if (pkg.kind === 'story') {
     return (
@@ -118,6 +122,7 @@ export function PackageView({
       <>
       <Card>
         <CardHeader title="On-screen text · you add it" />
+        <p className="m-0 text-xs text-muted">Text style: {TEXT_STYLE}</p>
         {pkg.cards.map((c, i) => (
           <div key={i} className="flex gap-3 text-sm">
             <span className="w-14 shrink-0 text-muted">
@@ -184,6 +189,34 @@ export function PackageView({
           {pkg.kind === 'reel' && <p className="m-0 text-xs text-muted">{pkg.storyNote}</p>}
         </Card>
       )}
+
+      <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />
     </div>
+  );
+}
+
+/** The steps in Instagram itself, ticked on this screen as you go (not saved). */
+function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; remake: boolean }) {
+  const steps = [
+    ...(kind === 'reel' ? [`Audio: search "${audio ?? 'soft piano morning'}", prefer a trending ↗ track, and mute the clip's own sound.`] : []),
+    'AI label: if the video or photo is AI-made, turn on Advanced settings, then "Add AI label", in the last step in Instagram. Instagram asks for it on realistic AI content.',
+    ...(remake && kind === 'reel' ? ['Trial reel: this is a remake, so share it as a Trial reel (shown to non-followers first).'] : []),
+    'Caption: paste it as it is (sign-off and hashtags are already in).',
+    'After posting: tap Posted in Socia, then reshare to your story at about 7:05.',
+  ];
+  return (
+    <Card tone="info">
+      <CardHeader title="Before you post" />
+      <ul className="m-0 p-0 list-none flex flex-col gap-2">
+        {steps.map((s) => (
+          <li key={s}>
+            <label className="flex items-start gap-2 text-[13px] leading-snug">
+              <input type="checkbox" className="mt-0.5 shrink-0" />
+              <span>{s}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

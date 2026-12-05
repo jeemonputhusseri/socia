@@ -2,7 +2,7 @@ import type { Post } from '../../src/db';
 import { defaultSettings, type Settings } from '../../src/settings';
 import { addDays, mondayOf, weekdayOf } from '../../src/dates';
 import { buildWeek, daysSinceLastPost, type DayPlan } from '../../src/week';
-import { reviewDue } from '../../src/review';
+import { recapDue, reviewDue } from '../../src/review';
 import type { PushMessage } from './push';
 
 /**
@@ -146,6 +146,9 @@ export function messagesFor(
     if (feed || stickers) {
       const parts = [feed && `${feed} post${feed > 1 ? 's' : ''}`, stickers && `${stickers} story sticker${stickers > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
       out.push({ title: 'Plan my week', body: `Next week has ${parts} open. One tap writes the drafts.`, url: '/?tab=plan', tag: 'sunday' });
+    }
+    if (recapDue(today) === today) {
+      out.push({ title: 'Your week in numbers', body: 'Posts made, views against last week, shares, watch time and replies.', url: '/?tab=plan', tag: 'recap' });
     }
     if (reviewDue(today, settings) === today) {
       out.push({ title: 'Your 2-week review is ready', body: 'How the last two weeks went, and up to three changes worth trying.', url: '/?tab=plan', tag: 'review' });

@@ -17,6 +17,10 @@ export interface IgMediaRow {
   shares: number | null;
   saves: number | null;
   insights_at: string | null;
+  /** Present once 0004_watch_time.sql has run. */
+  avg_watch_ms?: number | null;
+  follows?: number | null;
+  profile_visits?: number | null;
 }
 
 export interface StatsResponse {
@@ -67,11 +71,13 @@ const statsOf = (m: IgMediaRow): PostStats => ({
   comments: m.comments,
   shares: m.shares,
   saves: m.saves,
+  watchMs: m.avg_watch_ms ?? null,
+  follows: m.follows ?? null,
   at: m.insights_at,
 });
 
 const sameStats = (a: PostStats | undefined, b: PostStats) =>
-  !!a && a.views === b.views && a.reach === b.reach && a.likes === b.likes && a.comments === b.comments && a.shares === b.shares && a.saves === b.saves;
+  !!a && a.views === b.views && a.reach === b.reach && a.likes === b.likes && a.comments === b.comments && a.shares === b.shares && a.saves === b.saves && (a.watchMs ?? null) === (b.watchMs ?? null) && (a.follows ?? null) === (b.follows ?? null);
 
 type Upsert = Omit<Post, 'created_at' | 'updated_at' | 'deleted_at'> & Partial<Post>;
 

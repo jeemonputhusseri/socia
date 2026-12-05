@@ -6,8 +6,8 @@ export const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 /**
- * Who may call the API: the signed-in owner (a Supabase session whose email is ALLOWED_EMAIL),
- * or, until you remove APP_PASSCODE from Netlify, anyone holding the passcode.
+ * Who may call the API: only the signed-in owner (a Supabase session whose email is ALLOWED_EMAIL).
+ * The old shared passcode no longer opens anything, even if APP_PASSCODE is still set in Netlify.
  * Returns an error Response to send back, or null when the caller may continue.
  */
 export async function authError(req: Request): Promise<Response | null> {
@@ -21,8 +21,8 @@ export async function authError(req: Request): Promise<Response | null> {
     }
   }
 
+  // Local development (not on Netlify) with a passcode set: still accepted there, never online.
   const passcode = process.env.APP_PASSCODE;
-  if (passcode && req.headers.get('x-app-passcode') === passcode) return null;
-  if (!passcode && !process.env.NETLIFY) return null; // local dev without a passcode
-  return json({ error: bearer ? 'Your sign-in is not allowed here. Sign in with your own account.' : 'Sign in (Settings > Account) or set the passcode.' }, 401);
+  if (!process.env.NETLIFY && (!passcode || req.headers.get('x-app-passcode') === passcode)) return null;
+  return json({ error: bearer ? 'Your sign-in is not allowed here. Sign in with your own account.' : 'Sign in first (Settings > Account).' }, 401);
 }

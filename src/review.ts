@@ -173,3 +173,48 @@ export function fortnightReview(posts: Post[], settings: Settings, end: string):
     suggestions: suggestions.slice(0, 3),
   };
 }
+
+/* ---------- weekly recap (the Sundays between reviews) ---------- */
+
+export interface WeeklyRecap {
+  start: string;
+  end: string;
+  made: number;
+  planned: number;
+  medianViews: number | null;
+  prevMedianViews: number | null;
+  sharesPer1000: number | null;
+  watchSeconds: number | null;
+  best: { firstLine?: string; views: number } | null;
+}
+
+/** The Sunday whose week to recap, shown Sunday and Monday on weeks without a 2-week review. */
+export function recapDue(today: string): string | null {
+  const wd = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const sunday = wd === 0 ? today : wd === 1 ? addDays(today, -1) : null;
+  if (!sunday || reviewSunday(sunday) === sunday) return null;
+  return sunday;
+}
+
+/** Numbers only, no suggestions: one week is too few posts to change anything on. Pure. */
+export function weeklyRecap(posts: Post[], settings: Settings, end: string): WeeklyRecap {
+  const live = posts.filter((p) => !p.deleted_at);
+  const start = addDays(end, -6);
+  const cur = measured(live, start, end);
+  const prev = measured(live, addDays(end, -13), addDays(end, -7));
+  const made = live.filter((p) => p.format !== 'story' && p.status === 'posted' && p.date >= start && p.date <= end).length;
+  const per1k = cur.map((m) => (m.shares != null && m.views ? (m.shares / m.views) * 1000 : null)).filter((n): n is number => n != null);
+  const watch = cur.map((m) => m.post.stats?.watchMs).filter((n): n is number => n != null);
+  const top = [...cur].sort((a, b) => b.views - a.views)[0];
+  return {
+    start,
+    end,
+    made,
+    planned: plannedSlots(settings, start, end),
+    medianViews: median(cur.map((m) => m.views)),
+    prevMedianViews: median(prev.map((m) => m.views)),
+    sharesPer1000: median(per1k),
+    watchSeconds: watch.length ? median(watch)! / 1000 : null,
+    best: top ? { firstLine: top.post.firstLine, views: top.views } : null,
+  };
+}

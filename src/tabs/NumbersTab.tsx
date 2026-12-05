@@ -6,7 +6,7 @@ import { shortLabel, todayIST } from '../dates';
 import { canCallServer } from '../api';
 import { useSession } from '../supabase';
 import { compact, syncStats, type StatsResponse } from '../stats';
-import { comparisons, followerSeries, insights, measured, overview, rangeStart, topAndBottom, type Measured } from '../analytics';
+import { comparisons, followerSeries, insights, measured, median, overview, rangeStart, topAndBottom, type Measured } from '../analytics';
 import { FollowerLine, ViewsBars } from '../components/Charts';
 import { ReviewCard } from '../components/ReviewCard';
 import { playbookTargets, weeksIn } from '../targets';
@@ -54,10 +54,13 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const { top, bottom } = topAndBottom(items);
   const usual = ov.medianViews;
+  const watchList = items.map((m) => m.post.stats?.watchMs).filter((n): n is number => n != null);
+  const watch = watchList.length ? median(watchList)! / 1000 : null;
+  const followList = items.map((m) => m.post.stats?.follows).filter((n): n is number => n != null);
+  const follows = followList.length ? followList.reduce((a, b) => a + b, 0) : null;
 
   return (
     <div className="flex flex-col gap-3">
-      <TargetsCard posts={live} account={stats?.account ?? []} today={today} />
 
       <div role="group" aria-label="Period" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1">
         {RANGES.map((r) => (
@@ -95,7 +98,21 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
           tone="muted"
         />
         <Tile label="Posts" value={`${ov.posts} of ${ov.planned}`} delta="made of planned slots" tone={ov.posts >= ov.planned ? 'good' : 'muted'} />
+        <Tile
+          label="Average watch time"
+          value={watch != null ? `${watch.toFixed(1)}s` : '–'}
+          delta={watch != null ? 'median per reel · Instagram ranks on it' : 'Starts with the next pull after a one-time setup'}
+          tone="muted"
+        />
+        <Tile
+          label="Follows from posts"
+          value={follows != null ? `+${follows.toLocaleString('en-IN')}` : '–'}
+          delta={follows != null ? `in ${range} days` : 'Shows once Instagram reports it'}
+          tone={follows ? 'good' : 'muted'}
+        />
       </div>
+
+      <TargetsCard posts={live} account={stats?.account ?? []} today={today} />
 
       <Card>
         <CardHeader title="Followers" />

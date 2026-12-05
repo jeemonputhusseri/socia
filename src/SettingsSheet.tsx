@@ -4,7 +4,7 @@ import { disablePush, enablePush, pushState, sendTest, type PushState } from './
 import { defaultSettings } from './settings';
 import { getTheme, setTheme, type ThemeChoice } from './theme';
 import { Badge, Button, Card, CardHeader } from './ui';
-import { canCallServer, getPasscode, setPasscode } from './api';
+import { canCallServer } from './api';
 import { sendCode, signInWithGoogle, signOut, supabase, useSession, verifyCode } from './supabase';
 import { syncNow, useSync } from './sync';
 import { db, saveSettings } from './db';
@@ -14,6 +14,9 @@ import { compact, pullNow, syncStats, type StatsResponse } from './stats';
 
 const when = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '–';
+
+/** Google sign-in shows only once it is set up in Supabase and VITE_GOOGLE_SIGNIN=1 is set in Netlify. */
+const GOOGLE_ON = import.meta.env.VITE_GOOGLE_SIGNIN === '1';
 
 export function AccountCard() {
   const session = useSession();
@@ -40,7 +43,7 @@ export function AccountCard() {
     return (
       <Card>
         <CardHeader title="Account" />
-        <p className="m-0 text-sm text-muted">Login isn't set up on this site yet, so this device works on its own. The passcode below still works.</p>
+        <p className="m-0 text-sm text-muted">Login isn't set up on this site yet, so this device works on its own.</p>
       </Card>
     );
   }
@@ -81,14 +84,18 @@ export function AccountCard() {
     <Card>
       <CardHeader title="Account" />
       <p className="m-0 text-xs text-muted">Sign in to sync your posts and settings between your phone and laptop. Only your own account can sign in.</p>
-      <Button onClick={run(signInWithGoogle)} disabled={busy}>
-        Continue with Google
-      </Button>
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <span className="flex-1 h-px bg-line" />
-        or by email
-        <span className="flex-1 h-px bg-line" />
-      </div>
+      {GOOGLE_ON && (
+        <>
+          <Button onClick={run(signInWithGoogle)} disabled={busy}>
+            Continue with Google
+          </Button>
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <span className="flex-1 h-px bg-line" />
+            or by email
+            <span className="flex-1 h-px bg-line" />
+          </div>
+        </>
+      )}
       <label htmlFor="login-email" className="sr-only">
         Email
       </label>
@@ -283,7 +290,7 @@ function InstagramCard() {
 
   useEffect(() => {
     if (canCallServer()) load();
-    else setError('Sign in above (or set the passcode) first.');
+    else setError('Sign in above first.');
   }, [session]);
 
   async function pull() {
@@ -336,7 +343,7 @@ function InstagramCard() {
         <RefreshCw size={16} aria-hidden="true" className={busy ? 'animate-spin' : ''} />
         {busy ? 'Pulling…' : 'Pull now'}
       </Button>
-      <p className="m-0 text-xs text-muted">Runs by itself every day at 6:00am. The token stays on the server and renews itself every 20 days.</p>
+      <p className="m-0 text-xs text-muted">Runs by itself every day at 6:00am and 2:00pm. The token stays on the server and renews itself every 20 days.</p>
     </Card>
   );
 }
@@ -346,11 +353,9 @@ const SETS: (DayKey | 'hard')[] = ['mon', 'wed', 'fri', 'sat', 'sun', 'hard'];
 export function SettingsSheet({ settings, onClose }: { settings: Settings; onClose: () => void }) {
   const session = useSession();
   const [draft, setDraft] = useState<Settings>(settings);
-  const [pass, setPass] = useState(getPasscode());
   const [saved, setSaved] = useState(false);
 
   async function save() {
-    setPasscode(pass);
     await saveSettings(draft);
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
@@ -377,15 +382,6 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
 
       <AccountCard />
 
-      {!session && (
-        <Card>
-          <CardHeader title="Server passcode" />
-          <label htmlFor="passcode" className="text-xs text-muted">
-            Until you sign in: must match APP_PASSCODE on the server. Stored only on this device.
-          </label>
-          <input id="passcode" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm" />
-        </Card>
-      )}
 
       <AppearanceCard />
 
@@ -436,6 +432,8 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
         ))}
       </Card>
 
+      <PlanRulesCard draft={draft} setDraft={setDraft} />
+
       <div className="flex gap-2">
         <Button variant="primary" className="flex-1" onClick={save}>
           {saved ? 'Saved' : 'Save settings'}
@@ -445,5 +443,97 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
         </Button>
       </div>
     </div>
+  );
+}
+
+const lines = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean);
+const field = 'w-full rounded-xl border border-line bg-ground p-3 text-[13px]';
+const select = 'min-h-11 rounded-xl border border-line bg-ground px-3 text-sm';
+
+/** The plan's rules that used to live only in code: ask, image Thursdays, monthly carousel, sign-off, remakes, scenes. */
+function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {
+  const carousel = draft.monthlyCarousel ?? { enabled: true, weekday: 6 };
+  return (
+    <Card>
+      <CardHeader title="Plan and posts" />
+      <label className="flex flex-col gap-1 text-xs text-muted">
+        Ask on reels and images (carousels always ask for a Save)
+        <select className={select} value={draft.askMode} onChange={(e) => setDraft({ ...draft, askMode: e.target.value as Settings['askMode'] })}>
+          <option value="send">Send this to… on every post (recommended)</option>
+          <option value="save">Save this for… on every post</option>
+          <option value="alternate">Alternate Send and Save (a test)</option>
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted">
+        Image post on Thursdays
+        <select
+          className={select}
+          value={draft.imageThursday.everyWeeks}
+          onChange={(e) => setDraft({ ...draft, imageThursday: { ...draft.imageThursday, everyWeeks: Number(e.target.value) } })}
+        >
+          <option value={0}>Off</option>
+          <option value={1}>Every Thursday</option>
+          <option value={2}>Every other Thursday</option>
+          <option value={4}>Every fourth Thursday</option>
+        </select>
+      </label>
+      <div className="flex flex-col gap-1 text-xs text-muted">
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" checked={carousel.enabled} onChange={(e) => setDraft({ ...draft, monthlyCarousel: { ...carousel, enabled: e.target.checked } })} />
+          One carousel a month, in place of that day's reel
+        </label>
+        <select
+          className={select}
+          disabled={!carousel.enabled}
+          aria-label="Monthly carousel day"
+          value={carousel.weekday}
+          onChange={(e) => setDraft({ ...draft, monthlyCarousel: { ...carousel, weekday: Number(e.target.value) } })}
+        >
+          {draft.slots.map((s) => (
+            <option key={s.weekday} value={s.weekday}>
+              First {WEEKDAYS[s.weekday]} of the month
+            </option>
+          ))}
+        </select>
+      </div>
+      <label className="flex flex-col gap-1 text-xs text-muted">
+        Sign-off (one line each, added under every caption; {'{year}'} becomes the year)
+        <textarea rows={2} className={field} value={draft.signOff.join('\n')} onChange={(e) => setDraft({ ...draft, signOff: lines(e.target.value) })} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted">
+        Remake bank, in order (one per line: the line | why it won)
+        <textarea
+          rows={6}
+          className={field}
+          value={draft.remakeBank.map((r) => `${r.line} | ${r.proof}`).join('\n')}
+          onChange={(e) =>
+            setDraft({
+              ...draft,
+              remakeBank: lines(e.target.value).map((l) => {
+                const [line, ...proof] = l.split('|');
+                return { line: line.trim(), proof: proof.join('|').trim() };
+              }),
+            })
+          }
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted">
+        Scenes the visuals rotate through (one per line: keyword: scene)
+        <textarea
+          rows={8}
+          className={field}
+          value={(draft.sceneBank ?? []).map((s) => `${s.key}: ${s.scene}`).join('\n')}
+          onChange={(e) =>
+            setDraft({
+              ...draft,
+              sceneBank: lines(e.target.value).map((l) => {
+                const i = l.indexOf(':');
+                return i > 0 ? { key: l.slice(0, i).trim().toLowerCase(), scene: l.slice(i + 1).trim() } : { key: l.split(' ')[0].toLowerCase(), scene: l };
+              }),
+            })
+          }
+        />
+      </label>
+    </Card>
   );
 }

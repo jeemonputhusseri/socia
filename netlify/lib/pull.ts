@@ -30,7 +30,8 @@ export function insightTargets(listed: IgMedia[], known: Map<string, string | nu
       if (!at) return true;
       const ageOfPost = now.getTime() - Date.parse(normaliseTs(m.timestamp));
       const ageOfNumbers = now.getTime() - Date.parse(at);
-      return ageOfPost < 14 * DAY && ageOfNumbers > 20 * 3_600_000;
+      // Twice a day (6am and 2pm IST): numbers older than 6 hours are fetched again.
+      return ageOfPost < 14 * DAY && ageOfNumbers > 6 * 3_600_000;
     })
     .sort((a, b) => Date.parse(normaliseTs(b.timestamp)) - Date.parse(normaliseTs(a.timestamp)));
 }
@@ -86,6 +87,9 @@ export async function loadToken(db: SupabaseClient<any, 'socia'>): Promise<{ tok
  * One pull: account followers, the post list, then numbers for as many posts as the time budget
  * allows (newest first). Safe to run again at any time; later runs pick up where this one stopped.
  */
+/** Whether ig_media has the watch-time columns (0004); learned from the first save that fails. */
+let extrasReady = true;
+
 export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number): Promise<PullResult> {
   const started = Date.now();
   const result: PullResult = { ok: false, listed: 0, withInsights: 0, remaining: 0, tokenRefreshed: false };
@@ -151,8 +155,14 @@ export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number
       while (next < targets.length && Date.now() - started < budgetMs) {
         const m = targets[next++];
         try {
-          const n = await ig.insights(m);
-          await db.from('ig_media').upsert({ id: m.id, posted_at: normaliseTs(m.timestamp), ...n, insights_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+          const { avg_watch_ms, follows, profile_visits, ...n } = await ig.insights(m);
+          const row = { id: m.id, posted_at: normaliseTs(m.timestamp), ...n, insights_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+          // The watch-time columns exist once 0004_watch_time.sql has run; until then, save without them.
+          const { error } = extrasReady ? await db.from('ig_media').upsert({ ...row, avg_watch_ms, follows, profile_visits }) : { error: { message: 'avg_watch_ms' } };
+          if (error && /avg_watch_ms|follows|profile_visits|column/i.test(error.message)) {
+            extrasReady = false;
+            await db.from('ig_media').upsert(row);
+          }
           result.withInsights++;
         } catch {
           /* one post's numbers failed; the next pull retries it */

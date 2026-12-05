@@ -47,6 +47,7 @@ export function isCarouselDay(date: string, settings: Settings): boolean {
 export const IMAGE_THEME = 'One quiet picture and one line';
 
 export function isImageThursday(date: string, settings: Settings): boolean {
+  if (settings.imageThursday.everyWeeks <= 0) return false; // turned off in Settings
   const gap = daysBetween(settings.imageThursday.firstDate, date);
   return gap >= 0 && gap % (7 * settings.imageThursday.everyWeeks) === 0;
 }

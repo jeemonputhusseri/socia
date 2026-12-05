@@ -114,7 +114,7 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     signOff: settings.signOff,
     avoid: [...settings.bannedEmoji, ...settings.stockPhrases],
     recentFirstLines: [...recent, ...extraFirstLines].slice(-30),
-    scene: format === 'story' ? undefined : pickScene(fest ? 'festive marigold' : slot?.theme ?? '', looks, date, extraScenes),
+    scene: format === 'story' ? undefined : pickScene(fest ? 'festive marigold' : slot?.theme ?? '', looks, date, extraScenes, settings.sceneBank?.length ? settings.sceneBank : undefined),
     recentLooks: [...extraScenes, ...looks].slice(0, 20),
     insights: winningInsights(posts, todayIST()),
     promptTemplate: settings.promptTemplate,

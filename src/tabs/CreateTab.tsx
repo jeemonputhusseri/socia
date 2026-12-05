@@ -268,7 +268,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       {pkg && (
         <>
           {hasCaption(format) && <CheckPanel results={results} text={caption} onFix={setCaption} />}
-          <PackageView pkg={pkg} caption={hasCaption(format) ? caption : undefined} onCaptionChange={setCaption} onPickHook={pickHook} />
+          <PackageView pkg={pkg} caption={hasCaption(format) ? caption : undefined} onCaptionChange={setCaption} onPickHook={pickHook} remake={!!remakeOf} />
           <Button variant="primary" onClick={save}>
             {hasCaption(format) && fails ? 'Save as idea (fix the caption to make it Ready)' : `Save to Plan · ${shortLabel(date)}`}
           </Button>
