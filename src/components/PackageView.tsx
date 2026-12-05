@@ -158,20 +158,35 @@ export function PackageView({
         })()}
       </Card>
 
-      {pkg.prompts.map((p) => (
-        <Card key={p.clip}>
-          <CardHeader title={`Video prompt · clip ${p.clip}`} right={<CopyButton text={p.prompt} />} />
-          <p className="m-0 text-[13px] leading-relaxed text-ink-soft">{p.prompt}</p>
-        </Card>
-      ))}
       </>
       )}
 
-      <Card>
-        <CardHeader title="Negative prompt" right={<CopyButton text={pkg.negativePrompt} />} />
-        <p className="m-0 text-[13px] text-ink-soft">{pkg.negativePrompt}</p>
-        <p className="m-0 text-xs text-muted">Pexels: {pkg.pexels.join(' · ')}</p>
-      </Card>
+      {/* The technical part, folded: open it when you're in the video or photo tool. */}
+      <details className="fade-in rounded-2xl border border-line bg-card px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">
+          {pkg.kind === 'reel' ? 'Video prompts' : 'Prompt extras'} · negative prompt · stock footage
+        </summary>
+        <div className="flex flex-col gap-3 pt-3">
+          {pkg.kind === 'reel' &&
+            pkg.prompts.map((p) => (
+              <div key={p.clip} className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold">Video prompt · clip {p.clip}</span>
+                  <CopyButton text={p.prompt} />
+                </div>
+                <p className="m-0 text-[13px] leading-relaxed text-ink-soft">{p.prompt}</p>
+              </div>
+            ))}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold">Negative prompt</span>
+              <CopyButton text={pkg.negativePrompt} />
+            </div>
+            <p className="m-0 text-[13px] text-ink-soft">{pkg.negativePrompt}</p>
+          </div>
+          <p className="m-0 text-xs text-muted">Free stock footage search (Pexels): {pkg.pexels.join(' · ')}</p>
+        </div>
+      </details>
 
       {caption !== undefined && (
         <Card>

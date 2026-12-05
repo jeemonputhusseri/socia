@@ -159,6 +159,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           document.getElementById('idea')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }}
       />
+      <Steps current={busy ? 2 : !pkg ? 1 : hasCaption(format) && fails ? 3 : 4} />
       <div role="group" aria-label="Format" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-card p-1">
         {(['reel', 'image', 'carousel', 'story'] as Format[]).map((f) => (
           <button
@@ -285,9 +286,12 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
         <>
           {hasCaption(format) && <CheckPanel results={results} text={caption} onFix={setCaption} />}
           <PackageView pkg={pkg} caption={hasCaption(format) ? caption : undefined} onCaptionChange={setCaption} onPickHook={pickHook} remake={!!remakeOf} />
-          <Button variant="primary" onClick={save}>
-            {hasCaption(format) && fails ? 'Save as idea (fix the caption to make it Ready)' : `Save to Plan · ${shortLabel(date)}`}
-          </Button>
+          {/* Always within reach while you read the package. */}
+          <div className="sticky bottom-24 z-20">
+            <Button variant="primary" className="w-full shadow-lg" onClick={save}>
+              {hasCaption(format) && fails ? 'Save as idea (fix the caption to make it Ready)' : `Save to Plan · ${shortLabel(date)}`}
+            </Button>
+          </div>
         </>
       )}
 
@@ -298,5 +302,31 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
         </div>
       </details>
     </div>
+  );
+}
+
+const STEPS = ['Idea', 'Write', 'Check', 'Post'];
+
+/** Where you are in making a post: Idea, Write, Check, Post. */
+function Steps({ current }: { current: number }) {
+  return (
+    <ol className="m-0 p-0 list-none grid grid-cols-4 gap-1" aria-label="Steps">
+      {STEPS.map((label, i) => {
+        const n = i + 1;
+        const state = n < current ? 'done' : n === current ? 'now' : 'next';
+        return (
+          <li key={label} aria-current={state === 'now' ? 'step' : undefined} className="flex flex-col items-center gap-1">
+            <span
+              className={`h-1.5 w-full rounded-full ${state === 'next' ? 'bg-line' : 'bg-accent'} ${state === 'done' ? 'opacity-50' : ''}`}
+              aria-hidden="true"
+            />
+            <span className={`text-[11px] ${state === 'now' ? 'font-semibold text-accent' : 'text-muted'}`}>
+              {state === 'done' ? '✓ ' : ''}
+              {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
