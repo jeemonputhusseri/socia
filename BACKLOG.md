@@ -35,6 +35,15 @@ the text is added in an editor, and only then is it posted on Instagram. Goal: a
 
 - A short list of similar-sized pages to do Collab posts with, and a monthly reminder.
 
+## 5. Remake test (added 2026-12-05)
+
+- Why: the standout reel ("If it's out of your control, let it be out of your mind too.", remake-bank #1)
+  got 3.3× usual views with usual per-view rates, posted normally (not as a Trial reel). The proven
+  line most likely brought the extra reach.
+- Two remakes a week for two weeks, posted normally; Plan my week picks the remake lines.
+- Make the Trial reel step in "Before you post" optional instead of a rule.
+- Compare remake views with fresh posts in the next 2-week review.
+
 ## Later
 
 - Google sign-in.
