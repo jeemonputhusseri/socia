@@ -90,6 +90,13 @@ export default async (req?: Request): Promise<Response> => {
       out.instagram = token.data ? 'token stored' : process.env.IG_TOKEN ? 'IG_TOKEN set, waiting for the first pull' : 'no token yet';
       const run = last.data?.[0];
       if (run) out.lastPull = `${run.finished_at ?? 'running'} · ${run.ok ? 'ok' : 'failed'}`;
+      // Watch time needs 0004_watch_time.sql; counts only.
+      const watch = await db.from('ig_media').select('id', { count: 'exact', head: true }).not('avg_watch_ms', 'is', null);
+      out.watchTime = watch.error
+        ? /avg_watch_ms|column/i.test(watch.error.message)
+          ? 'needs 0004_watch_time.sql'
+          : 'could not check'
+        : `ready · ${watch.count ?? 0} post${watch.count === 1 ? '' : 's'} with watch time so far`;
       // Reading comments makes several Instagram calls, so it runs only when asked: ?comments=1
       if (token.data && deepComments) {
         out.comments = await commentAccess(db);
