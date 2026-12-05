@@ -5,7 +5,7 @@ import { startSync } from './sync';
 import { watchSystemTheme } from './theme';
 import { onSession, supabase, useAuth } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CalendarDays, ChartColumn, ListOrdered, MessageCircle, PenLine, Settings as Gear } from 'lucide-react';
+import { CalendarDays, ChartColumn, ListOrdered, MessageCircle, PenLine, Settings as Gear, Sparkles } from 'lucide-react';
 import { db, getSettings, saveSettings } from './db';
 import { PlanTab } from './tabs/PlanTab';
 import { CreateTab } from './tabs/CreateTab';
@@ -19,6 +19,7 @@ import { loadThumbs } from './thumbs';
 import { Toasts } from './toast';
 import { Welcome } from './components/Welcome';
 import { Logo } from './components/Logo';
+import { AskSheet } from './components/AskSheet';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -50,6 +51,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromUrl);
   const [target, setTarget] = useState<{ date?: string; remakeOf?: string; format?: 'story' } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const settings = useLiveQuery(getSettings, []);
   // Whether settings were ever saved on this device (or synced to it): a brand-new setup has none.
   const storedSettings = useLiveQuery(async () => !!(await db.settings.get('main')), [], undefined);
@@ -166,6 +168,14 @@ export default function App() {
           </div>
           <button
             type="button"
+            aria-label="Ask Jamzy"
+            onClick={() => setAskOpen(true)}
+            className="w-11 h-11 rounded-xl flex items-center justify-center text-accent hover:bg-accent-ground"
+          >
+            <Sparkles size={20} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             aria-label="Settings"
             onClick={() => setSettingsOpen(true)}
             className="w-11 h-11 rounded-xl flex items-center justify-center text-muted hover:text-ink"
@@ -221,6 +231,7 @@ export default function App() {
       </main>
 
       <Toasts />
+      {askOpen && <AskSheet posts={posts} settings={settings} onClose={() => setAskOpen(false)} />}
       <nav aria-label="Socia" className="fixed bottom-0 inset-x-0 border-t border-line bg-nav">
         <div className="mx-auto max-w-xl grid grid-cols-5 px-1.5 pt-1.5 pb-[max(14px,env(safe-area-inset-bottom))]">
           {TABS.map(({ id, label, Icon }) => {
