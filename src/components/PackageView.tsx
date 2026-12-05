@@ -216,6 +216,7 @@ function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; 
     ...(kind === 'reel' ? [`Audio: search "${audio ?? 'soft piano morning'}", prefer a trending ↗ track, and mute the clip's own sound.`] : []),
     'AI label: if the video or photo is AI-made, turn on Advanced settings, then "Add AI label", in the last step in Instagram. Instagram asks for it on realistic AI content.',
     ...(remake && kind === 'reel' ? ['Trial reel: this is a remake, so share it as a Trial reel (shown to non-followers first).'] : []),
+    ...(kind === 'reel' ? ['Not up at 7? Schedule it in the Instagram app the night before (Advanced settings, then Schedule). The music library still works there.'] : []),
     'Caption: paste it as it is (sign-off and hashtags are already in).',
     'After posting: tap Posted in Socia, then reshare to your story at about 7:05.',
   ];
