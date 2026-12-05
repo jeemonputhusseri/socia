@@ -23,6 +23,10 @@ export const CreateRequest = z.object({
   signOff: z.array(z.string()),
   avoid: z.array(z.string()),
   recentFirstLines: z.array(z.string()).max(30),
+  /** The subject this post's visual is built around (rotates; the house look stays the same). */
+  scene: z.string().max(200).optional(),
+  /** What recent posts showed, so the visual doesn't repeat them. */
+  recentLooks: z.array(z.string().max(200)).max(20).optional(),
   /** Plain sentences from Numbers about what has beaten the usual lately. */
   insights: z.array(z.string().max(200)).max(6).optional(),
   promptTemplate: z.string().max(3000),

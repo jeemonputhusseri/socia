@@ -102,12 +102,14 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
   if (state.running || jobs.length === 0) return;
   emit({ running: true, items: jobs.map((job) => ({ job, status: 'waiting' })) });
   const written: string[] = [];
+  const scenes: string[] = [];
 
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
     const slot = planSlot(job.date, settings);
     setItem(i, 'writing');
-    const req = buildRequest({ format: job.format, date: job.date, settings, posts, ask: job.ask ?? 'send', idea: job.idea, remakeOf: job.remakeOf, extraFirstLines: written });
+    const req = buildRequest({ format: job.format, date: job.date, settings, posts, ask: job.ask ?? 'send', idea: job.idea, remakeOf: job.remakeOf, extraFirstLines: written, extraScenes: scenes });
+    if (req.scene) scenes.push(req.scene);
     try {
       let out;
       try {

@@ -12,7 +12,7 @@ import { CreateTab } from './tabs/CreateTab';
 import { NumbersTab } from './tabs/NumbersTab';
 import { LogTab } from './tabs/LogTab';
 import { CommentsTab } from './tabs/CommentsTab';
-import { loadComments, useComments } from './comments';
+import { loadComments, REFRESH_MS, useComments } from './comments';
 import { AccountCard, SettingsSheet } from './SettingsSheet';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
@@ -66,12 +66,22 @@ export default function App() {
       syncStats().catch(() => {});
       void loadComments();
     }
-    return onSession((s) => {
+    // Comments refresh by themselves every 30 minutes while the app is open, and when it comes back
+    // to the screen after that long; never on every open or tab tap (the list is kept on the device).
+    const tick = window.setInterval(() => void loadComments(), REFRESH_MS);
+    const back = () => document.visibilityState === 'visible' && void loadComments();
+    document.addEventListener('visibilitychange', back);
+    const off = onSession((s) => {
       if (s) {
         syncStats().catch(() => {});
         void loadComments();
       }
     });
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener('visibilitychange', back);
+      off();
+    };
   }, []);
 
   const auth = useAuth();

@@ -3,6 +3,8 @@ import { ExternalLink, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import type { Settings } from '../settings';
 import { canCallServer } from '../api';
+import { usePullToRefresh } from '../usePullToRefresh';
+import { PullIndicator } from '../components/PullIndicator';
 import { draftReplies, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
@@ -30,9 +32,13 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   const [itemError, setItemError] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(0);
 
+  // Uses the list kept on this device unless it is over 30 minutes old; refresh any time below.
   useEffect(() => {
-    void loadComments(true);
+    void loadComments();
   }, []);
+  const { pull, refreshing } = usePullToRefresh(() => loadComments(true));
+  const at = useComments().at;
+  const updated = at ? Math.round((Date.now() - at) / 60_000) : null;
 
   const fresh = only(data?.posts ?? [], (c) => !c.followUp);
   const followUps = only(data?.posts ?? [], (c) => !!c.followUp);
@@ -144,6 +150,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <PullIndicator pull={pull} refreshing={refreshing} />
       <Card tone={total ? 'hero' : 'default'}>
         <CardHeader
           title={
@@ -161,6 +168,11 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           {optional ? ` ${optional} optional follow-up${optional > 1 ? 's' : ''} below.` : ''}
           {sent ? ` ${sent} sent this visit.` : ''}
         </p>
+        {updated != null && (
+          <p className="m-0 text-[11px] text-muted">
+            {loading ? 'Checking Instagram…' : `Updated ${updated < 1 ? 'just now' : `${updated} min ago`}`} · refreshes every 30 min, or pull down
+          </p>
+        )}
         {total > 0 && (
           <Button variant="primary" disabled={drafting !== null} onClick={() => void draft(fresh, 'all')}>
             <Sparkles size={16} aria-hidden="true" />

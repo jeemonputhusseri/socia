@@ -12,7 +12,10 @@ import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
 import { ReviewCard } from '../components/ReviewCard';
 import { reviewDue } from '../review';
-import { useComments } from '../comments';
+import { loadComments, useComments } from '../comments';
+import { syncStats } from '../stats';
+import { usePullToRefresh } from '../usePullToRefresh';
+import { PullIndicator } from '../components/PullIndicator';
 
 const statusTone = { empty: 'neutral', idea: 'info', ready: 'good', posted: 'good' } as const;
 const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Ready', posted: 'Posted' } as const;
@@ -32,6 +35,8 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
   const warnings = weekWarnings(week, live);
   const todayPlan = week.find((d) => d.date === today);
   const isThisWeek = monday === mondayOf(today);
+  // Pull down: fresh comments and Instagram numbers.
+  const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), syncStats().catch(() => {})]));
 
   if (open) {
     return (
@@ -47,6 +52,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
 
   return (
     <div className="flex flex-col gap-4">
+      <PullIndicator pull={pull} refreshing={refreshing} />
       {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} onComments={onComments} />}
 
       {isThisWeek && dueReview && <ReviewCard posts={live} settings={settings} end={dueReview} scheduled />}

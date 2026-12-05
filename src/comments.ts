@@ -39,10 +39,32 @@ interface State {
   error: string;
   at: number;
 }
-let state: State = { loading: false, data: null, error: '', at: 0 };
+/** How often comments refresh by themselves; the refresh button and pull-down refresh any time. */
+export const REFRESH_MS = 30 * 60_000;
+const CACHE_KEY = 'socia.comments';
+
+/** The last list, kept on this device so opening the app or the tab shows it without asking Instagram. */
+function cached(): Pick<State, 'data' | 'at'> {
+  try {
+    const v = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as Pick<State, 'data' | 'at'> | null;
+    if (v?.data && typeof v.at === 'number') return v;
+  } catch {
+    /* no cache */
+  }
+  return { data: null, at: 0 };
+}
+
+let state: State = { loading: false, error: '', ...cached() };
 const listeners = new Set<() => void>();
 const set = (s: Partial<State>) => {
   state = { ...state, ...s };
+  if ('data' in s) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ data: state.data, at: state.at }));
+    } catch {
+      /* storage full or blocked: the list just isn't kept */
+    }
+  }
   listeners.forEach((l) => l());
 };
 
@@ -56,8 +78,8 @@ export function useComments(): State {
   );
 }
 
-/** Loads (or reloads) the waiting comments; skips a reload within `maxAgeMs` unless forced. */
-export async function loadComments(force = false, maxAgeMs = 5 * 60_000): Promise<void> {
+/** Loads (or reloads) the waiting comments; skips it within `maxAgeMs` (30 minutes) unless forced. */
+export async function loadComments(force = false, maxAgeMs = REFRESH_MS): Promise<void> {
   if (!canCallServer() || state.loading) return;
   if (!force && state.data && Date.now() - state.at < maxAgeMs) return;
   set({ loading: true, error: '' });

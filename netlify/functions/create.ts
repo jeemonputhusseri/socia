@@ -3,6 +3,7 @@ import { sampleCarousel, sampleImage, sampleReel, sampleStory } from '../lib/sam
 import { authError, json } from '../lib/http';
 import { FORMULAS } from '../../src/hooks';
 import { geminiJson } from '../lib/gemini';
+import { HOUSE_LOOK } from '../../src/scenes';
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -53,6 +54,15 @@ export default async (req: Request): Promise<Response> => {
 export const config = { path: '/api/create' };
 
 
+/** The page's look stays the same on every post; the subject changes, so posts never look alike. */
+function visualRules(b: CreateRequest): string[] {
+  return [
+    `HOUSE LOOK (the same on every post, so people recognise the page): ${HOUSE_LOOK}`,
+    ...(b.scene ? [`SUBJECT for this post (build the visual around it; it rotates so no two posts in a row look alike): ${b.scene}.`] : []),
+    ...(b.recentLooks?.length ? [`Recent posts showed these. Do not repeat their subject or setting:\n- ${b.recentLooks.join('\n- ')}`] : []),
+  ];
+}
+
 export function systemPrompt(b: CreateRequest): string {
   return [
     'You write Instagram content for @life.is.beautiful_._, a faceless good-morning quote page.',
@@ -94,6 +104,7 @@ export function reelPrompt(b: CreateRequest): string {
     'A strong hook here is 8 to 16 words and 40 to 80 characters (like the top reels), opens on the point (no filler like "So" or "This is"), speaks to "you", and ideally holds something the reader can see.',
     '',
     'Video: the creator adds all text, so every video prompt must produce a text-free clip with no people and no hands.',
+    ...visualRules(b),
     `Video prompt template: ${b.promptTemplate}`,
     `Negative prompt to return: ${b.negativePrompt}`,
     '',
@@ -146,6 +157,7 @@ function imagePrompt(b: CreateRequest): string {
     `Write one single-image post for ${b.weekday} ${b.date} at ${b.time} IST: one quiet photo with one line on it.`,
     ...captionRules(b),
     '',
+    ...visualRules(b),
     'JSON shape:',
     '{"kind":"image",',
     HOOKS_JSON,
@@ -172,6 +184,7 @@ function carouselPrompt(b: CreateRequest): string {
     'Keep the photos one calm family (same light and palette) so the carousel feels like one piece.',
     ...captionRules(b),
     '',
+    ...visualRules(b),
     'JSON shape:',
     '{"kind":"carousel",',
     HOOKS_JSON,

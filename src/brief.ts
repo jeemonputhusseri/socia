@@ -5,6 +5,7 @@ import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
 import { winningInsights } from './analytics';
 import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './week';
 import { festivalOn } from './festivals';
+import { pickScene, recentLooks } from './scenes';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
 
@@ -87,9 +88,12 @@ export interface BriefInput {
   remakeOf?: string;
   /** First lines written earlier in the same batch, so the week doesn't repeat itself. */
   extraFirstLines?: string[];
+  /** Subjects already picked earlier in the same Plan my week run. */
+  extraScenes?: string[];
 }
 
-export function buildRequest({ format, date, settings, posts, ask, idea, remakeOf, extraFirstLines = [] }: BriefInput): CreateRequest {
+export function buildRequest({ format, date, settings, posts, ask, idea, remakeOf, extraFirstLines = [], extraScenes = [] }: BriefInput): CreateRequest {
+  const looks = recentLooks(posts, date);
   const slot = planSlot(date, settings);
   const fest = festivalOn(date);
   const recent = posts.filter((p) => !p.deleted_at && p.firstLine).map((p) => p.firstLine!);
@@ -110,6 +114,8 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     signOff: settings.signOff,
     avoid: [...settings.bannedEmoji, ...settings.stockPhrases],
     recentFirstLines: [...recent, ...extraFirstLines].slice(-30),
+    scene: format === 'story' ? undefined : pickScene(fest ? 'festive marigold' : slot?.theme ?? '', looks, date, extraScenes),
+    recentLooks: [...extraScenes, ...looks].slice(0, 20),
     insights: winningInsights(posts, todayIST()),
     promptTemplate: settings.promptTemplate,
     negativePrompt: settings.negativePrompt,

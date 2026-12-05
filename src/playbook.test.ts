@@ -153,3 +153,28 @@ describe('monthly carousel', () => {
     expect(jobs.filter((j) => j.format === 'reel').map((j) => j.ask)).toEqual(['send', 'save', 'send', 'save']);
   });
 });
+
+describe('visual variety', () => {
+  it('keeps a themed subject, rotates the rest, and never repeats what recent posts showed', async () => {
+    const { pickScene, SCENE_BANK } = await import('./scenes');
+    expect(pickScene('Coffee and a new week', [], '2026-12-07')).toMatch(/coffee/);
+    const flower = pickScene('Smile and flowers', ['white jasmine flowers in a bowl', 'a pink rose by a window'], '2026-12-06');
+    expect(flower).not.toMatch(/jasmine|rose/);
+    expect(SCENE_BANK.map((s) => s.scene)).toContain(flower);
+    // A run of picks in one Plan my week never repeats a subject.
+    const picked: string[] = [];
+    for (const d of ['2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-09']) picked.push(pickScene('Calm slow morning', [], d, picked));
+    expect(new Set(picked).size).toBe(picked.length);
+  });
+  it('sends the subject and recent visuals with every feed request', async () => {
+    const { buildRequest } = await import('./brief');
+    const { defaultSettings } = await import('./settings');
+    const reel = { id: 'r', date: '2026-12-04', time: '07:00', format: 'reel' as const, theme: 'x', status: 'ready' as const, created_at: '', updated_at: '', deleted_at: null,
+      pkg: { kind: 'reel', shotPlan: { lengthSec: 8, clips: [{ id: 'A', look: 'x'.repeat(400) }], audio: '' } } as never };
+    const req = buildRequest({ format: 'reel', date: '2026-12-06', settings: defaultSettings, posts: [reel], ask: 'send' });
+    expect(req.scene).toBeTruthy();
+    expect(req.recentLooks?.[0].length).toBeLessThanOrEqual(200);
+    const { CreateRequest } = await import('./contracts');
+    expect(CreateRequest.safeParse(req).success).toBe(true);
+  });
+});
