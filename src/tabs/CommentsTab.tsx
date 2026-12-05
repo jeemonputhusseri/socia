@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, RefreshCw, Send, Sparkles } from 'lucide-react';
+import { Copy, ExternalLink, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import type { Settings } from '../settings';
 import { canCallServer } from '../api';
@@ -13,6 +13,30 @@ const ago = (iso: string) => {
   if (mins < 48 * 60) return `${Math.round(mins / 60)}h ago`;
   return `${Math.round(mins / 1440)}d ago`;
 };
+
+/** Instagram sends GIF and sticker comments with no text. */
+const MEDIA_ONLY = '[sent a GIF or sticker, no words]';
+const isMediaOnly = (c: WaitingComment) => !c.text.trim();
+
+/** The comment on Instagram (opens the post at the comment where Instagram supports it). */
+const commentLink = (permalink: string | null, commentId: string) =>
+  permalink?.startsWith('https://') ? `${permalink.replace(/\/?$/, '/')}c/${commentId}/` : null;
+
+/** Copies text, falling back for browsers without the Clipboard API. Returns once copied. */
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+}
 
 /** Posts, each keeping only the comments that pass `keep`; posts left empty are dropped. */
 const only = (posts: PostComments[], keep: (c: WaitingComment) => boolean) =>
@@ -50,7 +74,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
     setDraftError('');
     setItemError((x) => ({ ...x, [key]: '' }));
     try {
-      const items = posts.flatMap((p) => p.waiting.filter((c) => !drafts[c.id]).map((c) => ({ id: c.id, text: c.text, username: c.username, post: p.firstLine ?? undefined })));
+      const items = posts.flatMap((p) => p.waiting.filter((c) => !drafts[c.id]).map((c) => ({ id: c.id, text: isMediaOnly(c) ? MEDIA_ONLY : c.text, username: c.username, post: p.firstLine ?? undefined })));
       if (items.length) {
         const out = await draftReplies(items.slice(0, 30), settings.voice);
         setDrafts((d) => ({ ...d, ...out }));
@@ -105,7 +129,11 @@ export function CommentsTab({ settings }: { settings: Settings }) {
         {c.username ? `@${c.username}` : 'Someone'} · {ago(c.timestamp)}
         {c.likeCount ? ` · ${c.likeCount} ♥` : ''}
       </div>
-      <div className="text-sm leading-snug">{c.text}</div>
+      {isMediaOnly(c) ? (
+        <div className="text-sm leading-snug text-muted italic">GIF or sticker · you can answer with one of your own in Instagram</div>
+      ) : (
+        <div className="text-sm leading-snug">{c.text}</div>
+      )}
       <label className="sr-only" htmlFor={`reply-${c.id}`}>
         Reply to {c.username ? `@${c.username}` : 'this comment'}
       </label>
@@ -134,6 +162,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           Skip
         </Button>
       </div>
+      <ReplyInInstagram text={drafts[c.id] ?? ''} href={commentLink(p.permalink, c.id)} />
     </div>
   );
 
@@ -203,6 +232,46 @@ export function CommentsTab({ settings }: { settings: Settings }) {
             </Card>
           ))}
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Reply in Instagram yourself: copy the draft, then open the comment there (paste, or send a GIF).
+ * Once you reply there, the next refresh drops the comment from this list.
+ */
+function ReplyInInstagram({ text, href }: { text: string; href: string | null }) {
+  const [copied, setCopied] = useState(false);
+  const has = !!text.trim();
+  async function copy() {
+    await copyText(text.trim());
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+  if (!href && !has) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
+      <span className="w-full text-[11px] text-muted">Or reply in Instagram yourself (paste it, or send a GIF):</span>
+      {has && (
+        <Button className="flex-1 min-h-9 px-3 text-xs" onClick={() => void copy()}>
+          <Copy size={14} aria-hidden="true" />
+          {copied ? 'Copied' : 'Copy draft'}
+        </Button>
+      )}
+      {href && (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => {
+            if (has) void copyText(text.trim());
+          }}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-9 px-3 rounded-xl text-xs font-medium border border-line-strong text-ink"
+        >
+          <ExternalLink size={14} aria-hidden="true" />
+          {has ? 'Copy & open' : 'Open in Instagram'}
+        </a>
       )}
     </div>
   );

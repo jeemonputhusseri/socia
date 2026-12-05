@@ -16,6 +16,7 @@ function systemPrompt(voice: string): string {
     'Reply rules (from the page playbook):',
     '- Warm and short: one or two short sentences, under 25 words.',
     '- Reply to what they actually said. If they only sent emoji or "good morning", greet them back warmly.',
+    '- A comment that reads [sent a GIF or sticker, no words] gets a short warm thank-you, under 10 words.',
     '- Never ask a question. No question marks. End on a warm wish or a thank-you instead.',
     '- Reply in the language the commenter used if it is not English.',
     '- At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes. No hashtags. No links.',
