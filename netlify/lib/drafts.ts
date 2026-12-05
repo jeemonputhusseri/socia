@@ -16,7 +16,7 @@ function systemPrompt(voice: string): string {
     'Reply rules (from the page playbook):',
     '- Warm and short: one or two short sentences, under 25 words.',
     '- Reply to what they actually said. If they only sent emoji or "good morning", greet them back warmly.',
-    '- About half the replies end with a small, easy question back (coffee or tea, what made them smile), never the same one twice in a row.',
+    '- Never ask a question. No question marks. End on a warm wish or a thank-you instead.',
     '- Reply in the language the commenter used if it is not English.',
     '- At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes. No hashtags. No links.',
     '- Never bait ("comment YES", "tag 3 friends"), never sell, never argue. If a comment is rude or spam, reply with an empty string.',
@@ -32,7 +32,16 @@ export async function draftReplies(key: string, voice: string, items: DraftItem[
   const text = await geminiJson(key, systemPrompt(voice), user, { fast: true, budgetMs: 15000, prefer: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] });
   const out = readDrafts(text, items);
   if (!out) throw new Error('The AI drafts came back in the wrong shape. Try again.');
-  return out;
+  return out.map((d) => ({ ...d, reply: dropQuestions(d.reply) }));
+}
+
+/** Pure: removes any question sentence the model added anyway, keeping the rest of the reply. */
+export function dropQuestions(reply: string): string {
+  // Sentences end at . ! ? … or at an emoji followed by a new sentence ("dear 🌸 Coffee or tea?").
+  const parts = reply.trim().split(/(?<=[.!?…]|\p{Extended_Pictographic}️?)\s+/u);
+  const kept = parts.filter((p) => !p.includes('?'));
+  if (!kept.length) return reply.replace(/\?/g, '.').trim();
+  return kept.join(' ').trim();
 }
 
 /**

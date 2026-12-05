@@ -47,7 +47,7 @@ export default async (req: Request): Promise<Response> => {
   const draft = Draft.safeParse(body);
   if (!draft.success) return json({ error: 'Bad request' }, 400);
   if (process.env.MOCK_AI === '1') {
-    return json({ drafts: draft.data.items.map((i) => ({ id: i.id, reply: `Thank you, @${i.username} 🤍 What made you smile this morning?` })) });
+    return json({ drafts: draft.data.items.map((i) => ({ id: i.id, reply: `Thank you, @${i.username} 🤍 Wishing you a gentle morning.` })) });
   }
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);

@@ -62,7 +62,7 @@ function waitingMessage(n: number, slot: Slot): PushMessage {
   const evening = slot === 'evening8' || slot === 'evening9';
   return {
     title: `${n} comment${n > 1 ? 's' : ''} waiting for a reply`,
-    body: evening ? 'A warm reply with a small question back keeps the post going. Drafts are ready in one tap.' : 'The first 2 hours matter most. Socia drafts the replies; you tap Send.',
+    body: evening ? 'A short, warm reply keeps the post going. Drafts are ready in one tap.' : 'The first 2 hours matter most. Socia drafts the replies; you tap Send.',
     url: '/?tab=comments',
     tag: 'comments',
   };
@@ -131,7 +131,7 @@ export function messagesFor(
         title: slot === 'morning730' ? 'Reply to the first comments' : 'Second comment check',
         body:
           slot === 'morning730'
-            ? 'Reply warmly with a small question back, and heart every comment. The first 2 hours matter most.'
+            ? 'Reply warmly and heart every comment. The first 2 hours matter most.'
             : 'Catch the comments that came in since 7:30. Pin one warm comment.',
         url: thisMorning.permalink?.startsWith('https://') ? thisMorning.permalink : '/?tab=log',
         tag: 'comments',

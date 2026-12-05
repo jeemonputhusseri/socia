@@ -163,7 +163,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           }
         />
         <p className="m-0 text-xs text-muted">
-          New comments on your posts of the last 30 days. Reply within 2 hours of posting when you can: warm, short, a small question back. Nothing is posted until you
+          New comments on your posts of the last 30 days. Reply within 2 hours of posting when you can: warm and short. Nothing is posted until you
           tap Send.
           {optional ? ` ${optional} optional follow-up${optional > 1 ? 's' : ''} below.` : ''}
           {sent ? ` ${sent} sent this visit.` : ''}

@@ -80,3 +80,13 @@ describe('reading the drafted replies', () => {
     expect(readDrafts('not json', items)).toBeNull();
   });
 });
+
+describe('reply drafts never ask questions', () => {
+  it('removes a question sentence and keeps the rest', async () => {
+    const { dropQuestions } = await import('./drafts');
+    expect(dropQuestions('Good morning, dear 🌸 Coffee or tea today?')).toBe('Good morning, dear 🌸');
+    expect(dropQuestions('So glad it spoke to you. What made you smile? Have a gentle day 🤍')).toBe('So glad it spoke to you. Have a gentle day 🤍');
+    expect(dropQuestions('Thank you 🤍')).toBe('Thank you 🤍');
+    expect(dropQuestions('How lovely?')).toBe('How lovely.');
+  });
+});
