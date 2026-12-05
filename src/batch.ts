@@ -7,6 +7,7 @@ import { newId, upsertPost, type Post } from './db';
 import { shortLabel, yearOf } from './dates';
 import type { Settings } from './settings';
 import type { DayPlan } from './week';
+import { markUsed } from './ideas';
 
 /** "Plan my week": fill every open slot of a week with a draft package, one Gemini call at a time. */
 
@@ -19,6 +20,8 @@ export interface BatchJob {
   existingId?: string;
   /** A remake-bank line for remake slots: post it as a Trial reel. */
   remakeOf?: string;
+  /** The idea-bank idea this draft is written from (marked used once it is saved). */
+  ideaId?: string;
 }
 
 const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question box' } as const;
@@ -31,9 +34,19 @@ const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question b
  * Remake slots take the next unused remake-bank lines (`remakes`, in order); festival days get
  * a festival greeting idea.
  */
-export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixedAsk = false, remakes: string[] = []): BatchJob[] {
+export function batchJobs(
+  week: DayPlan[],
+  today: string,
+  firstAsk: AskKey,
+  fixedAsk = false,
+  remakes: string[] = [],
+  /** Unused idea-bank ideas, oldest first; up to `maxIdeas` go to slots with no idea of their own. */
+  ideas: { id: string; text: string }[] = [],
+  maxIdeas = 2,
+): BatchJob[] {
   const jobs: BatchJob[] = [];
   const queue = [...remakes];
+  const ideaQueue = ideas.slice(0, maxIdeas);
   let ask = firstAsk;
   for (const day of week) {
     if (day.date < today || !day.slot) continue;
@@ -42,11 +55,17 @@ export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixe
     if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg) || wrongFormat) {
       const fest = festivalOn(day.date);
       const remakeOf = day.slot.format === 'reel' && isRemakeTheme(day.slot.theme) && !fest ? queue.shift() : undefined;
-      const idea = p?.idea ?? (fest ? `${fest.name} greeting: ${fest.idea}` : undefined);
+      let idea = p?.idea ?? (fest ? `${fest.name} greeting: ${fest.idea}` : undefined);
+      // A slot with nothing of its own (not a remake, festival or carousel) takes an idea from the bank.
+      let ideaId: string | undefined;
+      if (!idea && !remakeOf && day.slot.format !== 'carousel' && ideaQueue.length) {
+        const from = ideaQueue.shift()!;
+        [idea, ideaId] = [from.text, from.id];
+      }
       if (day.slot.format === 'carousel') {
         jobs.push({ date: day.date, format: 'carousel', ask: 'save', idea, existingId: p?.id });
       } else {
-        jobs.push({ date: day.date, format: day.slot.format, ask, idea, existingId: p?.id, remakeOf });
+        jobs.push({ date: day.date, format: day.slot.format, ask, idea, existingId: p?.id, remakeOf, ideaId });
         if (!fixedAsk) ask = ask === 'send' ? 'save' : 'send';
       }
     }
@@ -60,7 +79,7 @@ export function batchJobs(week: DayPlan[], today: string, firstAsk: AskKey, fixe
 
 export function jobLabel(job: BatchJob): string {
   const what = { reel: 'Reel', image: 'Image', carousel: 'Carousel', story: 'Story sticker' }[job.format];
-  return `${shortLabel(job.date).slice(0, 6)} · ${what}${job.remakeOf ? " · remake, post as a Trial reel" : ""}`;
+  return `${shortLabel(job.date).slice(0, 6)} · ${what}${job.remakeOf ? ' · remake, post as a Trial reel' : ''}${job.ideaId ? ' · from your idea bank' : ''}`;
 }
 
 /* ---------- runner: module-level, so it keeps going if you switch tabs ---------- */
@@ -138,6 +157,7 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
           hashtags: req.hashtags,
           pkg: out,
         });
+        if (job.ideaId) await markUsed(job.ideaId, job.date);
       } else {
         await upsertPost({
           id: job.existingId ?? newId(),

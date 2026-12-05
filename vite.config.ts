@@ -93,6 +93,13 @@ export default defineConfig(({ mode }) => {
             { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
             { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
+          // "Share → Socia" from other apps (Android, when installed). push-sw.js receives it.
+          share_target: {
+            action: '/share-target',
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'image', accept: ['image/*'] }] },
+          },
         },
         // push-sw.js adds the notification handlers to the generated service worker.
         workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/(privacy|data-deletion)\.html$/], importScripts: ['push-sw.js'] },

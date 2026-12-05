@@ -15,6 +15,7 @@ import { recapDue, reviewDue } from '../review';
 import { RecapCard } from '../components/RecapCard';
 import { ProfileSetupCard } from '../components/ProfileSetupCard';
 import { loadComments, useComments } from '../comments';
+import { unusedIdeas } from '../ideas';
 import { syncStats } from '../stats';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
@@ -102,7 +103,8 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
 function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string }) {
   const batch = useBatch();
   const remakes = nextRemakes(posts, settings).map((r) => r.line);
-  const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes);
+  const ideas = [...unusedIdeas(settings.ideas)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((i) => ({ id: i.id, text: [i.text, i.note].filter(Boolean).join(' · ').slice(0, 500) }));
+  const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas);
   const inThisWeek = batch.items.length > 0 && week.some((d) => d.date === batch.items[0].job.date);
 
   if (inThisWeek) {

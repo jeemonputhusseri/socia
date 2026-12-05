@@ -249,3 +249,31 @@ describe('festival visuals', () => {
     expect(defaultSettings.promptTemplate).not.toMatch(/golden/);
   });
 });
+
+describe('idea bank', () => {
+  it('merges ideas from two devices one by one, and keeps deletes', async () => {
+    const { mergeIdeas } = await import('./ideas');
+    const base = { source: 'text' as const, createdAt: '2026-12-05T01:00:00Z' };
+    const phone = [{ ...base, id: 'a', text: 'rain', updatedAt: '2026-12-05T01:00:00Z' }, { ...base, id: 'b', text: 'chai', updatedAt: '2026-12-05T02:00:00Z', deletedAt: '2026-12-05T02:00:00Z' }];
+    const laptop = [{ ...base, id: 'b', text: 'chai', updatedAt: '2026-12-05T01:00:00Z' }, { ...base, id: 'c', text: 'mom', updatedAt: '2026-12-05T01:30:00Z' }];
+    const m = mergeIdeas(phone, laptop, Date.parse('2026-12-06T00:00:00Z'));
+    expect(m.map((i) => i.id).sort()).toEqual(['a', 'b', 'c']);
+    expect(m.find((i) => i.id === 'b')?.deletedAt).toBeTruthy();
+    expect(mergeIdeas(phone, laptop, Date.parse('2027-02-01T00:00:00Z')).map((i) => i.id).sort()).toEqual(['a', 'c']);
+  });
+  it('Plan my week takes up to 2 ideas for open slots, never for remakes or carousels', async () => {
+    const { buildWeek } = await import('./week');
+    const { batchJobs } = await import('./batch');
+    const { defaultSettings } = await import('./settings');
+    const week = buildWeek('2026-11-30', defaultSettings, []);
+    const jobs = batchJobs(week, '2026-11-30', 'send', false, ['A remake line'], [
+      { id: 'i1', text: 'rain on the window' },
+      { id: 'i2', text: 'mom humming in the kitchen' },
+      { id: 'i3', text: 'third idea' },
+    ]);
+    const used = jobs.filter((j) => j.ideaId);
+    expect(used.map((j) => j.ideaId)).toEqual(['i1', 'i2']);
+    expect(used.every((j) => !j.remakeOf && j.format !== 'carousel')).toBe(true);
+    expect(jobs.find((j) => j.date === '2026-12-02')?.remakeOf).toBe('A remake line');
+  });
+});

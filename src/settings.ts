@@ -1,4 +1,5 @@
 import { SCENE_BANK, type Scene } from './scenes';
+import type { Idea } from './ideas';
 /** Default Settings, imported from ~/.claude/instagram/voice.md and plan.md (Nov 2026).
  *  Everything here is editable in the app; this is only the first-run seed. */
 
@@ -25,6 +26,8 @@ export interface Settings {
   monthlyCarousel: { enabled: boolean; weekday: number };
   /** Bigger pages in your niche to leave a warm comment on, 5 a day in rotation (usernames). */
   engagePages?: string[];
+  /** The idea bank (see ideas.ts); merged idea by idea when settings sync. */
+  ideas?: Idea[];
   /** One-time profile jobs ticked off on Plan. */
   profileSetup?: { pinned: boolean; highlight: boolean };
   /** Subjects the visuals rotate through (the house look stays the same). */

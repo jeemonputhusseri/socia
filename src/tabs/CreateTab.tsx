@@ -8,6 +8,8 @@ import { carouselsInMonth } from '../week';
 import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
+import { IdeaBank } from '../components/IdeaBank';
+import { markUsed } from '../ideas';
 import { CheckTab } from './CheckTab';
 import { newId, upsertPost, type Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf, yearOf } from '../dates';
@@ -50,6 +52,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [format, setFormat] = useState<Format>(planSlot(initialDate, settings)?.format ?? 'reel');
   const [date, setDate] = useState(initialDate);
   const [idea, setIdea] = useState('');
+  const [fromIdea, setFromIdea] = useState<string | null>(null); // idea-bank id the post is written from
   const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? defaultRemake(initialDate));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -132,6 +135,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       remakeOf: feed && remakeOf ? remakeOf : undefined,
       pkg,
     });
+    if (fromIdea) await markUsed(fromIdea, date);
+    setFromIdea(null);
     setPkg(null);
     setCaption('');
     setIdea('');
@@ -143,6 +148,15 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
+      <IdeaBank
+        settings={settings}
+        onUse={(i) => {
+          setIdea([i.text, i.note].filter(Boolean).join('\n').slice(0, 500));
+          setFromIdea(i.id);
+          setPkg(null);
+          document.getElementById('idea')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }}
+      />
       <div role="group" aria-label="Format" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-card p-1">
         {(['reel', 'image', 'carousel', 'story'] as Format[]).map((f) => (
           <button

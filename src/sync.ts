@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { db, OLDEST, type Post } from './db';
 import type { Settings } from './settings';
+import { mergeIdeas } from './ideas';
 import { currentSession, onSession, supabase } from './supabase';
 
 /**
@@ -135,7 +136,16 @@ export async function syncNow(): Promise<void> {
     const { data: remote, error: sErr } = await supabase.from('settings').select('data,updated_at').maybeSingle();
     if (sErr) throw sErr;
     if (remote && (!local || Date.parse(remote.updated_at) > Date.parse(local.updated_at))) {
-      await db.settings.put({ key: 'main', value: remote.data as Settings, updated_at: remote.updated_at });
+      // Ideas merge one by one, so an idea added here since the last sync isn't lost.
+      const theirs = remote.data as Settings;
+      const merged = mergeIdeas(local?.value.ideas, theirs.ideas);
+      const keptMine = merged.some((i) => !(theirs.ideas ?? []).some((t) => t.id === i.id && t.updatedAt === i.updatedAt));
+      await db.settings.put({
+        key: 'main',
+        value: { ...theirs, ideas: merged },
+        // If this device had ideas the server lacked, mark the settings as edited so they go up next time.
+        updated_at: keptMine ? new Date().toISOString() : remote.updated_at,
+      });
     }
 
     saveCursor(uid, { pushedAt: startedAt, pulledAt });

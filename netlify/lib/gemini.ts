@@ -104,6 +104,8 @@ export interface GeminiOptions {
   budgetMs?: number;
   /** Models to try first, in order, before the usual one (each has its own free quota). */
   prefer?: string[];
+  /** An image for Gemini to look at with the text (base64, no data: prefix). */
+  image?: { mime: string; data: string };
 }
 
 async function callModel(key: string, model: string, system: string, user: string, o: GeminiOptions, ms: number): Promise<Response> {
@@ -114,7 +116,11 @@ async function callModel(key: string, model: string, system: string, user: strin
     fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: config }),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }, ...(o.image ? [{ inline_data: { mime_type: o.image.mime, data: o.image.data } }] : [])] }],
+        generationConfig: config,
+      }),
       signal: AbortSignal.timeout(Math.round(Math.max(500, wait))), // whole milliseconds only, or it throws
     });
   try {

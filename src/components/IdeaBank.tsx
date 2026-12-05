@@ -1,0 +1,152 @@
+import { useRef, useState } from 'react';
+import { ExternalLink, ImagePlus, Lightbulb, Trash2 } from 'lucide-react';
+import type { Settings } from '../settings';
+import { Button, Card, CardHeader } from '../ui';
+import { authHeaders } from '../api';
+import { serverError } from '../api';
+import { addIdea, deleteIdea, keepThumb, liveIdeas, shrinkImage, thumbFor, unusedIdeas, type Idea } from '../ideas';
+
+/** Gemini reads an image into words; the image itself isn't kept anywhere. */
+async function readImage(dataUrl: string, note: string): Promise<{ quote: string; idea: string; visual: string }> {
+  const res = await fetch('/api/idea', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ image: dataUrl, note: note || undefined }) });
+  const body = await res.json().catch(() => ({ error: serverError(res.status) }));
+  if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
+  return body;
+}
+
+/** An image becomes an idea: what Gemini read, plus a small thumbnail kept on this phone. */
+export async function addImageIdea(file: Blob, note = '', link?: string): Promise<Idea> {
+  const [forGemini, thumb] = await Promise.all([shrinkImage(file, 1024, 0.8), shrinkImage(file, 240, 0.7)]);
+  let text = 'An image idea (not read yet: tap Use to write from your note)';
+  let visual = '';
+  let failed = '';
+  try {
+    const r = await readImage(forGemini, note);
+    text = r.quote ? `"${r.quote}": ${r.idea}` : r.idea;
+    visual = r.visual;
+  } catch (e) {
+    failed = (e as Error).message;
+  }
+  const idea = await addIdea({ text, note: [note, visual && `Visual: ${visual}`].filter(Boolean).join(' · ') || undefined, link, source: 'image', hasImage: true });
+  keepThumb(idea.id, thumb);
+  if (failed) throw new Error(`Saved the image, but Gemini couldn't read it yet: ${failed}`);
+  return idea;
+}
+
+/**
+ * The idea bank on Create: add a line, a few words, a link or an image any time; tap Use to write
+ * a post from it. Ideas are marked used once a post from them is saved.
+ */
+export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea: Idea) => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const all = liveIdeas(settings.ideas);
+  const unused = unusedIdeas(settings.ideas);
+  const used = all.length - unused.length;
+
+  async function addText() {
+    const t = text.trim();
+    if (!t) return;
+    const link = /^https?:\/\/\S+$/i.test(t) ? t : undefined;
+    await addIdea({ text: link ? 'A link you saved (open it, then add a note on what you liked)' : t, link, source: link ? 'share' : 'text' });
+    setText('');
+    setOpen(true);
+  }
+
+  async function addImage(f: File | undefined) {
+    if (!f) return;
+    setBusy(true);
+    setError('');
+    try {
+      await addImageIdea(f, text.trim());
+      setText('');
+      setOpen(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (file.current) file.current.value = '';
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title={`Idea bank · ${unused.length} unused`}
+        right={
+          all.length > 0 && (
+            <Button variant="quiet" className="px-2 text-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? 'Hide' : 'Show'}
+            </Button>
+          )
+        }
+      />
+      <div className="flex gap-2">
+        <label className="sr-only" htmlFor="idea-add">
+          Add an idea
+        </label>
+        <input
+          id="idea-add"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void addText()}
+          placeholder="A line, a few words, or a link"
+          className="flex-1 min-w-0 min-h-11 rounded-xl border border-line bg-ground px-3 text-sm"
+        />
+        <Button className="px-3" onClick={() => void addText()} disabled={!text.trim()}>
+          <Lightbulb size={16} aria-hidden="true" />
+          Add
+        </Button>
+        <Button className="px-3" aria-label="Add an image idea" disabled={busy} onClick={() => file.current?.click()}>
+          <ImagePlus size={16} aria-hidden="true" />
+        </Button>
+        <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => void addImage(e.target.files?.[0])} />
+      </div>
+      {busy && <p className="m-0 text-xs text-muted">Gemini is reading the image…</p>}
+      {error && <p className="m-0 text-xs text-warn">{error}</p>}
+      <p className="m-0 text-[11px] text-muted">
+        Images: a screenshot works best (Gemini reads the quote and the mood). From other apps, use Share → Socia.
+      </p>
+
+      {open && (
+        <ul className="m-0 p-0 list-none flex flex-col gap-2">
+          {unused.map((i) => (
+            <IdeaRow key={i.id} idea={i} onUse={onUse} />
+          ))}
+          {!unused.length && <li className="text-xs text-muted">No unused ideas. Add one above.</li>}
+          {used > 0 && <li className="text-[11px] text-muted">{used} used already</li>}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function IdeaRow({ idea, onUse }: { idea: Idea; onUse: (i: Idea) => void }) {
+  const thumb = idea.hasImage ? thumbFor(idea.id) : null;
+  return (
+    <li className="rounded-xl border border-line p-2.5 flex gap-2.5 min-w-0">
+      {thumb && <img src={thumb} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />}
+      <div className="flex-1 min-w-0 flex flex-col gap-1">
+        <div className="text-[13px] leading-snug break-words">{idea.text}</div>
+        {idea.note && <div className="text-[11px] text-muted break-words">{idea.note}</div>}
+        <div className="flex items-center gap-2">
+          <Button variant="primary" className="min-h-8 px-3 text-xs" onClick={() => onUse(idea)}>
+            Use
+          </Button>
+          {idea.link?.startsWith('https://') && (
+            <a href={idea.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 min-h-8 px-2 text-xs text-muted">
+              <ExternalLink size={13} aria-hidden="true" />
+              Open link
+            </a>
+          )}
+          <Button variant="quiet" className="ml-auto min-h-8 px-2" aria-label="Delete idea" onClick={() => void deleteIdea(idea.id)}>
+            <Trash2 size={15} aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+    </li>
+  );
+}

@@ -7,7 +7,7 @@ import { Badge, Button, Card, CardHeader } from './ui';
 import { canCallServer } from './api';
 import { sendCode, signInWithGoogle, signOut, supabase, useSession, verifyCode } from './supabase';
 import { syncNow, useSync } from './sync';
-import { db, saveSettings } from './db';
+import { db, getSettings, saveSettings } from './db';
 import type { DayKey, Settings } from './settings';
 import { WEEKDAYS } from './dates';
 import { compact, pullNow, syncStats, type StatsResponse } from './stats';
@@ -356,7 +356,9 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
   const [saved, setSaved] = useState(false);
 
   async function save() {
-    await saveSettings(draft);
+    // Keep what other screens changed while Settings was open (ideas, skipped comments, the checklist).
+    const latest = await getSettings();
+    await saveSettings({ ...draft, ideas: latest.ideas, commentSkips: latest.commentSkips, profileSetup: latest.profileSetup });
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }

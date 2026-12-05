@@ -36,3 +36,25 @@ self.addEventListener('notificationclick', (event) => {
     })(),
   );
 });
+
+/* Share → Socia: keep what was shared, then open Create, which turns it into an idea. */
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'POST' || url.pathname !== '/share-target') return;
+  event.respondWith(
+    (async () => {
+      try {
+        const form = await event.request.formData();
+        const cache = await caches.open('socia-share');
+        const meta = { title: form.get('title') || '', text: form.get('text') || '', url: form.get('url') || '', at: Date.now() };
+        await cache.put('/shared/meta', new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json' } }));
+        const file = form.get('image');
+        if (file && typeof file === 'object' && file.size) await cache.put('/shared/image', new Response(file, { headers: { 'content-type': file.type || 'image/jpeg' } }));
+        else await cache.delete('/shared/image');
+      } catch (e) {
+        /* nothing kept; Create still opens */
+      }
+      return Response.redirect('/?tab=create&shared=1', 303);
+    })(),
+  );
+});

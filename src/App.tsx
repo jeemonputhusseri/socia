@@ -14,6 +14,7 @@ import { LogTab } from './tabs/LogTab';
 import { CommentsTab } from './tabs/CommentsTab';
 import { loadComments, REFRESH_MS, useComments } from './comments';
 import { AccountCard, SettingsSheet } from './SettingsSheet';
+import { takeShared, wasShared } from './share';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -52,6 +53,20 @@ export default function App() {
   // Background sync between devices once signed in (does nothing until login is set up).
   useEffect(() => startSync(), []);
   useEffect(() => watchSystemTheme(), []);
+
+  // Opened by Share → Socia: turn what was shared into an idea, and say so.
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!wasShared()) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('shared');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch {
+      /* the address bar keeps ?shared=1; harmless */
+    }
+    void takeShared().then((msg) => msg && setShareNote(msg));
+  }, []);
 
   // One-time updates for older saved settings. 2: Send becomes the default ask.
   // 3: the three-line sign-off becomes one line (only if it was never edited).
@@ -137,6 +152,14 @@ export default function App() {
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-xl px-4 pt-4 pb-28">
+        {shareNote && (
+          <div role="status" className="mb-3 rounded-xl border border-good-line bg-good-ground p-3 text-sm flex items-start gap-2">
+            <span className="flex-1">{shareNote}</span>
+            <button type="button" className="text-xs text-muted min-h-6" onClick={() => setShareNote(null)}>
+              Close
+            </button>
+          </div>
+        )}
         {settingsOpen ? (
           <SettingsSheet settings={settings} onClose={() => setSettingsOpen(false)} />
         ) : tab === 'plan' ? (
