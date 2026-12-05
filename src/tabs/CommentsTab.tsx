@@ -6,6 +6,7 @@ import { canCallServer } from '../api';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
 import { EngageSection } from '../components/EngageSection';
+import { Thumb } from '../components/Thumb';
 import { draftReplies, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
@@ -169,6 +170,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
 
   const postHeader = (p: PostComments) => (
     <div className="flex items-start gap-2">
+      <Thumb igId={p.mediaId} size={40} />
       <span className="flex-1 min-w-0 text-sm font-medium leading-snug">{p.firstLine ?? 'Post'}</span>
       {p.permalink?.startsWith('https://') && (
         <a href={p.permalink} target="_blank" rel="noreferrer" aria-label="Open the post on Instagram" className="text-muted shrink-0 p-1">

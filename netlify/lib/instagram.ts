@@ -186,6 +186,25 @@ export class Ig {
     return this.get('me', { fields: 'username,followers_count,media_count' });
   }
 
+  /**
+   * Picture addresses for the newest posts: the cover for reels, the photo (or first slide) for the
+   * rest. Instagram's addresses expire after a few days, so the app asks again every 12 hours.
+   */
+  async thumbs(limit: number): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    let page = await this.get('me/media', { fields: 'id,media_type,thumbnail_url,media_url', limit: Math.min(limit, 50) });
+    for (;;) {
+      for (const m of page.data ?? []) {
+        const url = m.media_type === 'VIDEO' ? m.thumbnail_url : (m.media_url ?? m.thumbnail_url);
+        if (typeof url === 'string' && url.startsWith('https://')) out[m.id] = url;
+      }
+      const next = page.paging?.next;
+      if (Object.keys(out).length >= limit || !next) break;
+      page = await this.get(next);
+    }
+    return out;
+  }
+
   /** Newest first, up to `limit` posts (stories are not listed by this endpoint). */
   async media(limit: number): Promise<IgMedia[]> {
     const out: IgMedia[] = [];

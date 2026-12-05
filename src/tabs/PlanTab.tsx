@@ -17,6 +17,7 @@ import { ProfileSetupCard } from '../components/ProfileSetupCard';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
 import { syncStats } from '../stats';
+import { loadThumbs } from '../thumbs';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
 
@@ -39,7 +40,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
   const todayPlan = week.find((d) => d.date === today);
   const isThisWeek = monday === mondayOf(today);
   // Pull down: fresh comments and Instagram numbers.
-  const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), syncStats().catch(() => {})]));
+  const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), syncStats().catch(() => {}), loadThumbs(true)]));
 
   if (open) {
     return (

@@ -5,6 +5,8 @@ import type { Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf } from '../dates';
 import { compact, usualViews } from '../stats';
 import { WhyPanel } from '../components/WhyPanel';
+import { Thumb } from '../components/Thumb';
+import { useThumbs } from '../thumbs';
 
 type View = 'list' | 'calendar';
 const VIEW_KEY = 'socia.logView';
@@ -77,6 +79,7 @@ const shiftMonth = (month: string, n: number) => {
 
 /** A month grid: each day shows what went out (or is planned) and how it did against usual. */
 function CalendarView({ rows, live, onRemake }: { rows: Post[]; live: Post[]; onRemake: (firstLine: string) => void }) {
+  const thumbs = useThumbs();
   const today = todayIST();
   const [month, setMonth] = useState(monthOf(today));
   const [selected, setSelected] = useState<string | null>(today);
@@ -143,7 +146,9 @@ function CalendarView({ rows, live, onRemake }: { rows: Post[]; live: Post[]; on
                 } ${top ? '' : 'text-muted'}`}
               >
                 <span className={isToday ? 'font-bold text-accent' : ''}>{Number(d.slice(8))}</span>
-                {top && (
+                {top?.status === 'posted' && top.igId && thumbs[top.igId] ? (
+                  <img src={thumbs[top.igId]} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-7 h-7 rounded-md object-cover" />
+                ) : top && (
                   <span
                     className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-[9px] font-bold ${
                       top.status === 'posted' ? `${DOT[top.format] ?? 'bg-muted'} text-ground` : `border ${top.status === 'ready' ? 'border-good text-good' : 'border-line-strong text-muted'}`
@@ -199,13 +204,18 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
   const untagged = p.theme === 'Untagged';
   return (
     <div className="rounded-2xl border border-line bg-card p-3 flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2 text-xs text-muted">
-        <span className="min-w-0 truncate">
-          {shortLabel(p.date)} · {p.time} · {p.theme}
-        </span>
-        <Badge tone={untagged ? 'neutral' : p.status === 'posted' || p.status === 'ready' ? 'good' : 'info'}>{untagged ? 'untagged' : p.status}</Badge>
+      <div className="flex gap-3 min-w-0">
+        <Thumb igId={p.igId} format={p.format} size={56} />
+        <div className="flex-1 min-w-0 flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted">
+            <span className="min-w-0 truncate">
+              {shortLabel(p.date)} · {p.time} · {p.theme}
+            </span>
+            <Badge tone={untagged ? 'neutral' : p.status === 'posted' || p.status === 'ready' ? 'good' : 'info'}>{untagged ? 'untagged' : p.status}</Badge>
+          </div>
+          <div className="text-sm font-medium leading-snug">{p.firstLine ?? '(no first line)'}</div>
+        </div>
       </div>
-      <div className="text-sm font-medium leading-snug">{p.firstLine ?? '(no first line)'}</div>
       {!untagged && (
         <div className="text-xs text-muted">
           {p.ask ? `Ask: ${p.ask === 'send' ? 'Send this to…' : p.ask === 'save' ? 'Save this for…' : 'other'}` : 'Ask: none'}

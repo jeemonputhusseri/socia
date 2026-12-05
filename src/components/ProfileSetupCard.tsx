@@ -4,6 +4,7 @@ import { saveSettings } from '../db';
 import type { Settings } from '../settings';
 import { Card, CardHeader } from '../ui';
 import { compact } from '../stats';
+import { Thumb } from './Thumb';
 
 /**
  * One-time profile jobs that help new visitors follow: pin the 3 best reels, and a story highlight
@@ -30,6 +31,7 @@ export function ProfileSetupCard({ posts, settings }: { posts: Post[]; settings:
           <ul className="m-0 pl-6 list-none flex flex-col gap-1 min-w-0">
             {best.map((p) => (
               <li key={p.id} className="flex items-center gap-2 text-xs text-muted min-w-0">
+                <Thumb igId={p.igId} format={p.format} size={28} />
                 <span className="min-w-0 flex-1 truncate">
                   {compact(p.stats!.views)} views · {p.firstLine ?? p.theme}
                 </span>

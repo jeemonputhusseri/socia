@@ -15,6 +15,7 @@ import { CommentsTab } from './tabs/CommentsTab';
 import { loadComments, REFRESH_MS, useComments } from './comments';
 import { AccountCard, SettingsSheet } from './SettingsSheet';
 import { takeShared, wasShared } from './share';
+import { loadThumbs } from './thumbs';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -86,6 +87,7 @@ export default function App() {
     if (canCallServer()) {
       syncStats().catch(() => {});
       void loadComments();
+      void loadThumbs();
     }
     // Comments refresh by themselves every 30 minutes while the app is open, and when it comes back
     // to the screen after that long; never on every open or tab tap (the list is kept on the device).
@@ -96,6 +98,7 @@ export default function App() {
       if (s) {
         syncStats().catch(() => {});
         void loadComments();
+        void loadThumbs();
       }
     });
     return () => {

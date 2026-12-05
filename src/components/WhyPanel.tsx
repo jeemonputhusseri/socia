@@ -2,6 +2,7 @@ import type { Post } from '../db';
 import { explainPost } from '../why';
 import { Card, CardHeader } from '../ui';
 import { compact } from '../stats';
+import { Thumb } from './Thumb';
 
 /** The comparison with your usual: the main reason, the numbers side by side, and what was different. */
 export function WhyPanel({ post, posts }: { post: Post; posts: Post[] }) {
@@ -53,7 +54,12 @@ export function WhyPanel({ post, posts }: { post: Post; posts: Post[] }) {
 export function StandoutCard({ post, posts }: { post: Post; posts: Post[] }) {
   return (
     <Card tone="good">
-      <CardHeader eyebrow="Your standout lately" title={post.firstLine ?? post.theme} />
+      <div className="flex gap-3 items-start min-w-0">
+        <Thumb igId={post.igId} format={post.format} size={64} />
+        <div className="flex-1 min-w-0">
+          <CardHeader eyebrow="Your standout lately" title={post.firstLine ?? post.theme} />
+        </div>
+      </div>
       <WhyPanel post={post} posts={posts} />
     </Card>
   );
