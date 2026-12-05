@@ -4,6 +4,7 @@ import { Badge, Button } from '../ui';
 import type { Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf } from '../dates';
 import { compact, usualViews } from '../stats';
+import { WhyPanel } from '../components/WhyPanel';
 
 type View = 'list' | 'calendar';
 const VIEW_KEY = 'socia.logView';
@@ -192,6 +193,7 @@ function CalendarView({ rows, live, onRemake }: { rows: Post[]; live: Post[]; on
 
 /** One post with its numbers, as in the list. */
 function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (firstLine: string) => void }) {
+  const [why, setWhy] = useState(false);
   const usual = p.stats?.views != null ? usualViews(live, p.date) : null;
   const vsUsual = usual && p.stats?.views != null ? p.stats.views / usual : null;
   const untagged = p.theme === 'Untagged';
@@ -242,7 +244,14 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
         <div className="text-xs text-muted">Numbers arrive after the next morning pull.</div>
       ) : null}
 
+      {why && <WhyPanel post={p} posts={live} />}
+
       <div className="flex flex-wrap gap-2">
+        {p.stats?.views != null && (
+          <Button className="min-h-9 px-3 text-xs" aria-expanded={why} onClick={() => setWhy(!why)}>
+            {why ? 'Hide why' : vsUsual != null && vsUsual < 0.8 ? 'Why so low?' : 'Why?'}
+          </Button>
+        )}
         {p.status === 'posted' && p.firstLine && (
           <Button className="min-h-9 px-3 text-xs" onClick={() => onRemake(p.firstLine!)}>
             Remake this

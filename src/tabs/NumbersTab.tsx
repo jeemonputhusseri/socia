@@ -12,6 +12,8 @@ import { ReviewCard } from '../components/ReviewCard';
 import { playbookTargets, weeksIn } from '../targets';
 import { Check } from 'lucide-react';
 import { reviewDue } from '../review';
+import { standout } from '../why';
+import { StandoutCard } from '../components/WhyPanel';
 import { replyRate, useComments } from '../comments';
 
 const RANGES = [7, 30, 90] as const;
@@ -54,6 +56,7 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const { top, bottom } = topAndBottom(items);
   const usual = ov.medianViews;
+  const best = standout(live, today, range);
   const watchList = items.map((m) => m.post.stats?.watchMs).filter((n): n is number => n != null);
   const watch = watchList.length ? median(watchList)! / 1000 : null;
   const followList = items.map((m) => m.post.stats?.follows).filter((n): n is number => n != null);
@@ -111,6 +114,8 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
           tone={follows ? 'good' : 'muted'}
         />
       </div>
+
+      {best && <StandoutCard post={best} posts={live} />}
 
       <TargetsCard posts={live} account={stats?.account ?? []} today={today} />
 
