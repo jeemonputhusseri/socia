@@ -16,3 +16,12 @@ select {
 #nl-badge-frame {
   display: none !important;
 }
+
+/* Sheets slide up from the bottom; respects "reduce motion". */
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+.sheet-up { animation: sheet-up 200ms ease-out; }
+.sheet-fade { animation: sheet-fade 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-up, .sheet-fade { animation: none; }
+}

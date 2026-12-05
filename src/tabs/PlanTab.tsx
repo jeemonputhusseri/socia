@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Circle, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { cardTones } from '../ui/Card';
@@ -14,6 +14,7 @@ import { ReviewCard } from '../components/ReviewCard';
 import { recapDue, reviewDue } from '../review';
 import { RecapCard } from '../components/RecapCard';
 import { ProfileSetupCard } from '../components/ProfileSetupCard';
+import { Thumb } from '../components/Thumb';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
 import { syncStats } from '../stats';
@@ -34,6 +35,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
   const dueReview = reviewDue(today, settings);
   const [monday, setMonday] = useState(mondayOf(today));
   const [open, setOpen] = useState<Post | null>(null);
+  const [sheet, setSheet] = useState<string | null>(null); // the day whose sheet is open
   const live = posts.filter((p) => !p.deleted_at);
   const week = useMemo(() => buildWeek(monday, settings, live), [monday, settings, live]);
   const warnings = weekWarnings(week, live);
@@ -94,9 +96,12 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
 
       <div className="flex flex-col gap-2">
         {week.map((d) => (
-          <DayRow key={d.date} day={d} isToday={d.date === today} onCreate={onCreate} onOpen={setOpen} />
+          <DayRow key={d.date} day={d} isToday={d.date === today} onCreate={onCreate} onOpen={setOpen} onDetails={() => setSheet(d.date)} />
         ))}
       </div>
+      {sheet && week.find((d) => d.date === sheet) && (
+        <DaySheet day={week.find((d) => d.date === sheet)!} onClose={() => setSheet(null)} onCreate={onCreate} onOpen={(p) => { setSheet(null); setOpen(p); }} />
+      )}
     </div>
   );
 }
@@ -332,75 +337,138 @@ function TodayJob({ done, label, detail, action }: { done: boolean; label: strin
   );
 }
 
-function DayRow({ day, isToday, onCreate, onOpen }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void }) {
+/** What a day needs, shared by the compact row and its sheet. */
+function dayState(day: DayPlan) {
   const status = day.post?.status ?? 'empty';
   const past = day.date < todayIST();
   const missed = past && (status === 'empty' || status === 'idea');
   // Saved as Ready but the morning pull never found it on Instagram: posted with a changed line, or not posted.
   const unseen = past && status === 'ready';
+  return { status, past, missed, unseen };
+}
+
+/** The one action that fits the day, as a button (or a status chip when there is nothing to do). */
+function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; compact?: boolean }) {
+  const { status, missed, unseen } = dayState(day);
+  const size = compact ? 'min-h-9 px-3 text-xs' : 'flex-1';
+  if (missed) return <Badge>Not posted</Badge>;
+  if (unseen)
+    return (
+      <Button className={size} onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
+        {compact ? 'Posted?' : 'Mark posted'}
+      </Button>
+    );
+  if (isDraft(day.post))
+    return (
+      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date)}>
+        Review draft
+      </Button>
+    );
+  if (status === 'empty' || status === 'idea')
+    return (
+      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date)}>
+        Write
+      </Button>
+    );
+  if (!compact && day.post?.pkg)
+    return (
+      <Button className={size} onClick={() => onOpen(day.post!)}>
+        Open package
+      </Button>
+    );
+  return <Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>;
+}
+
+/**
+ * One compact line per day: picture or format, the line, and the one thing to do. Tap the day for
+ * its sheet (the story steps, notes and every action).
+ */
+function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; onDetails: () => void }) {
+  const { status, past, missed, unseen } = dayState(day);
   const time = day.post?.time ?? day.slot?.time;
   const theme = day.post?.theme ?? day.slot?.theme;
   if (!day.slot && (!day.post || status === 'empty')) {
     // Rest days recede: no card, just a quiet line.
     return (
       <div className="rounded-2xl border border-dashed border-line px-3 py-2 flex items-center gap-3 text-muted">
-        <div className="w-20 shrink-0 text-sm font-medium">{shortLabel(day.date).slice(0, 6)}</div>
-        <div className="text-xs">Rest · story: one calm frame, or nothing</div>
+        <div className="w-14 shrink-0 text-sm font-medium">{shortLabel(day.date).slice(0, 6)}</div>
+        <div className="text-xs">Rest · one calm story frame, or nothing</div>
       </div>
     );
   }
   // The coloured edge says what the day needs: amber to write (or check), blue a draft to review, green ready or posted.
   const stripe = missed ? 'bg-line-strong' : unseen ? 'bg-warn' : isDraft(day.post) ? 'bg-info' : status === 'empty' || status === 'idea' ? 'bg-warn' : 'bg-good';
+  const format = day.post?.format ?? day.slot!.format;
+  const storyDone = !!day.post?.storyDone;
   return (
-    <div className={`relative overflow-hidden rounded-2xl border p-3 pl-4 flex flex-col gap-2 ${isToday ? cardTones.hero : cardTones.default} ${past && !isToday && !unseen ? 'opacity-75' : ''}`}>
+    <div className={`relative overflow-hidden rounded-2xl border flex items-center gap-2 pr-2 ${isToday ? cardTones.hero : cardTones.default} ${past && !isToday && !unseen ? 'opacity-75' : ''}`}>
       <span className={`absolute left-0 inset-y-0 w-1 ${stripe}`} aria-hidden="true" />
-      <div className="flex items-center gap-3">
-        <div className="w-20 shrink-0">
-          <div className="text-sm font-semibold">{shortLabel(day.date).slice(0, 6)}</div>
-          {isToday && <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">Today</div>}
-          <div className="text-xs text-muted">{time}{day.slot ? '' : ' · extra'}</div>
+      <button type="button" onClick={onDetails} className="flex-1 min-w-0 flex items-center gap-3 py-2.5 pl-4 text-left" aria-label={`${shortLabel(day.date)}: details`}>
+        <div className="w-11 shrink-0">
+          <div className="text-sm font-semibold leading-tight">{shortLabel(day.date).slice(0, 3)}</div>
+          <div className="text-xs text-muted leading-tight">{shortLabel(day.date).slice(4, 6)}</div>
         </div>
+        <Thumb igId={day.post?.igId} format={format} size={36} />
         <div className="flex-1 min-w-0">
-          <FormatTag format={day.post?.format ?? day.slot!.format} trial={!!day.post?.remakeOf} />
           <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{day.post?.firstLine ?? theme}</div>
-          {day.post?.firstLine && <div className="text-xs text-muted truncate">{theme}</div>}
+          <div className="text-[11px] text-muted truncate">
+            {isToday ? 'Today · ' : ''}
+            {time} · {format === 'reel' && day.post?.remakeOf ? 'Trial reel' : (FORMAT[format]?.label ?? format)}
+            {day.slot ? (storyDone ? ' · story ✓' : '') : ' · extra'}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {missed ? (
-            <Badge>Not posted</Badge>
-          ) : unseen ? (
-            <Button className="min-h-9 px-3 text-xs" onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
-              Mark posted
-            </Button>
-          ) : isDraft(day.post) ? (
-            <>
-              <Badge tone="info">Draft</Badge>
-              <Button className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>Review</Button>
-            </>
-          ) : status === 'empty' || status === 'idea' ? (
-            <>
-              {status === 'idea' && <Badge tone="info">Idea</Badge>}
-              <Button variant={isToday ? 'primary' : 'ghost'} className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
-                Write
-              </Button>
-            </>
-          ) : (
-            <>
-              <Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>
-              {day.post?.pkg && <Button className="min-h-9 px-3 text-xs" onClick={() => onOpen(day.post!)}>Open</Button>}
-            </>
-          )}
+      </button>
+      <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} compact />
+    </div>
+  );
+}
+
+/** A day's details, in a sheet from the bottom: the line, notes, the story steps and its actions. */
+function DaySheet({ day, onClose, onCreate, onOpen }: { day: DayPlan; onClose: () => void; onCreate: OnCreate; onOpen: (p: Post) => void }) {
+  const { unseen } = dayState(day);
+  const isToday = day.date === todayIST();
+  const format = day.post?.format ?? day.slot?.format ?? 'reel';
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={shortLabel(day.date)}>
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40 sheet-fade" onClick={onClose} />
+      <div className="relative w-full max-w-xl max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-ground border-t border-line p-4 pb-[max(20px,env(safe-area-inset-bottom))] flex flex-col gap-3 sheet-up">
+        <div className="mx-auto w-10 h-1 rounded-full bg-line-strong" aria-hidden="true" />
+        <div className="flex items-start gap-3">
+          <Thumb igId={day.post?.igId} format={format} size={64} />
+          <div className="flex-1 min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+              {isToday ? 'Today · ' : ''}
+              {shortLabel(day.date)} · {day.post?.time ?? day.slot?.time}
+            </div>
+            <div className="font-display text-[15px] font-semibold leading-snug break-words">{day.post?.firstLine ?? day.post?.theme ?? day.slot?.theme}</div>
+            <div className="mt-1">
+              <FormatTag format={format} trial={!!day.post?.remakeOf} />
+            </div>
+          </div>
+          <Button variant="quiet" aria-label="Close" className="px-2" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </Button>
         </div>
+        {day.slot && isDraft(day.post) && day.post!.format !== day.slot.format && (
+          <p className="m-0 text-xs text-info">
+            This is the monthly {day.slot.format} day. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
+          </p>
+        )}
+        {unseen && <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, tap Mark posted; if you changed the line there, Socia links it on the next pull.</p>}
+        <div className="flex gap-2">
+          <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} />
+        </div>
+        {day.slot && (
+          <Card>
+            <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
+          </Card>
+        )}
       </div>
-      {day.slot && isDraft(day.post) && day.post!.format !== day.slot.format && (
-        <p className="m-0 text-xs text-info">
-          This is the monthly {day.slot.format} day. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
-        </p>
-      )}
-      {unseen && (
-        <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, tap Mark posted; if you changed the line there, Socia links it on the next pull.</p>
-      )}
-      {day.slot && <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />}
     </div>
   );
 }
@@ -427,7 +495,7 @@ function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreat
   const save = (patch: Partial<Post>) => saveDay(day, patch);
 
   return (
-    <div className="flex flex-col gap-2 text-xs border-t border-line pt-2">
+    <div className="flex flex-col gap-2 text-xs">
       <p className={`m-0 leading-snug ${day.post?.storyDone ? 'text-muted line-through' : 'text-ink-soft'}`}>
         <span className="font-semibold text-ink">Story: </span>
         {steps.join(', then ')}.
