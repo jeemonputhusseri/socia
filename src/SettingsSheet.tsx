@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, LogOut, RefreshCw, X } from 'lucide-react';
+import { Bell, BellOff, ChevronDown, LogOut, RefreshCw, X } from 'lucide-react';
 import { disablePush, enablePush, pushState, sendTest, type PushState } from './push';
 import { defaultSettings } from './settings';
 import { getTheme, setTheme, type ThemeChoice } from './theme';
@@ -378,72 +378,75 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="m-0 font-display text-lg">Settings</h2>
+        <p className="m-0 text-sm text-muted">Tap a group to open it.</p>
         <Button variant="quiet" aria-label="Close settings" className="px-2" onClick={onClose}>
           <X size={20} aria-hidden="true" />
         </Button>
       </div>
 
-      <AccountCard />
+      <Section title="Your page" hint="Voice, posting days and themes, hashtags">
+        <Card>
+          <CardHeader title="Voice" />
+          <label htmlFor="voice" className="text-xs text-muted">
+            Sent to the AI with every Create request.
+          </label>
+          <textarea id="voice" rows={10} value={draft.voice} onChange={(e) => setDraft({ ...draft, voice: e.target.value })} className="w-full rounded-xl border border-line bg-ground p-3 text-[13px]" />
+        </Card>
 
+        <Card>
+          <CardHeader title="Posting days and themes" />
+          {draft.slots.map((s, i) => (
+            <div key={s.weekday} className="flex items-center gap-2">
+              <span className="w-24 text-sm">{WEEKDAYS[s.weekday].slice(0, 3)} {s.time}</span>
+              <label className="sr-only" htmlFor={`theme-${i}`}>
+                Theme for {WEEKDAYS[s.weekday]}
+              </label>
+              <input
+                id={`theme-${i}`}
+                value={s.theme}
+                onChange={(e) => setDraft({ ...draft, slots: draft.slots.map((x, j) => (j === i ? { ...x, theme: e.target.value } : x)) })}
+                className="flex-1 min-w-0 min-h-11 rounded-xl border border-line bg-ground px-3 text-[13px]"
+              />
+            </div>
+          ))}
+        </Card>
 
-      <AppearanceCard />
+        <Card>
+          <CardHeader title="Hashtag sets" />
+          {SETS.map((k) => (
+            <div key={k} className="flex flex-col gap-1">
+              <label htmlFor={`set-${k}`} className="text-xs text-muted capitalize">
+                {k === 'hard' ? 'Hard day' : k}
+              </label>
+              <input
+                id={`set-${k}`}
+                value={draft.hashtagSets[k].join(' ')}
+                onChange={(e) => setDraft({ ...draft, hashtagSets: { ...draft.hashtagSets, [k]: e.target.value.split(/\s+/).filter(Boolean) } })}
+                className="min-h-11 rounded-xl border border-line bg-ground px-3 text-[13px]"
+              />
+            </div>
+          ))}
+        </Card>
+      </Section>
 
-      <NotificationsCard draft={draft} setDraft={setDraft} />
+      <Section title="Plan and posts" hint="Asks, image days, the monthly carousel, sign-off, remakes, scenes, pages to comment on">
+        <PlanRulesCard draft={draft} setDraft={setDraft} />
+      </Section>
 
-      <InstagramCard />
+      <Section title="Notifications and look" hint="Reminders, light or dark">
+        <NotificationsCard draft={draft} setDraft={setDraft} />
+        <AppearanceCard />
+      </Section>
 
-      <Card>
-        <CardHeader title="Voice" />
-        <label htmlFor="voice" className="text-xs text-muted">
-          Sent to the AI with every Create request.
-        </label>
-        <textarea id="voice" rows={10} value={draft.voice} onChange={(e) => setDraft({ ...draft, voice: e.target.value })} className="w-full rounded-xl border border-line bg-ground p-3 text-[13px]" />
-      </Card>
+      <Section title="Account and Instagram" hint="Sign-in, sync, the Instagram connection, backup">
+        <AccountCard />
+        <InstagramCard />
+        <Button onClick={exportAll}>Export backup</Button>
+      </Section>
 
-      <Card>
-        <CardHeader title="Hashtag sets" />
-        {SETS.map((k) => (
-          <div key={k} className="flex flex-col gap-1">
-            <label htmlFor={`set-${k}`} className="text-xs text-muted capitalize">
-              {k === 'hard' ? 'Hard day' : k}
-            </label>
-            <input
-              id={`set-${k}`}
-              value={draft.hashtagSets[k].join(' ')}
-              onChange={(e) => setDraft({ ...draft, hashtagSets: { ...draft.hashtagSets, [k]: e.target.value.split(/\s+/).filter(Boolean) } })}
-              className="min-h-11 rounded-xl border border-line bg-ground px-3 text-[13px]"
-            />
-          </div>
-        ))}
-      </Card>
-
-      <Card>
-        <CardHeader title="Slots" />
-        {draft.slots.map((s, i) => (
-          <div key={s.weekday} className="flex items-center gap-2">
-            <span className="w-24 text-sm">{WEEKDAYS[s.weekday].slice(0, 3)} {s.time}</span>
-            <label className="sr-only" htmlFor={`theme-${i}`}>
-              Theme for {WEEKDAYS[s.weekday]}
-            </label>
-            <input
-              id={`theme-${i}`}
-              value={s.theme}
-              onChange={(e) => setDraft({ ...draft, slots: draft.slots.map((x, j) => (j === i ? { ...x, theme: e.target.value } : x)) })}
-              className="flex-1 min-h-11 rounded-xl border border-line bg-ground px-3 text-[13px]"
-            />
-          </div>
-        ))}
-      </Card>
-
-      <PlanRulesCard draft={draft} setDraft={setDraft} />
-
-      <div className="flex gap-2">
-        <Button variant="primary" className="flex-1" onClick={save}>
+      <div className="sticky bottom-24 z-20">
+        <Button variant="primary" className="w-full shadow-lg" onClick={save}>
           {saved ? 'Saved' : 'Save settings'}
-        </Button>
-        <Button className="flex-1" onClick={exportAll}>
-          Export backup
         </Button>
       </div>
     </div>
@@ -568,5 +571,21 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
         />
       </label>
     </Card>
+  );
+}
+
+/** A folding group of settings: a title and what is inside, open on tap. */
+function Section({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-2xl border border-line bg-card">
+      <summary className="cursor-pointer list-none flex items-center gap-3 px-4 py-3 min-h-14">
+        <span className="flex-1 min-w-0">
+          <span className="block font-display text-[15px] font-semibold">{title}</span>
+          <span className="block text-xs text-muted">{hint}</span>
+        </span>
+        <ChevronDown size={18} className="text-muted shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="flex flex-col gap-3 px-2 pb-3">{children}</div>
+    </details>
   );
 }
