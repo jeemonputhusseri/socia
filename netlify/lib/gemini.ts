@@ -97,8 +97,10 @@ export interface GeminiOptions {
   temperature?: number;
   /** Skip the model's slow "thinking" step (2.5 Flash): much faster, fine for short replies. */
   fast?: boolean;
-  /** Give up after this long in total (Netlify stops a function at about 10 seconds). */
+  /** Give up after this long in total. */
   budgetMs?: number;
+  /** Models to try first, in order, before the usual one (each has its own free quota). */
+  prefer?: string[];
 }
 
 async function callModel(key: string, model: string, system: string, user: string, o: GeminiOptions, ms: number): Promise<Response> {
@@ -126,7 +128,8 @@ export async function geminiJson(key: string, system: string, user: string, opts
   const o: GeminiOptions = typeof opts === 'number' ? { temperature: opts } : opts;
   const start = Date.now();
   const left = () => (o.budgetMs ?? 8500) - (Date.now() - start);
-  const first = configuredModel();
+  const queue = [...(o.prefer ?? []), configuredModel()].filter((m, i, all) => all.indexOf(m) === i);
+  const first = queue[0];
   const tried = [first];
   // A full-thinking call leaves time for one quick retry without thinking if it runs long.
   // Never let the first model use all the time: a slow one still leaves room to try another.
@@ -137,14 +140,15 @@ export async function geminiJson(key: string, system: string, user: string, opts
   }
   if (res.status === 404 || BUSY.has(res.status) || res.status === SLOW) {
     const busy = res.status !== 404;
-    const next = left() > 1500 ? await (busy ? busyFallbacks(key, tried, Math.min(2500, left() - 1000)) : fallbackModels(key, tried)).catch(() => [] as string[]) : [];
+    const more = left() > 1500 ? await (busy ? busyFallbacks(key, tried, Math.min(2500, left() - 1000)) : fallbackModels(key, tried)).catch(() => [] as string[]) : [];
+    const next = [...queue.slice(1), ...more].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 3);
     for (const model of next) {
       if (left() < 1500) break;
       tried.push(model);
       const last = model === next[next.length - 1];
       res = await callModel(key, model, system, user, { ...o, fast: o.fast || busy }, last ? left() : Math.max(3000, left() * 0.6));
       if (res.ok) {
-        if (!busy) rememberModel(model);
+        if (!busy && !o.prefer) rememberModel(model);
         console.log(`gemini: ${first} ${busy ? 'busy' : 'unavailable'}; used ${model}`);
         break;
       }

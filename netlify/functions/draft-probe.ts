@@ -22,7 +22,7 @@ export default async (req: Request): Promise<Response> => {
   for (let n = 0; n < Number(q.get('n') ?? 3); n++) {
     const t = Date.now();
     try {
-      const text = await geminiJson(key, system, user, { fast: true, budgetMs: 7000 });
+      const text = await geminiJson(key, system, user, { fast: true, budgetMs: 7000, prefer: q.get('model') ? [q.get('model')!] : undefined });
       let oldOk = false;
       try { oldOk = Old.safeParse(JSON.parse(text)).success; } catch { oldOk = false; }
       const now = readDrafts(text, items);
