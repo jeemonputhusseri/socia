@@ -75,7 +75,11 @@ export default async (req?: Request): Promise<Response> => {
       const run = last.data?.[0];
       if (run) out.lastPull = `${run.finished_at ?? 'running'} · ${run.ok ? 'ok' : 'failed'}`;
       // Reading comments makes several Instagram calls, so it runs only when asked: ?comments=1
-      if (token.data && req && new URL(req.url).searchParams.get('comments') === '1') out.comments = await commentAccess(db);
+      if (token.data && req && new URL(req.url).searchParams.get('comments') === '1') {
+        out.comments = await commentAccess(db);
+        const { data: errs } = await db.from('secrets').select('value').eq('name', 'state:draft_errors').maybeSingle();
+        out.draftErrors = errs?.value ? (JSON.parse(errs.value) as { at: string; error: string }[]).slice(-3).map((x) => `${x.at.slice(5, 16)} ${x.error}`).join(' | ') : 'none logged';
+      }
     }
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

@@ -109,13 +109,22 @@ export interface GeminiOptions {
 async function callModel(key: string, model: string, system: string, user: string, o: GeminiOptions, ms: number): Promise<Response> {
   const generationConfig: Record<string, unknown> = { responseMimeType: 'application/json', temperature: o.temperature ?? 0.8 };
   if (o.fast && /^gemini-[\d.]+-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  try {
-    return await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+  const t0 = Date.now();
+  const send = (config: Record<string, unknown>, wait: number) =>
+    fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig }),
-      signal: AbortSignal.timeout(Math.round(Math.max(500, ms))), // whole milliseconds only, or it throws
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: config }),
+      signal: AbortSignal.timeout(Math.round(Math.max(500, wait))), // whole milliseconds only, or it throws
     });
+  try {
+    const res = await send(generationConfig, ms);
+    // Some models refuse "thinking off" (400 invalid argument): ask again without that setting.
+    if (res.status === 400 && generationConfig.thinkingConfig) {
+      const { thinkingConfig: _, ...plain } = generationConfig;
+      return await send(plain, ms - (Date.now() - t0));
+    }
+    return res;
   } catch {
     return new Response('{}', { status: SLOW });
   }
@@ -141,8 +150,8 @@ export async function geminiJson(key: string, system: string, user: string, opts
     console.log(`gemini: ${first} slow; retrying without thinking`);
     res = await callModel(key, first, system, user, { ...o, fast: true }, left());
   }
-  if (res.status === 404 || BUSY.has(res.status) || res.status === SLOW) {
-    const busy = res.status !== 404;
+  if (res.status === 404 || res.status === 400 || BUSY.has(res.status) || res.status === SLOW) {
+    const busy = res.status !== 404 && res.status !== 400;
     const more = left() > 1500 ? await (busy ? busyFallbacks(key, tried, Math.min(2500, left() - 1000)) : fallbackModels(key, tried)).catch(() => [] as string[]) : [];
     const next = [...queue.slice(1), ...more].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 3);
     for (const model of next) {
@@ -155,7 +164,8 @@ export async function geminiJson(key: string, system: string, user: string, opts
         console.log(`gemini: ${first} ${busy ? 'busy' : 'unavailable'}; used ${model}`);
         break;
       }
-      if (res.status !== 404 && !BUSY.has(res.status) && res.status !== SLOW) break;
+      // 400 too: this model may not take the request as worded, the next one may.
+      if (res.status !== 404 && res.status !== 400 && !BUSY.has(res.status) && res.status !== SLOW) break;
     }
   }
   if (!res.ok) {

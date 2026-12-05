@@ -27,7 +27,9 @@ function systemPrompt(voice: string): string {
 /** Gemini drafts one reply per comment; returns { id, reply } for each comment it answered. */
 export async function draftReplies(key: string, voice: string, items: DraftItem[]): Promise<{ id: string; reply: string }[]> {
   const user = items.map((i) => `id ${i.id} · @${i.username}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`).join('\n');
-  const text = await geminiJson(key, systemPrompt(voice), user, { fast: true, budgetMs: 15000 });
+  // Lite models first: fast, fine for one-line replies, and their free quota is separate from
+  // the one Create uses (tested 5 Dec 2026: 3.1 Flash Lite and flash-lite-latest answer in 1-2s).
+  const text = await geminiJson(key, systemPrompt(voice), user, { fast: true, budgetMs: 15000, prefer: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] });
   const out = readDrafts(text, items);
   if (!out) throw new Error('The AI drafts came back in the wrong shape. Try again.');
   return out;

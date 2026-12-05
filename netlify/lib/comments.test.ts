@@ -64,3 +64,19 @@ describe('replies Instagram lists as top-level comments', () => {
     expect(foldReplies([{ ...c('5', 'ravi', '2026-11-23T04:00:00Z'), parentId: 'gone' }])).toHaveLength(1);
   });
 });
+
+describe('reading the drafted replies', () => {
+  it('accepts the shapes Gemini uses and matches them to the comments', async () => {
+    const { readDrafts } = await import('./drafts');
+    const items = [
+      { id: '1', text: 'a', username: 'x' },
+      { id: '2', text: 'b', username: 'y' },
+    ];
+    expect(readDrafts('{"drafts":[{"id":"1","reply":"Hi"},{"id":"2","reply":"Yo"}]}', items)).toEqual([{ id: '1', reply: 'Hi' }, { id: '2', reply: 'Yo' }]);
+    expect(readDrafts('[{"id":"2","reply":"Yo"}]', items)).toEqual([{ id: '2', reply: 'Yo' }]);
+    expect(readDrafts('{"replies":["Hi","Yo"]}', items)).toEqual([{ id: '1', reply: 'Hi' }, { id: '2', reply: 'Yo' }]);
+    expect(readDrafts('{"1":"Hi","2":{"reply":"Yo"}}', items)).toEqual([{ id: '1', reply: 'Hi' }, { id: '2', reply: 'Yo' }]);
+    expect(readDrafts('```json\n{"drafts":[{"comment_id":"1","text":"Hi"}]}\n```', items)).toEqual([{ id: '1', reply: 'Hi' }]);
+    expect(readDrafts('not json', items)).toBeNull();
+  });
+});

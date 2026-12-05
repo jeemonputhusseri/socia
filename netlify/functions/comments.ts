@@ -55,8 +55,23 @@ export default async (req: Request): Promise<Response> => {
   try {
     return json({ drafts: await draftReplies(key, draft.data.voice, draft.data.items) });
   } catch (e) {
-    return json({ error: (e as Error).message }, 502);
+    const message = (e as Error).message;
+    await logDraftError(db, message, draft.data.items.length).catch(() => {});
+    return json({ error: message }, 502);
   }
 };
+
+/** Keeps the last 10 draft failures (time, reason, how many comments; never the comment text). */
+async function logDraftError(db: NonNullable<ReturnType<typeof serverDb>>, message: string, count: number): Promise<void> {
+  const { data } = await db.from('secrets').select('value').eq('name', 'state:draft_errors').maybeSingle();
+  let list: { at: string; error: string; count: number }[] = [];
+  try {
+    list = data?.value ? JSON.parse(data.value) : [];
+  } catch {
+    list = [];
+  }
+  list = [...list, { at: new Date().toISOString(), error: message.slice(0, 200), count }].slice(-10);
+  await db.from('secrets').upsert({ name: 'state:draft_errors', value: JSON.stringify(list), expires_at: null, updated_at: new Date().toISOString() });
+}
 
 export const config = { path: '/api/comments' };
