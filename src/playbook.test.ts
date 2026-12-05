@@ -157,7 +157,7 @@ describe('monthly carousel', () => {
 describe('visual variety', () => {
   it('keeps a themed subject, rotates the rest, and never repeats what recent posts showed', async () => {
     const { pickScene, SCENE_BANK } = await import('./scenes');
-    expect(pickScene('Coffee and a new week', [], '2026-12-07')).toMatch(/coffee/);
+    expect(pickScene('Coffee and a new week', [], '2026-12-07')).toMatch(/coffee|chai|kettle/);
     const flower = pickScene('Smile and flowers', ['white jasmine flowers in a bowl', 'a pink rose by a window'], '2026-12-06');
     expect(flower).not.toMatch(/jasmine|rose/);
     expect(SCENE_BANK.map((s) => s.scene)).toContain(flower);
@@ -196,5 +196,45 @@ describe('weekly recap', () => {
     const r = weeklyRecap(posts, defaultSettings, '2026-12-06');
     expect(r).toMatchObject({ made: 2, medianViews: 2000, prevMedianViews: 1000, best: { firstLine: 'A', views: 3000 } });
     expect(r.watchSeconds).toBeCloseTo(3.6);
+  });
+});
+
+describe('creative rotation', () => {
+  it('mixes who a post is for, caption style, light and greeting across days', async () => {
+    const { creativeFor, LIGHT_MOODS } = await import('./creative');
+    const days = Array.from({ length: 15 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+    const picks = days.map((d) => creativeFor(d, { ask: 'send', morning: true, format: 'reel' }));
+    expect(picks.filter((p) => p.sendTo).length).toBe(5); // one in three
+    expect(picks.filter((p) => p.captionStyle === 'micro-story').length).toBe(3); // one in five
+    expect(new Set(picks.map((p) => p.lightMood)).size).toBe(LIGHT_MOODS.length);
+    expect(picks.filter((p) => p.coverGreeting === 'Good morning!').length).toBeGreaterThanOrEqual(7);
+    expect(creativeFor('2026-12-03', { ask: 'save', morning: false, format: 'reel' })).toMatchObject({ sendTo: undefined, coverGreeting: undefined });
+  });
+  it('turns a send-to day into a personal ask that still passes the one-ask check', async () => {
+    const { buildRequest } = await import('./brief');
+    const { defaultSettings } = await import('./settings');
+    const { CreateRequest } = await import('./contracts');
+    const dates = Array.from({ length: 6 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+    const reqs = dates.map((date) => buildRequest({ format: 'reel', date, settings: defaultSettings, posts: [], ask: 'send' }));
+    const personal = reqs.find((r) => r.sendTo)!;
+    expect(personal.ask).toBe(`Send this to ${personal.sendTo} 🤍`);
+    expect(reqs.every((r) => CreateRequest.safeParse(r).success)).toBe(true);
+    expect(buildRequest({ format: 'reel', date: '2026-12-25', settings: defaultSettings, posts: [], ask: 'send' }).hindiLine).toBe(true);
+  });
+});
+
+describe('daily outbound comments', () => {
+  it('picks 5 pages a day and moves through the whole list', async () => {
+    const { pagesForToday } = await import('./components/EngageSection');
+    const pages = Array.from({ length: 12 }, (_, i) => `page${i}`);
+    const a = pagesForToday(pages, '2026-12-05');
+    const b = pagesForToday(pages, '2026-12-06');
+    expect(a).toHaveLength(5);
+    expect(new Set([...a, ...b]).size).toBeGreaterThan(5);
+    expect(pagesForToday(['@one', 'two'], '2026-12-05')).toEqual(['one', 'two']);
+  });
+  it('outbound comments never ask questions', async () => {
+    const { dropQuestions } = await import('../netlify/lib/drafts');
+    expect(dropQuestions('This line feels like a warm hug 🌸 How do you find these?')).toBe('This line feels like a warm hug 🌸');
   });
 });

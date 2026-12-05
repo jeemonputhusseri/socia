@@ -24,6 +24,17 @@ the text is added in an editor, and only then is it posted on Instagram. Goal: a
 - Caption, hashtags and cover come from the package; Trial reel for remakes, if the API allows it.
 - Done when: a Ready reel posts from Socia and shows as Posted on Plan.
 
+## 3. A named weekly series (added 2026-12-05)
+
+- One slot gets a series name, for example "Tiny joys Wednesday", so people come back on that day.
+- Settings: pick the slot and the name; Create writes every post of that slot as part of the series,
+  with the name on the cover card and in the caption's first lines.
+- The review compares the series against the other slots after 4 posts.
+
+## 4. Collab partners (added 2026-12-05, "not needed now")
+
+- A short list of similar-sized pages to do Collab posts with, and a monthly reminder.
+
 ## Later
 
 - Google sign-in.

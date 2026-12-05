@@ -23,6 +23,10 @@ export interface Settings {
   imageThursday: { time: string; firstDate: string; everyWeeks: number };
   /** One sendable carousel a month, in place of the reel on the first `weekday` (6 = Saturday). */
   monthlyCarousel: { enabled: boolean; weekday: number };
+  /** Bigger pages in your niche to leave a warm comment on, 5 a day in rotation (usernames). */
+  engagePages?: string[];
+  /** One-time profile jobs ticked off on Plan. */
+  profileSetup?: { pinned: boolean; highlight: boolean };
   /** Subjects the visuals rotate through (the house look stays the same). */
   sceneBank: Scene[];
   asks: { send: string; save: string };

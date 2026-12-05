@@ -13,6 +13,7 @@ import { PackageView } from '../components/PackageView';
 import { ReviewCard } from '../components/ReviewCard';
 import { recapDue, reviewDue } from '../review';
 import { RecapCard } from '../components/RecapCard';
+import { ProfileSetupCard } from '../components/ProfileSetupCard';
 import { loadComments, useComments } from '../comments';
 import { syncStats } from '../stats';
 import { usePullToRefresh } from '../usePullToRefresh';
@@ -75,6 +76,8 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
       <BatchCard week={week} settings={settings} posts={live} today={today} />
 
       <FestivalCard today={today} posts={live} settings={settings} onCreate={onCreate} />
+
+      {isThisWeek && <ProfileSetupCard posts={live} settings={settings} />}
 
       {warnings.length > 0 && (
         <div className="rounded-2xl border border-warn-line bg-warn-ground p-3 flex flex-col gap-1.5">
@@ -414,6 +417,8 @@ function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreat
   const steps = [`reshare the ${what} at about ${addMinutes(day.post?.time ?? slot.time, 5)}`];
   if (tier !== 'minimum') steps.push(`add the ${sticker}`);
   if (tier === 'bonus') steps.push('add one extra frame (a quote or a calm picture)');
+  // Answers to an Add Yours sticker are free content, and resharing them makes people feel seen.
+  if (tier !== 'minimum' && slot.sticker === 'addyours') steps.push('in the evening, reshare 2 or 3 of the answers you got');
 
   /** The day's post row holds the story choices; make an empty one if nothing is written yet. */
   const save = (patch: Partial<Post>) => saveDay(day, patch);

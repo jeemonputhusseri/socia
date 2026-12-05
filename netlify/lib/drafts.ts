@@ -77,3 +77,34 @@ export function readDrafts(text: string, items: DraftItem[]): { id: string; repl
   if (obj && items.length === 1 && (obj.reply || obj.text)) return [{ id: items[0].id, reply: pick(obj) }];
   return null;
 }
+
+/**
+ * A warm comment for another page's post (outbound engagement): specific to what they posted,
+ * never self-promotion. Lite models first, like reply drafts.
+ */
+export async function draftEngage(key: string, voice: string, page: string, caption?: string): Promise<string> {
+  const system = [
+    "You write one comment that @life.is.beautiful_._ (a faceless good-morning quote page) leaves on a bigger page's post.",
+    'VOICE RULES:',
+    voice,
+    '',
+    'Comment rules:',
+    '- Warm, genuine and specific to what the post says; it should read like a person who felt it, not a brand.',
+    '- 8 to 20 words. One sentence, two at most. At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️.',
+    '- Never mention our page, never say "check out", "follow", "DM" or "collab", never ask a question.',
+    '- No generic praise like "Great post!" or "So true!" on its own; add one thought of our own.',
+    '- If no caption is given, write a warm comment that fits a good-morning or gentle-quote post.',
+    'Return only JSON: {"comment":"..."}',
+  ].join('\n');
+  const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}`;
+  const text = await geminiJson(key, system, user, { fast: true, budgetMs: 15000, prefer: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] });
+  let comment = '';
+  try {
+    const v = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { comment?: string } | string;
+    comment = typeof v === 'string' ? v : (v.comment ?? '');
+  } catch {
+    comment = '';
+  }
+  if (!comment.trim()) throw new Error('The AI comment came back empty. Try again.');
+  return dropQuestions(comment.trim());
+}

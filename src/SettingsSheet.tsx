@@ -518,6 +518,16 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
         />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
+        Bigger pages to comment on, 5 a day in turn (one username per line)
+        <textarea
+          rows={5}
+          className={field}
+          placeholder={'pagename_one\npagename_two'}
+          value={(draft.engagePages ?? []).join('\n')}
+          onChange={(e) => setDraft({ ...draft, engagePages: lines(e.target.value).map((l) => l.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/.*$/, '')) })}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted">
         Scenes the visuals rotate through (one per line: keyword: scene)
         <textarea
           rows={8}

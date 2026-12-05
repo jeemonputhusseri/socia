@@ -12,7 +12,7 @@ export interface Scene {
 }
 
 export const HOUSE_LOOK =
-  'Soft golden early-morning light, warm natural colours, shallow depth of field, very slow calm camera, no people or hands, the upper third soft and empty for the text.';
+  'Soft early-morning light, natural colours, shallow depth of field, very slow calm camera, no people or hands, the upper third soft and empty for the text.';
 
 /** The on-screen text looks the same on every post too: people recognise a page by its type. */
 export const TEXT_STYLE =
@@ -63,7 +63,13 @@ export function pickScene(theme: string, looks: string[], date: string, extra: s
   const text = [...looks, ...extra].join(' ').toLowerCase();
   const uses = (s: Scene) => text.split(s.key).length - 1;
   const t = theme.toLowerCase();
-  const themed = bank.filter((s) => t.includes(s.key) || (/flower/.test(t) && /jasmine|rose|sunflower|lotus|bougainvillea|marigold|butterfly/.test(s.key)));
+  const themed = bank.filter(
+    (s) =>
+      t.includes(s.key) ||
+      (/flower/.test(t) && /jasmine|rose|sunflower|lotus|bougainvillea|marigold|butterfly/.test(s.key)) ||
+      // Coffee Monday rotates through the morning drinks, so it isn't the same cup every week.
+      (/coffee|tea/.test(t) && /coffee|chai|kettle/.test(s.key)),
+  );
   const pool = themed.length ? themed : bank;
   const fewest = Math.min(...pool.map(uses));
   const choices = pool.filter((s) => uses(s) === fewest);

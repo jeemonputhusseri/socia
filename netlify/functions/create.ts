@@ -58,8 +58,21 @@ export const config = { path: '/api/create' };
 function visualRules(b: CreateRequest): string[] {
   return [
     `HOUSE LOOK (the same on every post, so people recognise the page): ${HOUSE_LOOK}`,
+    ...(b.lightMood ? [`LIGHT AND COLOUR for this post (they rotate so the feed doesn't look the same every day; use this instead of any light or colour words in the template): ${b.lightMood}.`] : []),
+    'MOTION: something already moves in the very first second (steam rising, petals drifting, water rippling, leaves swaying, a curtain lifting). Never a still opening frame.',
     ...(b.scene ? [`SUBJECT for this post (build the visual around it; it rotates so no two posts in a row look alike): ${b.scene}.`] : []),
     ...(b.recentLooks?.length ? [`Recent posts showed these. Do not repeat their subject or setting:\n- ${b.recentLooks.join('\n- ')}`] : []),
+  ];
+}
+
+/** Per-post writing choices: who it is for, the caption style, and a Hindi line on festivals. */
+function writingRules(b: CreateRequest): string[] {
+  return [
+    ...(b.sendTo ? [`WRITE IT FOR SOMEONE: this post is one the reader sends to ${b.sendTo}. The quote should feel meant for that person, warm and specific, without naming them in the first line.`] : []),
+    ...(b.captionStyle === 'micro-story'
+      ? ['CAPTION STYLE: instead of explaining the quote, the 1-2 sentences after it tell a tiny real-feeling moment in two short lines (for example: the tea went cold while I watched the light change). Still in the page voice.']
+      : []),
+    ...(b.hindiLine ? ['HINDI LINE: add one short, simple line in Hindi (Devanagari) carrying the same wish, as its own paragraph right after the first line of the caption, and under the quote on the cover. Keep the first line in English.'] : []),
   ];
 }
 
@@ -86,10 +99,12 @@ export function reelPrompt(b: CreateRequest): string {
   return [
     `Write one reel package for ${b.weekday} ${b.date} at ${b.time} IST.`,
     `Theme: ${b.theme}.`,
+    ...(b.coverGreeting ? [`Cover greeting (on the cover card and the last card): "${b.coverGreeting}"`] : ['No greeting on the cards: this is not a morning post.']),
     b.idea ? `The creator's idea: ${b.idea}` : '',
     b.remakeOf ? `Remake this past winner: same message, fresh words and a fresh visual: "${b.remakeOf}"` : '',
     `Greeting to use in the caption: "${b.greeting}".`,
     `The caption's ask, used exactly once as its own line at the end: "${b.ask}"`,
+    ...writingRules(b),
     '',
     'Caption template (write the body only):',
     b.captionTemplate,
@@ -111,7 +126,7 @@ export function reelPrompt(b: CreateRequest): string {
     'JSON shape:',
     '{"kind":"reel",',
     ' "hooks":[{"line":"40-80 characters, starts with a word","why":"one short reason","formula":"the formula name it uses"}] (3 options, best first, each from a different formula),',
-    ' "cards":[{"from":0,"to":5,"text":"on-screen text"}] (the first card is the cover: hooks[0].line with "Good morning!" under it on a new line, as on 18 of the 19 top reels; on morning posts the last card is "Good morning!" too),',
+    ' "cards":[{"from":0,"to":5,"text":"on-screen text"}] (the first card is the cover: hooks[0].line with the cover greeting under it on a new line, as on 18 of the 19 top reels; on morning posts the last card is the cover greeting too),',
     ' "shotPlan":{"lengthSec":8,"clips":[{"id":"A","look":"what the clip shows"}],"audio":"2 or 3 search words for the Instagram audio library that fit the mood, then the feel in a few words, e.g. soft piano morning · slow, warm, no vocals"} (7 to 10 seconds: watch time is 4 to 6 seconds, so short and loopable wins; 1 clip, at most 2),',
     ' "prompts":[{"clip":"A","prompt":"full video generator prompt from the template"}],',
     ' "negativePrompt":"...",',
@@ -131,6 +146,7 @@ function captionRules(b: CreateRequest): string[] {
     b.remakeOf ? `Remake this past winner: same message, fresh words and a fresh visual: "${b.remakeOf}"` : '',
     `Greeting to use in the caption: "${b.greeting}".`,
     `The caption's ask, used exactly once as its own line at the end: "${b.ask}"`,
+    ...writingRules(b),
     '',
     'Caption template (write the body only):',
     b.captionTemplate,

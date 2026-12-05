@@ -123,6 +123,14 @@ async function draftOnce(items: { id: string; text: string; username: string; po
 }
 
 /** Posts the reply on Instagram. Only ever called from your tap on Send. */
+/** A warm comment for a bigger page's post; you copy it and post it yourself. */
+export async function draftEngageComment(page: string, caption: string, voice: string): Promise<string> {
+  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'engage', page, caption: caption || undefined, voice }) });
+  const body = await res.json().catch(() => ({ error: serverError(res.status) }));
+  if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
+  return body.comment as string;
+}
+
 export async function sendReply(commentId: string, message: string): Promise<void> {
   const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'reply', commentId, message }) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));

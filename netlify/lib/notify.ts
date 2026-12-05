@@ -112,7 +112,8 @@ export function messagesFor(
     if (d.slot && p && !p.storyDone && (p.status === 'posted' || p.status === 'ready')) {
       const tier = p.storyTier ?? (d.slot.sticker ? 'normal' : 'minimum');
       const sticker = d.slot.sticker ? `${STICKER[d.slot.sticker]} sticker: "${d.slot.stickerText}"` : 'a Poll or Question sticker';
-      const body = tier === 'minimum' ? 'One tap: share the post to your story.' : `Then add the ${sticker}${tier === 'bonus' ? ', and one extra frame' : ''}.`;
+      const evening = tier !== 'minimum' && d.slot.sticker === 'addyours' ? ' Tonight, reshare 2 or 3 of the answers.' : '';
+      const body = tier === 'minimum' ? 'One tap: share the post to your story.' : `Then add the ${sticker}${tier === 'bonus' ? ', and one extra frame' : ''}.${evening}`;
       out.push({ title: `Reshare today's ${p.format} to your story`, body, url: p.permalink?.startsWith('https://') ? p.permalink : '/?tab=plan', tag: 'story' });
     }
   }

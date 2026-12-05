@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { serverDb } from '../lib/db';
 import { authError, json } from '../lib/http';
 import { loadComments, loadSkips, postReply } from '../lib/comments';
-import { draftReplies } from '../lib/drafts';
+import { draftEngage, draftReplies } from '../lib/drafts';
 import { isPermissionError } from '../lib/instagram';
 
 /**
@@ -17,6 +17,7 @@ const Draft = z.object({
   voice: z.string().max(12000),
   items: z.array(z.object({ id: z.string(), text: z.string().max(2200), username: z.string().max(60), post: z.string().max(300).optional() })).min(1).max(30),
 });
+const Engage = z.object({ action: z.literal('engage'), page: z.string().regex(/^[\w.]{1,30}$/), caption: z.string().max(2200).optional(), voice: z.string().max(12000) });
 const Reply = z.object({ action: z.literal('reply'), commentId: z.string().regex(/^\d+$/), message: z.string().trim().min(1).max(2200) });
 
 export default async (req: Request): Promise<Response> => {
@@ -41,6 +42,17 @@ export default async (req: Request): Promise<Response> => {
     } catch (e) {
       const msg = (e as Error).message;
       return json({ error: isPermissionError(msg) ? 'Your Instagram token needs the comments permission to reply.' : msg }, 502);
+    }
+  }
+
+  const engage = Engage.safeParse(body);
+  if (engage.success) {
+    const k = process.env.GEMINI_API_KEY;
+    if (!k) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
+    try {
+      return json({ comment: await draftEngage(k, engage.data.voice, engage.data.page, engage.data.caption) });
+    } catch (e) {
+      return json({ error: (e as Error).message }, 502);
     }
   }
 

@@ -6,6 +6,7 @@ import { winningInsights } from './analytics';
 import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './week';
 import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
+import { creativeFor, sendToAsk } from './creative';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
 
@@ -97,6 +98,8 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
   const slot = planSlot(date, settings);
   const fest = festivalOn(date);
   const recent = posts.filter((p) => !p.deleted_at && p.firstLine).map((p) => p.firstLine!);
+  const time = slot?.time ?? '07:00';
+  const c = creativeFor(date, { ask, morning: time < '12:00', format });
   return {
     format,
     date,
@@ -108,7 +111,12 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     hashtags: hashtagsFor(date, settings),
     idea: idea || (fest ? fest.idea : undefined),
     remakeOf: remakeOf || undefined,
-    ask: askLine(settings, ask, date),
+    ask: c.sendTo ? sendToAsk(c.sendTo) : askLine(settings, ask, date),
+    sendTo: c.sendTo,
+    captionStyle: c.captionStyle,
+    lightMood: c.lightMood,
+    coverGreeting: c.coverGreeting,
+    hindiLine: !!fest && format !== 'story',
     voice: settings.voice,
     captionTemplate: settings.captionTemplate,
     signOff: settings.signOff,

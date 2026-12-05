@@ -27,6 +27,16 @@ export const CreateRequest = z.object({
   scene: z.string().max(200).optional(),
   /** What recent posts showed, so the visual doesn't repeat them. */
   recentLooks: z.array(z.string().max(200)).max(20).optional(),
+  /** Written for the reader to send to this person ("your mom"). */
+  sendTo: z.string().max(80).optional(),
+  /** Now and then a two-line moment instead of an explanation. */
+  captionStyle: z.enum(['standard', 'micro-story']).optional(),
+  /** The light and colour for this post (rotates; the rest of the house look stays). */
+  lightMood: z.string().max(120).optional(),
+  /** The greeting on the cover card of a morning post. */
+  coverGreeting: z.string().max(40).optional(),
+  /** Festival posts add one short line in Hindi. */
+  hindiLine: z.boolean().optional(),
   /** Plain sentences from Numbers about what has beaten the usual lately. */
   insights: z.array(z.string().max(200)).max(6).optional(),
   promptTemplate: z.string().max(3000),

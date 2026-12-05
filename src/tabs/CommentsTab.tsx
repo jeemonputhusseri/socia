@@ -5,6 +5,7 @@ import type { Settings } from '../settings';
 import { canCallServer } from '../api';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
+import { EngageSection } from '../components/EngageSection';
 import { draftReplies, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
@@ -233,6 +234,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           ))}
         </>
       )}
+      <EngageSection settings={settings} />
     </div>
   );
 }
