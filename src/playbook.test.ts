@@ -238,3 +238,14 @@ describe('daily outbound comments', () => {
     expect(dropQuestions('This line feels like a warm hug 🌸 How do you find these?')).toBe('This line feels like a warm hug 🌸');
   });
 });
+
+describe('festival visuals', () => {
+  it('uses the festival’s own scene, not the Diwali one, and keeps light words out of the template', async () => {
+    const { buildRequest } = await import('./brief');
+    const { defaultSettings } = await import('./settings');
+    const xmas = buildRequest({ format: 'reel', date: '2026-12-25', settings: defaultSettings, posts: [], ask: 'send' });
+    expect(xmas.scene).toMatch(/fairy/);
+    expect(xmas.scene).not.toMatch(/diya|marigold/);
+    expect(defaultSettings.promptTemplate).not.toMatch(/golden/);
+  });
+});
