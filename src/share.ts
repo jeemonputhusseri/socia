@@ -1,5 +1,5 @@
 import { addIdea } from './ideas';
-import { addImageIdea } from './components/IdeaBank';
+import { addImageIdea, addLinkIdea } from './components/IdeaBank';
 
 /**
  * Picks up something shared to Socia from another app (the service worker kept it), and turns it
@@ -29,14 +29,14 @@ export async function takeShared(): Promise<string | null> {
     }
   }
   if (!all) return null;
-  await addIdea({
-    text: words || 'A link you saved (open it, then add a note on what you liked)',
-    link,
-    source: 'share',
-  });
-  return link && /instagram\.com/.test(link)
-    ? 'Saved the link to your idea bank. Instagram doesn’t let apps read other posts, so share a screenshot to capture the words.'
-    : 'Saved to your idea bank.';
+  if (!link) {
+    await addIdea({ text: words, source: 'share' });
+    return 'Saved to your idea bank.';
+  }
+  const { read } = await addLinkIdea(link, words);
+  return read
+    ? 'Saved to your idea bank: Socia read the post’s caption and picture.'
+    : 'Saved the link to your idea bank. Socia couldn’t read this one, so open it and tap Add note, or share a screenshot instead.';
 }
 
 /** True when this page was opened by Share → Socia. */

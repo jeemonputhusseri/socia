@@ -1,41 +1,58 @@
 import { z } from 'zod';
 import { authError, json } from '../lib/http';
 import { geminiJson } from '../lib/gemini';
+import { fetchPreview } from '../lib/linkPreview';
 
 /**
- * POST /api/idea {image: data URL, note?}: Gemini looks at an image for the idea bank and says
- * what is in it: any quote word for word, the idea it could become, and the visual. The image is
- * not stored anywhere; only the words come back.
+ * POST /api/idea, for the idea bank. Gemini says what is in it: any quote word for word, the
+ * idea it could become, and the visual. Nothing is stored here; only the words come back.
+ *   {image: data URL, note?}  an image you added or shared
+ *   {link, note?}             a public link: its preview (for Instagram, the caption and picture)
  */
-const Body = z.object({
+const FromImage = z.object({
   image: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(4_000_000),
   note: z.string().max(500).optional(),
 });
+const FromLink = z.object({ link: z.string().url().max(2000), note: z.string().max(500).optional() });
 const Out = z.object({ quote: z.string().default(''), idea: z.string(), visual: z.string().default('') });
+
+const SYSTEM = [
+  'You help @life.is.beautiful_._, a calm, faceless good-morning quote page, keep an idea bank.',
+  'You get an image, a post caption, or both. If there is a quote or other text, copy it word for word into "quote" (empty if none).',
+  'Then write "idea": one sentence on the post it could inspire for this page (the feeling and the angle; never copy someone else’s post).',
+  'And "visual": the subject, setting, light and colours in a few words (empty if there is no image).',
+  'Return only JSON: {"quote":"...","idea":"...","visual":"..."}',
+].join('\n');
+
+async function ask(key: string, user: string, image?: { mime: string; data: string }) {
+  const text = await geminiJson(key, SYSTEM, user, { fast: true, budgetMs: 18000, image });
+  const out = Out.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));
+  if (!out.success) throw new Error('Gemini could not read this. Try another, or type the idea.');
+  return out.data;
+}
 
 export default async (req: Request): Promise<Response> => {
   const denied = await authError(req);
   if (denied) return denied;
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
-  const body = Body.safeParse(await req.json().catch(() => null));
-  if (!body.success) return json({ error: 'Send one image (JPEG, PNG or WebP).' }, 400);
+  const raw = await req.json().catch(() => null);
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
+  const note = (raw as { note?: string } | null)?.note;
+  const noteLine = note ? `The creator's note: ${note}` : 'No note.';
 
-  const [, mime, data] = /^data:(image\/[a-z]+);base64,(.*)$/s.exec(body.data.image)!;
-  const system = [
-    'You help @life.is.beautiful_._, a calm, faceless good-morning quote page, keep an idea bank.',
-    'Look at the image. If it contains a quote or other text, copy it word for word into "quote" (empty if none).',
-    'Then write "idea": one sentence on the post it could inspire for this page (the feeling and the angle; never copy someone else’s post).',
-    'And "visual": the subject, setting, light and colours in a few words.',
-    'Return only JSON: {"quote":"...","idea":"...","visual":"..."}',
-  ].join('\n');
-  const user = body.data.note ? `The creator's note: ${body.data.note}` : 'No note.';
   try {
-    const text = await geminiJson(key, system, user, { fast: true, budgetMs: 20000, image: { mime, data } });
-    const out = Out.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));
-    if (!out.success) return json({ error: 'Gemini could not read this image. Try another, or type the idea.' }, 502);
-    return json(out.data);
+    const img = FromImage.safeParse(raw);
+    if (img.success) {
+      const [, mime, data] = /^data:(image\/[a-z]+);base64,(.*)$/s.exec(img.data.image)!;
+      return json(await ask(key, noteLine, { mime, data }));
+    }
+    const link = FromLink.safeParse(raw);
+    if (!link.success) return json({ error: 'Send an image or a link.' }, 400);
+    const p = await fetchPreview(link.data.link);
+    if (!p) return json({ readable: false, error: 'This link has no public preview Socia can read. Open it and add a note.' }, 200);
+    const out = await ask(key, [`Post caption: ${p.caption || p.description || p.title}`, `Title: ${p.title}`, noteLine].join('\n'), p.image);
+    return json({ ...out, readable: true, thumb: p.image ? `data:${p.image.mime};base64,${p.image.data}` : undefined });
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }
