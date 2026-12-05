@@ -1,5 +1,6 @@
 import type { CreateResponse } from '../contracts';
-import { Music } from 'lucide-react';
+import { ExternalLink, Music } from 'lucide-react';
+import { stockLinks, type StockKind } from '../stock';
 import { Badge, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
 import { checkCards } from '../cards';
@@ -164,7 +165,7 @@ export function PackageView({
       {/* The technical part, folded: open it when you're in the video or photo tool. */}
       <details className="fade-in rounded-2xl border border-line bg-card px-4 py-3">
         <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">
-          {pkg.kind === 'reel' ? 'Video prompts' : 'Prompt extras'} · negative prompt · stock footage
+          {pkg.kind === 'reel' ? 'AI video prompts' : 'Prompt extras'} · negative prompt
         </summary>
         <div className="flex flex-col gap-3 pt-3">
           {pkg.kind === 'reel' &&
@@ -184,9 +185,10 @@ export function PackageView({
             </div>
             <p className="m-0 text-[13px] text-ink-soft">{pkg.negativePrompt}</p>
           </div>
-          <p className="m-0 text-xs text-muted">Free stock footage search (Pexels): {pkg.pexels.join(' · ')}</p>
         </div>
       </details>
+
+      {pkg.pexels.length > 0 && <StockCard terms={pkg.pexels} kind={pkg.kind === 'reel' ? 'video' : 'photo'} />}
 
       {caption !== undefined && (
         <Card>
@@ -207,6 +209,48 @@ export function PackageView({
 
       <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />
     </div>
+  );
+}
+
+/** The other way to get the visual: real footage or photos from free stock sites, with no AI label. */
+function StockCard({ terms, kind }: { terms: string[]; kind: StockKind }) {
+  const video = kind === 'video';
+  return (
+    <Card>
+      <CardHeader title={video ? 'Or use real footage · no AI label' : 'Or use a real photo · no AI label'} />
+      <p className="m-0 text-xs text-muted">
+        Search terms for free stock sites, best match first. Tap a site to open the search.
+      </p>
+      <ul className="m-0 p-0 list-none flex flex-col gap-2">
+        {terms.map((t) => (
+          <li key={t} className="rounded-xl border border-line px-3 py-2 flex flex-wrap items-center gap-2">
+            <span className="flex-1 min-w-[8rem] text-sm font-medium">{t}</span>
+            <span className="flex items-center gap-1.5">
+              {stockLinks(t, kind).map((l) => (
+                <a
+                  key={l.site}
+                  href={l.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Search ${l.site} for ${t}`}
+                  className="inline-flex items-center gap-1 min-h-9 px-2.5 rounded-xl text-xs font-medium border border-line-strong text-ink"
+                >
+                  {l.site}
+                  <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              ))}
+              <CopyButton text={t} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 text-xs text-muted">
+        {video
+          ? 'Pick a vertical clip where something already moves in the first second, 7 to 10 seconds long. Mute its sound, then add the on-screen text and audio as usual.'
+          : 'Pick a portrait photo with a calm, empty area for the text.'}{' '}
+        Pexels and Pixabay are free to use, with no credit needed. Real footage needs no AI label.
+      </p>
+    </Card>
   );
 }
 

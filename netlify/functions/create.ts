@@ -62,8 +62,15 @@ function visualRules(b: CreateRequest): string[] {
     'MOTION: something already moves in the very first second (steam rising, petals drifting, water rippling, leaves swaying, a curtain lifting). Never a still opening frame.',
     ...(b.scene ? [`SUBJECT for this post (build the visual around it; it rotates so no two posts in a row look alike): ${b.scene}.`] : []),
     ...(b.recentLooks?.length ? [`Recent posts showed these. Do not repeat their subject or setting:\n- ${b.recentLooks.join('\n- ')}`] : []),
+    STOCK_RULE,
   ];
 }
+
+/** The real-footage alternative to the AI prompts: what to type into Pexels or Pixabay. */
+const STOCK_RULE =
+  'STOCK SEARCH ("pexels"): 4 or 5 search terms the creator types into Pexels or Pixabay to find REAL footage of this same subject, light and motion instead of generating it. ' +
+  'Each is 2 to 4 plain words, nouns first, the way people search stock sites (e.g. "tea steam window", "white flowers breeze", "sunrise mist field"). ' +
+  'Most specific first; the last one broader, as a fallback. No people. Never use words like cinematic, 4k, aesthetic, AI or vertical.';
 
 /** Per-post writing choices: who it is for, the caption style, and a Hindi line on festivals. */
 function writingRules(b: CreateRequest): string[] {
@@ -130,7 +137,7 @@ export function reelPrompt(b: CreateRequest): string {
     ' "shotPlan":{"lengthSec":8,"clips":[{"id":"A","look":"what the clip shows"}],"audio":"2 or 3 search words for the Instagram audio library that fit the mood, then the feel in a few words, e.g. soft piano morning · slow, warm, no vocals"} (7 to 10 seconds: watch time is 4 to 6 seconds, so short and loopable wins; 1 clip, at most 2),',
     ' "prompts":[{"clip":"A","prompt":"full video generator prompt from the template"}],',
     ' "negativePrompt":"...",',
-    ' "pexels":["3 to 5 search terms for free real footage"],',
+    ' "pexels":["4 or 5 stock search terms for real footage, see STOCK SEARCH"],',
     ' "caption":"body only, blank lines between parts",',
     ' "storyNote":"one line on how to reshare it to Stories"}',
   ]
@@ -182,7 +189,7 @@ function imagePrompt(b: CreateRequest): string {
     ' "placement":"where the text sits and how big, e.g. upper third, centred, large",',
     ' "prompt":"full image generator prompt: 4:5 portrait photo, the subject, light, mood, the empty area for text, no people, no hands, no text",',
     ' "negativePrompt":"...",',
-    ' "pexels":["3 to 5 search terms for a free real photo"],',
+    ' "pexels":["4 or 5 stock search terms for a real photo, see STOCK SEARCH"],',
     ' "caption":"body only, blank lines between parts"}',
   ]
     .filter((l) => l !== undefined)
@@ -206,7 +213,7 @@ function carouselPrompt(b: CreateRequest): string {
     HOOKS_JSON,
     ' "slides":[{"n":1,"imageType":"what the photo shows","text":"the slide text the creator adds","prompt":"full image prompt, 4:5 portrait, the empty area for text, no people, no hands, no text"}] (5 to 7 slides),',
     ' "negativePrompt":"...",',
-    ' "pexels":["3 to 5 search terms for matching free photos"],',
+    ' "pexels":["4 or 5 stock search terms for matching real photos, see STOCK SEARCH"],',
     ' "caption":"body only, blank lines between parts"}',
   ]
     .filter((l) => l !== undefined)
