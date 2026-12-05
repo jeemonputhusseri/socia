@@ -450,6 +450,26 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
 
 const lines = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean);
 const field = 'w-full rounded-xl border border-line bg-ground p-3 text-[13px]';
+
+/**
+ * A one-item-per-line box. It shows exactly what you type (empty lines included, so Enter starts
+ * a new line) and hands the cleaned-up list to `onLines` on every change.
+ */
+function LinesArea({ initial, onLines, rows, placeholder }: { initial: string; onLines: (items: string[]) => void; rows: number; placeholder?: string }) {
+  const [raw, setRaw] = useState(initial);
+  return (
+    <textarea
+      rows={rows}
+      className={field}
+      placeholder={placeholder}
+      value={raw}
+      onChange={(e) => {
+        setRaw(e.target.value);
+        onLines(lines(e.target.value));
+      }}
+    />
+  );
+}
 const select = 'min-h-11 rounded-xl border border-line bg-ground px-3 text-sm';
 
 /** The plan's rules that used to live only in code: ask, image Thursdays, monthly carousel, sign-off, remakes, scenes. */
@@ -500,18 +520,17 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
       </div>
       <label className="flex flex-col gap-1 text-xs text-muted">
         Sign-off (one line each, added under every caption; {'{year}'} becomes the year)
-        <textarea rows={2} className={field} value={draft.signOff.join('\n')} onChange={(e) => setDraft({ ...draft, signOff: lines(e.target.value) })} />
+        <LinesArea rows={2} initial={draft.signOff.join('\n')} onLines={(signOff) => setDraft({ ...draft, signOff })} />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
         Remake bank, in order (one per line: the line | why it won)
-        <textarea
+        <LinesArea
           rows={6}
-          className={field}
-          value={draft.remakeBank.map((r) => `${r.line} | ${r.proof}`).join('\n')}
-          onChange={(e) =>
+          initial={draft.remakeBank.map((r) => `${r.line} | ${r.proof}`).join('\n')}
+          onLines={(items) =>
             setDraft({
               ...draft,
-              remakeBank: lines(e.target.value).map((l) => {
+              remakeBank: items.map((l) => {
                 const [line, ...proof] = l.split('|');
                 return { line: line.trim(), proof: proof.join('|').trim() };
               }),
@@ -521,24 +540,24 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
         Bigger pages to comment on, 5 a day in turn (one username per line)
-        <textarea
+        <LinesArea
           rows={5}
-          className={field}
           placeholder={'pagename_one\npagename_two'}
-          value={(draft.engagePages ?? []).join('\n')}
-          onChange={(e) => setDraft({ ...draft, engagePages: lines(e.target.value).map((l) => l.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/.*$/, '')) })}
+          initial={(draft.engagePages ?? []).join('\n')}
+          onLines={(items) =>
+            setDraft({ ...draft, engagePages: items.map((l) => l.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/.*$/, '')).filter(Boolean) })
+          }
         />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
         Scenes the visuals rotate through (one per line: keyword: scene)
-        <textarea
+        <LinesArea
           rows={8}
-          className={field}
-          value={(draft.sceneBank ?? []).map((s) => `${s.key}: ${s.scene}`).join('\n')}
-          onChange={(e) =>
+          initial={(draft.sceneBank ?? []).map((s) => `${s.key}: ${s.scene}`).join('\n')}
+          onLines={(items) =>
             setDraft({
               ...draft,
-              sceneBank: lines(e.target.value).map((l) => {
+              sceneBank: items.map((l) => {
                 const i = l.indexOf(':');
                 return i > 0 ? { key: l.slice(0, i).trim().toLowerCase(), scene: l.slice(i + 1).trim() } : { key: l.split(' ')[0].toLowerCase(), scene: l };
               }),
