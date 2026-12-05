@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { serverDb } from '../lib/db';
 import { authError, json } from '../lib/http';
 import { loadComments, loadSkips, postReply } from '../lib/comments';
-import { geminiJson } from '../lib/gemini';
+import { draftReplies } from '../lib/drafts';
 import { isPermissionError } from '../lib/instagram';
 
 /**
@@ -18,7 +18,6 @@ const Draft = z.object({
   items: z.array(z.object({ id: z.string(), text: z.string().max(2200), username: z.string().max(60), post: z.string().max(300).optional() })).min(1).max(30),
 });
 const Reply = z.object({ action: z.literal('reply'), commentId: z.string().regex(/^\d+$/), message: z.string().trim().min(1).max(2200) });
-const DraftOut = z.object({ drafts: z.array(z.object({ id: z.string(), reply: z.string() })) });
 
 export default async (req: Request): Promise<Response> => {
   const denied = await authError(req);
@@ -53,26 +52,8 @@ export default async (req: Request): Promise<Response> => {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
 
-  const system = [
-    'You reply to comments for @life.is.beautiful_._, a faceless good-morning quote page, as the page itself.',
-    'VOICE RULES:',
-    draft.data.voice,
-    '',
-    'Reply rules (from the page playbook):',
-    '- Warm and short: one or two short sentences, under 25 words.',
-    '- Reply to what they actually said. If they only sent emoji or "good morning", greet them back warmly.',
-    '- About half the replies end with a small, easy question back (coffee or tea, what made them smile), never the same one twice in a row.',
-    '- Reply in the language the commenter used if it is not English.',
-    '- At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes. No hashtags. No links.',
-    '- Never bait ("comment YES", "tag 3 friends"), never sell, never argue. If a comment is rude or spam, reply with an empty string.',
-    'Return only JSON: {"drafts":[{"id":"the comment id","reply":"..."}]}',
-  ].join('\n');
-  const user = draft.data.items.map((i) => `id ${i.id} · @${i.username}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`).join('\n');
-
   try {
-    const parsed = DraftOut.safeParse(JSON.parse(await geminiJson(key, system, user, { fast: true, budgetMs: 15000 })));
-    if (!parsed.success) return json({ error: 'The AI drafts came back in the wrong shape. Try again.' }, 502);
-    return json(parsed.data);
+    return json({ drafts: await draftReplies(key, draft.data.voice, draft.data.items) });
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }

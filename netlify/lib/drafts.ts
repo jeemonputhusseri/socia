@@ -1,0 +1,67 @@
+import { geminiJson } from './gemini';
+
+export interface DraftItem {
+  id: string;
+  text: string;
+  username: string;
+  post?: string;
+}
+
+function systemPrompt(voice: string): string {
+  return [
+    'You reply to comments for @life.is.beautiful_._, a faceless good-morning quote page, as the page itself.',
+    'VOICE RULES:',
+    voice,
+    '',
+    'Reply rules (from the page playbook):',
+    '- Warm and short: one or two short sentences, under 25 words.',
+    '- Reply to what they actually said. If they only sent emoji or "good morning", greet them back warmly.',
+    '- About half the replies end with a small, easy question back (coffee or tea, what made them smile), never the same one twice in a row.',
+    '- Reply in the language the commenter used if it is not English.',
+    '- At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes. No hashtags. No links.',
+    '- Never bait ("comment YES", "tag 3 friends"), never sell, never argue. If a comment is rude or spam, reply with an empty string.',
+    'Return only JSON: {"drafts":[{"id":"the comment id","reply":"..."}]}',
+  ].join('\n');
+}
+
+/** Gemini drafts one reply per comment; returns { id, reply } for each comment it answered. */
+export async function draftReplies(key: string, voice: string, items: DraftItem[]): Promise<{ id: string; reply: string }[]> {
+  const user = items.map((i) => `id ${i.id} · @${i.username}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`).join('\n');
+  const text = await geminiJson(key, systemPrompt(voice), user, { fast: true, budgetMs: 15000 });
+  const out = readDrafts(text, items);
+  if (!out) throw new Error('The AI drafts came back in the wrong shape. Try again.');
+  return out;
+}
+
+/**
+ * Pure: reads Gemini's answer in any of the shapes it tends to use ({drafts:[...]}, a bare list,
+ * {replies:[...]}, an {id: reply} map, a list of strings in order) and matches it to the comments.
+ */
+export function readDrafts(text: string, items: DraftItem[]): { id: string; reply: string }[] | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  } catch {
+    return null;
+  }
+  const obj = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  const list = Array.isArray(v) ? v : obj ? (Object.values(obj).find(Array.isArray) as unknown[] | undefined) : undefined;
+  const ids = new Set(items.map((i) => i.id));
+  const pick = (r: Record<string, unknown>) => String(r.reply ?? r.text ?? r.draft ?? r.message ?? '');
+  if (list) {
+    const out = list.map((r, n) => {
+      if (typeof r === 'string') return { id: items[n]?.id ?? '', reply: r };
+      const rec = (r ?? {}) as Record<string, unknown>;
+      const id = String(rec.id ?? rec.comment_id ?? rec.commentId ?? '');
+      return { id: ids.has(id) ? id : (items[n]?.id ?? ''), reply: pick(rec) };
+    });
+    return out.filter((d) => d.id && ids.has(d.id));
+  }
+  if (obj && Object.keys(obj).some((k) => ids.has(k))) {
+    return Object.entries(obj)
+      .filter(([k]) => ids.has(k))
+      .map(([id, r]) => ({ id, reply: typeof r === 'string' ? r : pick((r ?? {}) as Record<string, unknown>) }));
+  }
+  if (obj && items.length === 1 && (obj.reply || obj.text)) return [{ id: items[0].id, reply: pick(obj) }];
+  return null;
+}
