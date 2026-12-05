@@ -58,7 +58,7 @@ export const config = { path: '/api/create' };
 function visualRules(b: CreateRequest): string[] {
   return [
     `HOUSE LOOK (the same on every post, so people recognise the page): ${HOUSE_LOOK}`,
-    ...(b.lightMood ? [`LIGHT AND COLOUR for this post (they rotate so the feed doesn't look the same every day; use this instead of any light or colour words in the template): ${b.lightMood}.`] : []),
+    ...(b.lightMood ? [`LIGHT AND COLOUR for this post (they rotate so the feed doesn't look the same every day; this replaces any light or colour words in the template, and never write "golden" unless this says so): ${b.lightMood}.`] : []),
     'MOTION: something already moves in the very first second (steam rising, petals drifting, water rippling, leaves swaying, a curtain lifting). Never a still opening frame.',
     ...(b.scene ? [`SUBJECT for this post (build the visual around it; it rotates so no two posts in a row look alike): ${b.scene}.`] : []),
     ...(b.recentLooks?.length ? [`Recent posts showed these. Do not repeat their subject or setting:\n- ${b.recentLooks.join('\n- ')}`] : []),

@@ -55,10 +55,12 @@ export default function App() {
 
   // One-time updates for older saved settings. 2: Send becomes the default ask.
   // 3: the three-line sign-off becomes one line (only if it was never edited).
+  // 4: the video template stops saying "golden sunlight", so the light can rotate.
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 3) return;
-    const next = { ...settings, settingsVersion: 3 };
+    if (!settings || v >= 4) return;
+    const next = { ...settings, settingsVersion: 4 };
+    next.promptTemplate = next.promptTemplate.replace('Soft golden sunlight {light detail}.', 'Soft morning light: {light and colour for this post}.');
     if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
     if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
     void saveSettings(next);

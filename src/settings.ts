@@ -134,7 +134,7 @@ export const defaultSettings: Settings = {
   bannedEmoji: ['✨', '🔥', '🚀', '💡', '🎯'],
   stockPhrases: ['delve', 'tapestry', 'embark', 'testament to', 'in today\'s fast-paced', 'unlock', 'elevate', 'game-changer', 'real ones', 'hits different', 'navigate the'],
   promptTemplate:
-    'Vertical 9:16 video, 8 seconds. {Subject} {setting}, early morning. Soft golden sunlight {light detail}. {One gentle motion}. Very slow, smooth camera {push-in / drift}. Calm, peaceful, warm {weekday} morning mood. Shallow depth of field, cinematic, natural colours. The upper third of the frame is soft, out-of-focus light with empty space. No people, no hands, no text, no letters, no logos, no watermark.',
+    'Vertical 9:16 video, 8 seconds. {Subject} {setting}, early morning. Soft morning light: {light and colour for this post}. {One gentle motion}. Very slow, smooth camera {push-in / drift}. Calm, peaceful, warm {weekday} morning mood. Shallow depth of field, cinematic, natural colours. The upper third of the frame is soft, out-of-focus light with empty space. No people, no hands, no text, no letters, no logos, no watermark.',
   negativePrompt:
     'text, words, letters, captions, subtitles, logo, watermark, signature, people, hands, faces, fast motion, shaky camera, oversaturated, cartoon',
   limits: { firstLineMin: 40, firstLineMax: 80, emojiMin: 2, emojiMax: 6, variationMin: 0.55 },
