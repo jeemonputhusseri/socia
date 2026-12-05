@@ -14,15 +14,25 @@ the text is added in an editor, and only then is it posted on Instagram. Goal: a
 - The audio is still added in Instagram (the package says what to search for).
 - Done when: from a saved package, one tap gives a reel file that can be posted as it is.
 
-## 2. Post from Socia
+## 2. Post from Socia (images and carousels first; updated 2026-12-05)
 
-- Needs the Meta permission `instagram_business_content_publish` and a new `IG_TOKEN`.
-- The video needs a public address while Instagram fetches it: store it briefly in Supabase Storage
-  (free tier) and delete it after posting.
-- Publish only on your tap ("Post now" or "Post at 7:00"); never automatically.
-- When it posts, the day is marked Posted straight away, with the Instagram link.
-- Caption, hashtags and cover come from the package; Trial reel for remakes, if the API allows it.
-- Done when: a Ready reel posts from Socia and shows as Posted on Plan.
+Why this order: posting through the API most likely reaches the same people as posting by hand,
+but the API can't use Instagram's music library (only Meta-cleared royalty-free or original sounds).
+Trending audio matters for reels, so reels keep going through Instagram's own scheduler for now.
+
+- Phase A, images and carousels: one tap in Socia ("Post now" or "Post at 7:00"), never automatic.
+  - Needs the Meta permission `instagram_business_content_publish` and a new `IG_TOKEN`.
+  - The image files need a public address while Instagram fetches them: store them briefly in
+    Supabase Storage (free tier) and delete them after posting.
+  - Caption, hashtags and the collab invite (if any) come from the package; the day is marked Posted
+    straight away, with the Instagram link.
+  - Done when: a Ready image or carousel posts from Socia and shows as Posted on Plan.
+- Meanwhile, reels: Socia's "Before you post" checklist says to schedule them in the Instagram app
+  the night before (Create reel, Advanced settings, Schedule), keeping the music library, AI label
+  and stickers.
+- Phase B, reels, later: only with royalty-free sounds through Meta's Instagram Audio API, or music
+  built into the video by the reel maker (item 1). Trial reels are supported by the API (late 2025).
+- API limits to respect: about 100 API posts per 24 hours; reels up to 90 seconds.
 
 ## 3. A named weekly series (added 2026-12-05)
 
