@@ -67,6 +67,9 @@ export function rememberModel(model: string): void {
   resolved = model;
 }
 
+/** The model that gave the last successful answer in this warm function (for logs and checks). */
+export let lastModel = '';
+
 /** Gemini answered "busy" (overloaded or rate-limited) rather than "no such model". */
 const BUSY = new Set([429, 500, 503]);
 /** Status used here for a call we gave up on because time ran out. */
@@ -168,6 +171,7 @@ export async function geminiJson(key: string, system: string, user: string, opts
       throw new Error(`Gemini is busy right now (Google's servers are overloaded; tried ${tried.length} model${tried.length > 1 ? 's' : ''}). Try again in a minute.`);
     throw new Error(`Gemini returned ${res.status}.${reason ? ` Google says: ${reason.slice(0, 220)}` : ''}`);
   }
+  lastModel = tried[tried.length - 1];
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defaultSettings } from '../../src/settings';
-import { geminiJson } from '../lib/gemini';
+import { geminiJson, lastModel } from '../lib/gemini';
 import { readDrafts } from '../lib/drafts';
 
 /** TEMPORARY (5 Dec 2026): why reply drafts fail. Sample comments only; delete after. */
@@ -26,7 +26,7 @@ export default async (req: Request): Promise<Response> => {
       let oldOk = false;
       try { oldOk = Old.safeParse(JSON.parse(text)).success; } catch { oldOk = false; }
       const now = readDrafts(text, items);
-      runs.push(`${((Date.now() - t) / 1000).toFixed(1)}s old:${oldOk ? 'ok' : 'WRONG SHAPE'} new:${now ? now.length + ' drafts' : 'FAIL'} raw:${text.slice(0, 90).replace(/\s+/g, ' ')}`);
+      runs.push(`${lastModel} ${((Date.now() - t) / 1000).toFixed(1)}s old:${oldOk ? 'ok' : 'WRONG SHAPE'} new:${now ? now.length + ' drafts' : 'FAIL'} raw:${text.slice(0, 90).replace(/\s+/g, ' ')}`);
     } catch (e) {
       runs.push(`${((Date.now() - t) / 1000).toFixed(1)}s ERROR ${(e as Error).message.slice(0, 120)}`);
     }
