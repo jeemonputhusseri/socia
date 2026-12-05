@@ -384,7 +384,21 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
         </Button>
       </div>
 
-      <Section title="Your page" hint="Voice, posting days and themes, hashtags">
+      <Section title="Your page" hint="Page name, voice, posting days and themes, hashtags">
+        <Card>
+          <CardHeader title="Page" />
+          <label htmlFor="page-name" className="text-xs text-muted">
+            Instagram handle, shown at the top of every screen
+          </label>
+          <input
+            id="page-name"
+            value={draft.pageName ?? ''}
+            placeholder="yourpage"
+            onChange={(e) => setDraft({ ...draft, pageName: e.target.value.replace(/^@/, '').trim() })}
+            className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm"
+          />
+        </Card>
+
         <Card>
           <CardHeader title="Voice" />
           <label htmlFor="voice" className="text-xs text-muted">

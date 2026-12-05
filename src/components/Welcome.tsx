@@ -18,12 +18,13 @@ export function Welcome({ settings, onDone }: { settings: Settings; onDone: () =
   const [days, setDays] = useState<Set<number>>(new Set(settings.slots.map((s) => s.weekday)));
   const [time, setTime] = useState(settings.slots[0]?.time ?? '07:00');
   const [voice, setVoice] = useState(settings.voice);
+  const [page, setPage] = useState(settings.pageName ?? '');
 
   async function finish() {
     const slots: Slot[] = ORDER.filter((d) => days.has(d)).map(
       (d) => settings.slots.find((s) => s.weekday === d) ? { ...settings.slots.find((s) => s.weekday === d)!, time } : { weekday: d, time, theme: 'Calm morning', set: 'sat' },
     );
-    await saveSettings({ ...settings, slots, voice, onboarded: true });
+    await saveSettings({ ...settings, slots, voice, pageName: page.replace(/^@/, '').trim() || settings.pageName, onboarded: true });
     toast('All set. Your week is ready on Plan.');
     onDone();
   }
@@ -104,7 +105,11 @@ export function Welcome({ settings, onDone }: { settings: Settings; onDone: () =
 
       {step === 2 && (
         <div className="flex flex-col gap-3 fade-in">
-          <h1 className="m-0 font-display text-2xl font-semibold leading-tight">How does your page sound?</h1>
+          <h1 className="m-0 font-display text-2xl font-semibold leading-tight">Your page and how it sounds</h1>
+          <label className="flex flex-col gap-1 text-sm">
+            Instagram handle
+            <input value={page} placeholder="@yourpage" onChange={(e) => setPage(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3" />
+          </label>
           <p className="m-0 text-sm text-ink-soft">A few lines on your audience and tone. Every caption and reply follows it.</p>
           <label className="sr-only" htmlFor="welcome-voice">
             Your voice

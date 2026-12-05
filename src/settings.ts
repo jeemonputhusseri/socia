@@ -26,6 +26,8 @@ export interface Settings {
   monthlyCarousel: { enabled: boolean; weekday: number };
   /** Bigger pages in your niche to leave a warm comment on, 5 a day in rotation (usernames). */
   engagePages?: string[];
+  /** The Instagram handle this Socia manages, shown in the header (without @). */
+  pageName?: string;
   /** The idea bank (see ideas.ts); merged idea by idea when settings sync. */
   ideas?: Idea[];
   /** One-time profile jobs ticked off on Plan. */
@@ -114,6 +116,7 @@ export const defaultSettings: Settings = {
   ],
   imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 2 },
   monthlyCarousel: { enabled: true, weekday: 6 },
+  pageName: 'life.is.beautiful_._',
   sceneBank: SCENE_BANK,
   asks: {
     send: 'Send this to someone you want to say good morning to 🤍',

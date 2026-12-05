@@ -79,9 +79,9 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
         manifest: {
-          name: 'Socia',
+          name: 'Socia · Instagram manager',
           short_name: 'Socia',
-          description: 'Plan, write, check and log posts for @life.is.beautiful_._',
+          description: 'Socia, your Instagram manager: plan, write, check, reply and learn what works.',
           theme_color: '#0d1117',
           background_color: '#0d1117',
           display: 'standalone',

@@ -125,7 +125,7 @@ export default function App() {
             <Logo size={40} />
             <div>
               <h1 className="m-0 font-display text-2xl font-semibold">Socia</h1>
-              <p className="m-0 text-xs text-muted">JP Labs · private app</p>
+              <p className="m-0 text-xs text-muted">Instagram manager · JP Labs</p>
             </div>
           </div>
           <AccountCard />
@@ -153,7 +153,13 @@ export default function App() {
       <header className="sticky top-0 z-10 bg-ground/95 backdrop-blur border-b border-line">
         <div className="mx-auto max-w-xl flex items-center gap-3 px-4 py-3">
           <Logo size={32} />
-          <h1 className="m-0 flex-1 font-display text-xl font-semibold">{title}</h1>
+          {/* Which page this is, then where you are in it. */}
+          <div className="flex-1 min-w-0">
+            <div className="text-xs font-semibold text-accent truncate">
+              {settings.pageName ? `@${settings.pageName.replace(/^@/, '')}` : 'Socia · Instagram manager'}
+            </div>
+            <h1 className="m-0 font-display text-xl font-semibold leading-tight truncate">{title}</h1>
+          </div>
           <button
             type="button"
             aria-label="Settings"
