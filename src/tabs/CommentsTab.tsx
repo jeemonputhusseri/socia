@@ -8,6 +8,7 @@ import { PullIndicator } from '../components/PullIndicator';
 import { EngageSection } from '../components/EngageSection';
 import { Thumb } from '../components/Thumb';
 import { toast } from '../toast';
+import { Swipe } from '../components/Swipe';
 import { draftReplies, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
@@ -128,7 +129,8 @@ export function CommentsTab({ settings }: { settings: Settings }) {
 
   /** One comment: who and when, what they said, the reply box, Send and Skip. */
   const item = (c: WaitingComment, p: PostComments) => (
-    <div key={c.id} className="rounded-xl border border-line bg-card p-3 flex flex-col gap-2">
+    <Swipe key={c.id} label="Skip" onSwipe={() => void skipComment(c).then(() => toast('Skipped'))}>
+    <div className="rounded-xl border border-line bg-card p-3 flex flex-col gap-2">
       <div className="text-xs text-muted">
         {c.username ? `@${c.username}` : 'Someone'} · {ago(c.timestamp)}
         {c.likeCount ? ` · ${c.likeCount} ♥` : ''}
@@ -168,6 +170,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
       </div>
       <ReplyInInstagram text={drafts[c.id] ?? ''} href={commentLink(p.permalink, c.id)} />
     </div>
+    </Swipe>
   );
 
   const postHeader = (p: PostComments) => (

@@ -50,6 +50,8 @@ export interface Settings {
   askMode: 'alternate' | 'send' | 'save';
   /** Bumped when a one-time settings update runs (2: Send became the default ask). */
   settingsVersion?: number;
+  /** true once the first-run setup is done or skipped; false to show it again. */
+  onboarded?: boolean;
   /** The Sunday whose 2-week review was last finished, or null. */
   lastReview: string | null;
   /** Proven past winners to remake, in order, one a week (the playbook's remake bank). */

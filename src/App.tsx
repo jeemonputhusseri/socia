@@ -17,6 +17,8 @@ import { AccountCard, SettingsSheet } from './SettingsSheet';
 import { takeShared, wasShared } from './share';
 import { loadThumbs } from './thumbs';
 import { Toasts } from './toast';
+import { Welcome } from './components/Welcome';
+import { Logo } from './components/Logo';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -49,6 +51,8 @@ export default function App() {
   const [target, setTarget] = useState<{ date?: string; remakeOf?: string; format?: 'story' } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useLiveQuery(getSettings, []);
+  // Whether settings were ever saved on this device (or synced to it): a brand-new setup has none.
+  const storedSettings = useLiveQuery(async () => !!(await db.settings.get('main')), [], undefined);
   const waiting = useComments().data?.totals.waiting ?? 0;
   const posts = useLiveQuery(() => db.posts.toArray(), []);
 
@@ -118,9 +122,7 @@ export default function App() {
       <div className="min-h-dvh flex flex-col items-center justify-center px-4 py-10">
         <div className="w-full max-w-sm flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-socia text-ground text-lg font-bold flex items-center justify-center" aria-hidden="true">
-              S
-            </span>
+            <Logo size={40} />
             <div>
               <h1 className="m-0 font-display text-2xl font-semibold">Socia</h1>
               <p className="m-0 text-xs text-muted">JP Labs · private app</p>
@@ -132,7 +134,17 @@ export default function App() {
     );
   }
 
-  if (!settings || !posts) return <div className="p-6 text-muted">Loading…</div>;
+  if (!settings || !posts || storedSettings === undefined) return <div className="p-6 text-muted">Loading…</div>;
+
+  // First run (nothing saved yet), or "Run setup again" from Settings.
+  if (settings.onboarded === false || (!storedSettings && settings.onboarded !== true)) {
+    return (
+      <>
+        <Welcome settings={settings} onDone={() => setTab('plan')} />
+        <Toasts />
+      </>
+    );
+  }
 
   const title = settingsOpen ? 'Settings' : TABS.find((t) => t.id === tab)!.label;
 
@@ -140,9 +152,7 @@ export default function App() {
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-10 bg-ground/95 backdrop-blur border-b border-line">
         <div className="mx-auto max-w-xl flex items-center gap-3 px-4 py-3">
-          <span className="w-8 h-8 rounded-lg bg-socia text-ground font-bold flex items-center justify-center" aria-hidden="true">
-            S
-          </span>
+          <Logo size={32} />
           <h1 className="m-0 flex-1 font-display text-xl font-semibold">{title}</h1>
           <button
             type="button"

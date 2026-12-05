@@ -51,7 +51,11 @@ export function LogTab({ posts, onRemake }: { posts: Post[]; onRemake: (firstLin
       </div>
 
       {!rows.length ? (
-        <p className="text-sm text-muted">No posts yet.</p>
+        <div className="fade-in rounded-2xl border border-dashed border-line p-6 flex flex-col items-center text-center gap-2">
+          <span className="text-3xl" aria-hidden="true">🌱</span>
+          <div className="font-display font-semibold">Your log starts with your first post</div>
+          <p className="m-0 text-sm text-muted">Posts you write or post on Instagram appear here with their numbers, so you can see what works.</p>
+        </div>
       ) : view === 'list' ? (
         <div className="flex flex-col gap-2">
           {rows.map((p) => (

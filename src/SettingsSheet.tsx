@@ -441,7 +441,14 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
       <Section title="Account and Instagram" hint="Sign-in, sync, the Instagram connection, backup">
         <AccountCard />
         <InstagramCard />
-        <Button onClick={exportAll}>Export backup</Button>
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={exportAll}>
+            Export backup
+          </Button>
+          <Button className="flex-1" onClick={() => void saveSettings({ ...settings, onboarded: false }).then(onClose)}>
+            Run setup again
+          </Button>
+        </div>
       </Section>
 
       <div className="sticky bottom-24 z-20">

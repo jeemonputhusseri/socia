@@ -155,7 +155,7 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
           {unused.map((i) => (
             <IdeaRow key={i.id} idea={i} onUse={onUse} />
           ))}
-          {!unused.length && <li className="text-xs text-muted">No unused ideas. Add one above.</li>}
+          {!unused.length && <li className="text-xs text-muted">🌸 Your idea bank is empty. Save a line, a link or a screenshot whenever something moves you.</li>}
           {used > 0 && <li className="text-[11px] text-muted">{used} used already</li>}
         </ul>
       )}
