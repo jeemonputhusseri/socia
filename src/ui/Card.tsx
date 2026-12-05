@@ -20,7 +20,7 @@ export const cardTones: Record<CardTone, string> = {
 };
 
 export function Card({ children, className = '', tone = 'default' }: { children: ReactNode; className?: string; tone?: CardTone }) {
-  return <section className={`rounded-2xl border p-4 flex flex-col gap-3 ${cardTones[tone]} ${className}`}>{children}</section>;
+  return <section className={`fade-in rounded-2xl border p-4 flex flex-col gap-3 ${cardTones[tone]} ${className}`}>{children}</section>;
 }
 
 export function CardHeader({ title, right, eyebrow }: { title: string; right?: ReactNode; eyebrow?: string }) {

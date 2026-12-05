@@ -7,6 +7,7 @@ import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
 import { EngageSection } from '../components/EngageSection';
 import { Thumb } from '../components/Thumb';
+import { toast } from '../toast';
 import { draftReplies, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
@@ -97,6 +98,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
     try {
       await sendReply(c.id, message);
       setSent((n) => n + 1);
+      toast('Reply posted on Instagram');
     } catch (e) {
       setItemError((x) => ({ ...x, [c.id]: (e as Error).message }));
     } finally {
@@ -160,7 +162,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
             {busy === c.id ? 'Sending…' : 'Send reply'}
           </Button>
         )}
-        <Button className="min-h-9 text-xs" disabled={busy === c.id} onClick={() => void skipComment(c)}>
+        <Button className="min-h-9 text-xs" disabled={busy === c.id} onClick={() => void skipComment(c).then(() => toast('Skipped'))}>
           Skip
         </Button>
       </div>

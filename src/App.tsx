@@ -16,6 +16,7 @@ import { loadComments, REFRESH_MS, useComments } from './comments';
 import { AccountCard, SettingsSheet } from './SettingsSheet';
 import { takeShared, wasShared } from './share';
 import { loadThumbs } from './thumbs';
+import { Toasts } from './toast';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -199,6 +200,7 @@ export default function App() {
         )}
       </main>
 
+      <Toasts />
       <nav aria-label="Socia" className="fixed bottom-0 inset-x-0 border-t border-line bg-nav">
         <div className="mx-auto max-w-xl grid grid-cols-5 px-1.5 pt-1.5 pb-[max(14px,env(safe-area-inset-bottom))]">
           {TABS.map(({ id, label, Icon }) => {

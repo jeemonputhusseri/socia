@@ -15,6 +15,7 @@ import { recapDue, reviewDue } from '../review';
 import { RecapCard } from '../components/RecapCard';
 import { ProfileSetupCard } from '../components/ProfileSetupCard';
 import { Thumb } from '../components/Thumb';
+import { toast } from '../toast';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
 import { syncStats } from '../stats';
@@ -271,7 +272,7 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
                       Open
                     </Button>
                   )}
-                  <Button variant="primary" className="min-h-9 px-3 text-xs" onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
+                  <Button variant="primary" className="min-h-9 px-3 text-xs" onClick={() => void upsertPost({ ...day.post!, status: 'posted' }).then(() => toast('Marked posted'))}>
                     Posted
                   </Button>
                 </>
@@ -287,7 +288,10 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
             label="Story"
             detail={storyText}
             action={
-              <Button className="min-h-9 px-3 text-xs bg-card" aria-pressed={storyDone} onClick={() => saveDay(day, { storyDone: !storyDone })}>
+              <Button className="min-h-9 px-3 text-xs bg-card" aria-pressed={storyDone} onClick={() => {
+                  saveDay(day, { storyDone: !storyDone });
+                  if (!storyDone) toast('Story done');
+                }}>
                 {storyDone ? 'Undo' : 'Done'}
               </Button>
             }
@@ -354,7 +358,7 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
   if (missed) return <Badge>Not posted</Badge>;
   if (unseen)
     return (
-      <Button className={size} onClick={() => upsertPost({ ...day.post!, status: 'posted' })}>
+      <Button className={size} onClick={() => void upsertPost({ ...day.post!, status: 'posted' }).then(() => toast('Marked posted'))}>
         {compact ? 'Posted?' : 'Mark posted'}
       </Button>
     );
@@ -492,7 +496,10 @@ function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreat
   if (tier !== 'minimum' && slot.sticker === 'addyours') steps.push('in the evening, reshare 2 or 3 of the answers you got');
 
   /** The day's post row holds the story choices; make an empty one if nothing is written yet. */
-  const save = (patch: Partial<Post>) => saveDay(day, patch);
+  const save = (patch: Partial<Post>) => {
+    saveDay(day, patch);
+    if (patch.storyDone) toast('Story done');
+  };
 
   return (
     <div className="flex flex-col gap-2 text-xs">

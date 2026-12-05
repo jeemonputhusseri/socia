@@ -10,6 +10,7 @@ import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
 import { IdeaBank } from '../components/IdeaBank';
 import { markUsed } from '../ideas';
+import { toast } from '../toast';
 import { CheckTab } from './CheckTab';
 import { newId, upsertPost, type Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf, yearOf } from '../dates';
@@ -136,6 +137,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       pkg,
     });
     if (fromIdea) await markUsed(fromIdea, date);
+    toast(feed && fails ? 'Saved as an idea: fix the caption to make it Ready' : `Saved to Plan · ${shortLabel(date)}`, feed && fails ? 'warn' : 'good');
     setFromIdea(null);
     setPkg(null);
     setCaption('');

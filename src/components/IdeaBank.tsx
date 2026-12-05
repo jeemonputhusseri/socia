@@ -4,6 +4,7 @@ import type { Settings } from '../settings';
 import { Button, Card, CardHeader } from '../ui';
 import { authHeaders } from '../api';
 import { serverError } from '../api';
+import { toast } from '../toast';
 import { addIdea, deleteIdea, keepThumb, liveIdeas, shrinkImage, thumbFor, unusedIdeas, updateIdea, type Idea } from '../ideas';
 
 /** Gemini reads an image into words; the image itself isn't kept anywhere. */
@@ -82,12 +83,14 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
     setOpen(true);
     if (!link) {
       await addIdea({ text: t, source: 'text' });
+      toast('Saved to your idea bank');
       return;
     }
     setBusy(true);
     setError('');
     const { read } = await addLinkIdea(link);
     setBusy(false);
+    if (read) toast('Read the post and saved it');
     if (!read) setError('This link has no public preview Socia can read. Open it, then tap Add note with what you liked.');
   }
 
@@ -97,6 +100,7 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
     setError('');
     try {
       await addImageIdea(f, text.trim());
+      toast('Image read and saved');
       setText('');
       setOpen(true);
     } catch (e) {

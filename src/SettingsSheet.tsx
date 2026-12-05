@@ -8,6 +8,7 @@ import { canCallServer } from './api';
 import { sendCode, signInWithGoogle, signOut, supabase, useSession, verifyCode } from './supabase';
 import { syncNow, useSync } from './sync';
 import { db, getSettings, saveSettings } from './db';
+import { toast } from './toast';
 import type { DayKey, Settings } from './settings';
 import { WEEKDAYS } from './dates';
 import { compact, pullNow, syncStats, type StatsResponse } from './stats';
@@ -359,6 +360,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
     // Keep what other screens changed while Settings was open (ideas, skipped comments, the checklist).
     const latest = await getSettings();
     await saveSettings({ ...draft, ideas: latest.ideas, commentSkips: latest.commentSkips, profileSetup: latest.profileSetup });
+    toast('Settings saved');
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }
