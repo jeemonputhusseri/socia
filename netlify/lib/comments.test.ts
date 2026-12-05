@@ -90,3 +90,17 @@ describe('reply drafts never ask questions', () => {
     expect(dropQuestions('How lovely?')).toBe('How lovely.');
   });
 });
+
+describe('what goes to Gemini for reply drafts', () => {
+  it('sends the comment words, never the username', async () => {
+    const { vi } = await import('vitest');
+    const gemini = await import('./gemini');
+    const spy = vi.spyOn(gemini, 'geminiJson').mockResolvedValue('{"drafts":[{"id":"1","reply":"Thank you 🤍"}]}');
+    const { draftReplies } = await import('./drafts');
+    await draftReplies('k', 'voice', [{ id: '1', text: 'So lovely', username: 'meera_k' }]);
+    const sent = spy.mock.calls[0][2];
+    expect(sent).toContain('So lovely');
+    expect(sent).not.toContain('meera_k');
+    spy.mockRestore();
+  });
+});

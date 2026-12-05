@@ -17,3 +17,15 @@ describe('reading a shared link', () => {
     expect(allowedLink('not a link')).toBeNull();
   });
 });
+
+describe('Instagram pages are never read', () => {
+  it('spots Instagram, Facebook and Threads links', async () => {
+    const { isMetaSite, fetchPreview } = await import('./linkPreview');
+    expect(isMetaSite('https://www.instagram.com/reel/abc/')).toBe(true);
+    expect(isMetaSite('https://instagr.am/p/abc')).toBe(true);
+    expect(isMetaSite('https://m.facebook.com/x')).toBe(true);
+    expect(isMetaSite('https://www.threads.net/@x')).toBe(true);
+    expect(isMetaSite('https://example.com/instagram.com')).toBe(false);
+    expect(await fetchPreview('https://www.instagram.com/reel/abc/')).toBeNull();
+  });
+});

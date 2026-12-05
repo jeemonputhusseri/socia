@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { authError, json } from '../lib/http';
 import { geminiJson } from '../lib/gemini';
-import { fetchPreview } from '../lib/linkPreview';
+import { fetchPreview, isMetaSite } from '../lib/linkPreview';
 
 /**
  * POST /api/idea, for the idea bank. Gemini says what is in it: any quote word for word, the
  * idea it could become, and the visual. Nothing is stored here; only the words come back.
  *   {image: data URL, note?}  an image you added or shared
- *   {link, note?}             a public link: its preview (for Instagram, the caption and picture)
+ *   {link, note?}             a public web page's link preview (never Instagram or Facebook pages)
  */
 const FromImage = z.object({
   image: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(4_000_000),
@@ -49,6 +49,9 @@ export default async (req: Request): Promise<Response> => {
     }
     const link = FromLink.safeParse(raw);
     if (!link.success) return json({ error: 'Send an image or a link.' }, 400);
+    if (isMetaSite(link.data.link)) {
+      return json({ readable: false, reason: 'instagram', error: 'Instagram doesn’t let apps read its posts. Saved the link; share a screenshot to capture the words.' }, 200);
+    }
     const p = await fetchPreview(link.data.link);
     if (!p) return json({ readable: false, error: 'This link has no public preview Socia can read. Open it and add a note.' }, 200);
     const out = await ask(key, [`Post caption: ${p.caption || p.description || p.title}`, `Title: ${p.title}`, noteLine].join('\n'), p.image);

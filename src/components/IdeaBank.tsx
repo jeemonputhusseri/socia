@@ -20,7 +20,14 @@ async function readImage(dataUrl: string, note: string): Promise<{ quote: string
  * A link becomes an idea: for a public post, Socia reads its preview (the caption and picture)
  * and Gemini turns it into words; otherwise it keeps the link for you to open and note.
  */
+export const isInstagramLink = (link: string) => /^https?:\/\/([a-z0-9-]+\.)*(instagram\.com|instagr\.am|facebook\.com|fb\.com|threads\.net)\//i.test(link);
+
 export async function addLinkIdea(link: string, note = ''): Promise<{ idea: Idea; read: boolean }> {
+  // Instagram doesn't allow apps to read its posts: keep the link; a screenshot captures the words.
+  if (isInstagramLink(link)) {
+    const idea = await addIdea({ text: note || 'An Instagram post you saved: add a screenshot to capture its words, or tap Add note', link, source: 'share' });
+    return { idea, read: false };
+  }
   try {
     const res = await fetch('/api/idea', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ link, note: note || undefined }) });
     const body = (await res.json().catch(() => ({}))) as { readable?: boolean; quote?: string; idea?: string; visual?: string; thumb?: string };
@@ -91,7 +98,12 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
     const { read } = await addLinkIdea(link);
     setBusy(false);
     if (read) toast('Read the post and saved it');
-    if (!read) setError('This link has no public preview Socia can read. Open it, then tap Add note with what you liked.');
+    if (!read)
+      setError(
+        isInstagramLink(link)
+          ? 'Saved the link. Instagram doesn’t let apps read its posts, so add a screenshot (picture button) to capture the words, or tap Add note.'
+          : 'This link has no public preview Socia can read. Open it, then tap Add note with what you liked.',
+      );
   }
 
   async function addImage(f: File | undefined) {

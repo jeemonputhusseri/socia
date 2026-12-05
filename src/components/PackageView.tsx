@@ -218,6 +218,8 @@ function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; 
     ...(remake && kind === 'reel' ? ['Trial reel: this is a remake, so share it as a Trial reel (shown to non-followers first).'] : []),
     ...(kind === 'reel' ? ['Not up at 7? Schedule it in the Instagram app the night before (Advanced settings, then Schedule). The music library still works there.'] : []),
     'Caption: paste it as it is (sign-off and hashtags are already in).',
+    'Alt text: in Advanced settings, then Accessibility, describe the visual in one line (for example: steam rising from a cup by a sunlit window). It helps people using screen readers, and may help Instagram understand the post.',
+    'Brand deal? Turn on the Paid partnership label. Instagram requires it for paid or gifted posts.',
     'After posting: tap Posted in Socia, then reshare to your story at about 7:05.',
   ];
   return (

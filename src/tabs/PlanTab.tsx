@@ -14,6 +14,7 @@ import { ReviewCard } from '../components/ReviewCard';
 import { recapDue, reviewDue } from '../review';
 import { RecapCard } from '../components/RecapCard';
 import { ProfileSetupCard } from '../components/ProfileSetupCard';
+import { AccountCheckCard } from '../components/AccountCheckCard';
 import { Thumb } from '../components/Thumb';
 import { toast } from '../toast';
 import { loadComments, useComments } from '../comments';
@@ -83,6 +84,8 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
       <FestivalCard today={today} posts={live} settings={settings} onCreate={onCreate} />
 
       {isThisWeek && <ProfileSetupCard posts={live} settings={settings} />}
+
+      {isThisWeek && <AccountCheckCard settings={settings} today={today} />}
 
       {warnings.length > 0 && (
         <div className="rounded-2xl border border-warn-line bg-warn-ground p-3 flex flex-col gap-1.5">

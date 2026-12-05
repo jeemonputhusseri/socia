@@ -1,6 +1,7 @@
 /**
- * What a public link shows in a link preview: its title, description and picture. Instagram gives
- * these to link-preview bots for public posts; for Instagram the description holds the caption.
+ * What a public web page shows in a link preview (its title, description and picture), fetched the
+ * way any link preview is, under Socia's own name. Instagram and Facebook pages are never fetched:
+ * Instagram doesn't allow apps to collect its content that way, so for those use a screenshot.
  * Only https links to public hosts; nothing is stored.
  */
 export interface LinkPreview {
@@ -34,6 +35,15 @@ export function captionFrom(description: string): string {
   return (m ? m[1] : description).trim();
 }
 
+/** Pure: Instagram, Facebook and Threads pages, which Socia must not read itself. */
+export function isMetaSite(link: string): boolean {
+  try {
+    return /(^|\.)(instagram\.com|instagr\.am|facebook\.com|fb\.com|threads\.net)$/i.test(new URL(link).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Pure: only https links to named public hosts (no localhost, no bare IP addresses). */
 export function allowedLink(link: string): URL | null {
   try {
@@ -48,8 +58,9 @@ export function allowedLink(link: string): URL | null {
 
 export async function fetchPreview(link: string): Promise<LinkPreview | null> {
   const url = allowedLink(link);
-  if (!url) return null;
-  const headers = { 'user-agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', accept: 'text/html' };
+  if (!url || isMetaSite(link)) return null;
+  // Socia's own name, like any app showing a link preview.
+  const headers = { 'user-agent': 'SociaLinkPreview/1.0 (+https://socia-jp.netlify.app/privacy.html)', accept: 'text/html' };
   let html = '';
   try {
     const res = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(8000) });

@@ -30,6 +30,8 @@ export interface Settings {
   ideas?: Idea[];
   /** One-time profile jobs ticked off on Plan. */
   profileSetup?: { pinned: boolean; highlight: boolean };
+  /** The month (YYYY-MM) Instagram's Account status was last checked. */
+  accountCheck?: string;
   /** Subjects the visuals rotate through (the house look stays the same). */
   sceneBank: Scene[];
   asks: { send: string; save: string };

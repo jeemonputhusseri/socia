@@ -35,8 +35,8 @@ export async function takeShared(): Promise<string | null> {
   }
   const { read } = await addLinkIdea(link, words);
   return read
-    ? 'Saved to your idea bank: Socia read the post’s caption and picture.'
-    : 'Saved the link to your idea bank. Socia couldn’t read this one, so open it and tap Add note, or share a screenshot instead.';
+    ? 'Saved to your idea bank: Socia read the page’s preview.'
+    : 'Saved the link to your idea bank. To capture an Instagram post’s words, share a screenshot instead.';
 }
 
 /** True when this page was opened by Share → Socia. */

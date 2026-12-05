@@ -359,7 +359,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
   async function save() {
     // Keep what other screens changed while Settings was open (ideas, skipped comments, the checklist).
     const latest = await getSettings();
-    await saveSettings({ ...draft, ideas: latest.ideas, commentSkips: latest.commentSkips, profileSetup: latest.profileSetup });
+    await saveSettings({ ...draft, ideas: latest.ideas, commentSkips: latest.commentSkips, profileSetup: latest.profileSetup, accountCheck: latest.accountCheck });
     toast('Settings saved');
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
