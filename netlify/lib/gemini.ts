@@ -10,8 +10,26 @@ let resolved: string | null = null;
 /** Fast and reliable for this key (Nov 2026): 2.5 Flash answers 404, the newest Flash is often slow or busy. */
 export const DEFAULT_MODEL = 'gemini-3.6-flash';
 /** Tried first after a 404 or a busy answer, when the key has them; then the ranked rest. */
-const PREFERRED = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.7-flash'];
-const preferredFirst = (names: string[]) => [...PREFERRED.filter((m) => names.includes(m)), ...rankModels(names)].filter((m, i, all) => all.indexOf(m) === i);
+const PREFERRED = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+
+/**
+ * Names Google answers with another model (Dec 2026). Calling the alias of a busy model reaches
+ * the same busy model, so a backup must be a different real model.
+ */
+const ROUTED: Record<string, string> = {
+  'gemini-3.5-flash': 'gemini-3.6-flash',
+  'gemini-3.7-flash': 'gemini-3.8-flash',
+  'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+  'gemini-2.5-pro': 'gemini-3.8-flash',
+};
+export const realModel = (m: string) => ROUTED[m] ?? m;
+const preferredFirst = (names: string[]) =>
+  [...PREFERRED.filter((m) => names.includes(m)), ...rankModels(names)].filter((m, i, all) => all.findIndex((x) => realModel(x) === realModel(m)) === i);
+
+/** Models that answered busy lately in this warm function: tried after the others for 10 minutes. */
+const busyUntil = new Map<string, number>();
+const COOL_MS = 10 * 60 * 1000;
+const isCooling = (m: string) => (busyUntil.get(realModel(m)) ?? 0) > Date.now();
 
 /** The model to try first: one found earlier in this warm function, else GEMINI_MODEL, else the default. */
 export function configuredModel(): string {
@@ -84,16 +102,26 @@ async function modelsFast(key: string, ms: number): Promise<string[]> {
   return listed;
 }
 
-/** After a busy answer: other models have their own capacity. Best first, Lite models last. */
+/**
+ * After a busy answer: other models have their own capacity. The best other full model, then the
+ * newest Lite model (a separate pool, so it is usually free when Flash is overloaded), then the
+ * next full model. Never an alias of a model already tried; models busy lately go last.
+ */
 export async function busyFallbacks(key: string, tried: string[], ms = 2500): Promise<string[]> {
   let names: string[];
   try {
     names = await modelsFast(key, ms);
   } catch {
-    names = ['gemini-flash-latest', 'gemini-2.5-flash-lite']; // couldn't list in time: common names
+    names = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest']; // couldn't list in time: common names
   }
-  const lite = names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(n)).sort((a, b) => version(b) - version(a));
-  return [...preferredFirst(names), ...lite].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 2);
+  const done = new Set(tried.map(realModel));
+  const fresh = (list: string[]) => list.filter((m) => !done.has(realModel(m))).sort((a, b) => Number(isCooling(a)) - Number(isCooling(b)));
+  const full = fresh(preferredFirst(names));
+  const lite = fresh(names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(n)).sort((a, b) => version(b) - version(a)));
+  return [full[0], lite[0], full[1], lite[1]]
+    .filter((m): m is string => !!m)
+    .filter((m, i, all) => all.findIndex((x) => realModel(x) === realModel(m)) === i)
+    .slice(0, 3);
 }
 
 export interface GeminiOptions {
@@ -146,25 +174,36 @@ export async function geminiJson(key: string, system: string, user: string, opts
   const o: GeminiOptions = typeof opts === 'number' ? { temperature: opts } : opts;
   const start = Date.now();
   const left = () => (o.budgetMs ?? 8500) - (Date.now() - start);
-  const queue = [...(o.prefer ?? []), configuredModel()].filter((m, i, all) => all.indexOf(m) === i);
+  // A model that was busy a moment ago goes after the others (it usually still is).
+  const queue = [...(o.prefer ?? []), configuredModel()]
+    .filter((m, i, all) => all.indexOf(m) === i)
+    .sort((a, b) => Number(isCooling(a)) - Number(isCooling(b)));
   const first = queue[0];
   const tried = [first];
+  /** What each model answered, for the error message: "3.6-flash 503, 3.5-flash-lite slow". */
+  const outcomes: string[] = [];
+  const note = (model: string, status: number) => {
+    outcomes.push(`${model.replace(/^gemini-/, '')} ${status === SLOW ? 'slow' : status}`);
+    if (BUSY.has(status) || status === SLOW) busyUntil.set(realModel(model), Date.now() + COOL_MS);
+  };
   // A full-thinking call leaves time for one quick retry without thinking if it runs long.
   // Never let the first model use all the time: a slow one still leaves room to try another.
   let res = await callModel(key, first, system, user, o, o.fast ? Math.max(4000, left() * 0.5) : left() - 6000);
   if (res.status === SLOW && !o.fast && left() > 4000) {
     console.log(`gemini: ${first} slow; retrying without thinking`);
-    res = await callModel(key, first, system, user, { ...o, fast: true }, left());
+    res = await callModel(key, first, system, user, { ...o, fast: true }, Math.max(2500, left() * 0.5)); // half the time left: the rest is for another model
   }
+  if (!res.ok) note(first, res.status);
   if (res.status === 404 || res.status === 400 || BUSY.has(res.status) || res.status === SLOW) {
     const busy = res.status !== 404 && res.status !== 400;
     const more = left() > 1500 ? await (busy ? busyFallbacks(key, tried, Math.min(2500, left() - 1000)) : fallbackModels(key, tried)).catch(() => [] as string[]) : [];
-    const next = [...queue.slice(1), ...more].filter((m, i, all) => !tried.includes(m) && all.indexOf(m) === i).slice(0, 3);
+    const next = [...queue.slice(1), ...more].filter((m, i, all) => !tried.some((t) => realModel(t) === realModel(m)) && all.indexOf(m) === i).slice(0, 3);
     for (const model of next) {
       if (left() < 1500) break;
       tried.push(model);
       const last = model === next[next.length - 1];
-      res = await callModel(key, model, system, user, { ...o, fast: o.fast || busy }, last ? left() : Math.max(3000, left() * 0.6));
+      res = await callModel(key, model, system, user, { ...o, fast: o.fast || busy }, last ? left() : Math.max(3000, left() * 0.5));
+      if (!res.ok) note(model, res.status);
       if (res.ok) {
         if (!busy && !o.prefer) rememberModel(model);
         console.log(`gemini: ${first} ${busy ? 'busy' : 'unavailable'}; used ${model}`);
@@ -183,8 +222,12 @@ export async function geminiJson(key: string, system: string, user: string, opts
       /* not JSON */
     }
     if (res.status === 429) throw new Error("Gemini's free limit is used up for the moment. Try again in a minute; if it keeps happening, it resets tomorrow.");
+    console.log(`gemini: failed; ${outcomes.join(', ')}`);
+    const what = outcomes.join(', ');
+    if (outcomes.length && outcomes.every((x) => x.endsWith('slow')))
+      throw new Error(`Gemini took too long to answer (tried ${tried.length} model${tried.length > 1 ? 's' : ''}: ${what}). Try again in a minute.`);
     if (BUSY.has(res.status) || res.status === SLOW)
-      throw new Error(`Gemini is busy right now (Google's servers are overloaded; tried ${tried.length} model${tried.length > 1 ? 's' : ''}). Try again in a minute.`);
+      throw new Error(`Gemini is busy right now (Google's servers are overloaded; tried ${tried.length} model${tried.length > 1 ? 's' : ''}: ${what}). Try again in a minute.`);
     throw new Error(`Gemini returned ${res.status}.${reason ? ` Google says: ${reason.slice(0, 220)}` : ''}`);
   }
   lastModel = tried[tried.length - 1];

@@ -54,7 +54,45 @@ describe('geminiJson when Gemini is busy', () => {
       expect(calls).toEqual(['gemini-3.6-flash', '', 'gemini-3-flash']);
 
       globalThis.fetch = vi.fn(async (url: string | URL | Request) => (String(url).includes(':generateContent') ? busy() : models())) as typeof fetch;
-      await expect(geminiJson('k', 's', 'u')).rejects.toThrow(/Gemini is busy right now .*tried 3 models.*Try again in a minute/);
+      await expect(geminiJson('k', 's', 'u')).rejects.toThrow(/Gemini is busy right now .*tried 4 models: 3\.6-flash 503, .*Try again in a minute/);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});
+
+describe('busy fallbacks (Dec 2026 routing)', () => {
+  const list = (names: string[]) =>
+    new Response(JSON.stringify({ models: names.map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 });
+
+  it('skips aliases of the busy model and puts a Lite model second', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { busyFallbacks } = await import('./gemini');
+    const real = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      list(['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']),
+    ) as typeof fetch;
+    try {
+      const got = await busyFallbacks('k', ['gemini-3.6-flash']);
+      expect(got).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest']);
+      expect(got).not.toContain('gemini-3.5-flash'); // Google answers it with 3.6-flash, the busy one
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  it('says "too long" when every model only timed out', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { geminiJson } = await import('./gemini');
+    const real = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+      if (!String(url).includes(':generateContent')) return list(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+      throw new Error('aborted');
+    }) as typeof fetch;
+    try {
+      await expect(geminiJson('k', 's', 'u', { fast: true, budgetMs: 9000 })).rejects.toThrow(/took too long .*3\.6-flash slow/);
     } finally {
       globalThis.fetch = real;
     }
