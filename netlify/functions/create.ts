@@ -2,6 +2,7 @@ import { CarouselPackage, CreateRequest, ImagePackage, ReelPackage, StoryPackage
 import { sampleCarousel, sampleImage, sampleReel, sampleStory } from '../lib/sample';
 import { authError, json } from '../lib/http';
 import { serverDb } from '../lib/db';
+import { JOB_ID } from '../lib/jobs';
 import { FORMULAS } from '../../src/hooks';
 import { geminiJson } from '../lib/gemini';
 import { HOUSE_LOOK } from '../../src/scenes';
@@ -46,7 +47,6 @@ async function jobStatus(job: string | null): Promise<Response> {
   return json(data ? JSON.parse(data.value as string) : { status: 'missing' });
 }
 
-export const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -104,7 +104,7 @@ export const config = { path: '/api/create' };
 
 
 /** The page's look stays the same on every post; the subject changes, so posts never look alike. */
-function visualRules(b: CreateRequest): string[] {
+export function visualRules(b: CreateRequest): string[] {
   return [
     `HOUSE LOOK (the same on every post, so people recognise the page): ${HOUSE_LOOK}`,
     ...(b.lightMood ? [`LIGHT AND COLOUR for this post (they rotate so the feed doesn't look the same every day; this replaces any light or colour words in the template, and never write "golden" unless this says so): ${b.lightMood}.`] : []),
@@ -122,7 +122,7 @@ const STOCK_RULE =
   'Most specific first; the last one broader, as a fallback. No people. Never use words like cinematic, 4k, aesthetic, AI or vertical.';
 
 /** Per-post writing choices: who it is for, the caption style, and a Hindi line on festivals. */
-function writingRules(b: CreateRequest): string[] {
+export function writingRules(b: CreateRequest): string[] {
   return [
     ...(b.angle ? [`MESSAGE for this post (within the theme): ${b.angle}. Say it in a fresh, specific way; it must not echo the recent first lines.`] : []),
     ...(b.restWords?.length ? [`WORDS TO REST: recent posts used these a lot, so do not use them anywhere in this post (hooks, cards, caption): ${b.restWords.join(', ')}.`] : []),

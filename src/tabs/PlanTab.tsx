@@ -16,6 +16,7 @@ import { RecapCard } from '../components/RecapCard';
 import { ProfileSetupCard } from '../components/ProfileSetupCard';
 import { AccountCheckCard } from '../components/AccountCheckCard';
 import { Thumb } from '../components/Thumb';
+import { AsPosted } from '../components/AsPosted';
 import { toast } from '../toast';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
@@ -53,7 +54,26 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
           ← Back to the week
         </Button>
         <h2 className="m-0 font-display text-lg">{shortLabel(open.date)} · {open.theme}</h2>
-        {open.pkg ? <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} /> : <Card><p className="m-0 text-sm text-ink-soft">{open.firstLine ?? 'No package saved for this post.'}</p></Card>}
+        {open.status === 'posted' && open.igId ? (
+          // Posted: what actually went out comes first; the plan it came from stays below, folded.
+          <>
+            <AsPosted post={open} />
+            {open.pkg && (
+              <details className="rounded-2xl border border-line bg-card px-4 py-3">
+                <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">Socia’s package for this post</summary>
+                <div className="pt-3">
+                  <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} />
+                </div>
+              </details>
+            )}
+          </>
+        ) : open.pkg ? (
+          <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} />
+        ) : (
+          <Card>
+            <p className="m-0 text-sm text-ink-soft">{open.firstLine ?? 'No package saved for this post.'}</p>
+          </Card>
+        )}
       </div>
     );
   }
@@ -377,11 +397,24 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
         Write
       </Button>
     );
-  if (!compact && day.post?.pkg)
+  if (!compact && status === 'posted' && day.post?.igId)
     return (
       <Button className={size} onClick={() => onOpen(day.post!)}>
-        Open package
+        See the post
       </Button>
+    );
+  if (!compact && day.post?.pkg)
+    return (
+      <>
+        <Button className={size} onClick={() => onOpen(day.post!)}>
+          Open package
+        </Button>
+        {status === 'ready' && (
+          <Button className={size} onClick={() => onCreate(day.date, day.post!.format === 'story' ? 'story' : undefined)}>
+            Edit
+          </Button>
+        )}
+      </>
     );
   return <Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>;
 }

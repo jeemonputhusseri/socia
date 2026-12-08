@@ -72,12 +72,14 @@ const STOP = new Set(
 export function overusedWords(posts: Post[], today: string, keep: string[] = [], signOff: string[] = []): string[] {
   const kept = new Set(keep.map((w) => w.toLowerCase()));
   const skipLines = new Set(signOff.map((l) => l.trim().toLowerCase()));
-  const recent = posts.filter((p) => !p.deleted_at && p.caption && p.format !== 'story' && Math.abs(daysBetween(p.date, today)) <= 30);
+  // What really went out when Instagram has it (edits made there included), else Socia's caption.
+  const text = (p: Post) => p.postedCaption ?? p.caption;
+  const recent = posts.filter((p) => !p.deleted_at && text(p) && p.format !== 'story' && Math.abs(daysBetween(p.date, today)) <= 30);
   if (recent.length < 4) return [];
   const counts = new Map<string, number>();
   for (const p of recent) {
-    const body = p
-      .caption!.split('\n')
+    const body = text(p)!
+      .split('\n')
       .filter((l) => !/^good morning/i.test(l.trim()) && !skipLines.has(l.trim().toLowerCase()) && !l.trim().startsWith('#'))
       .join(' ')
       .toLowerCase();

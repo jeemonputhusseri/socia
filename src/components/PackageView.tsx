@@ -8,6 +8,20 @@ import { TEXT_STYLE } from '../scenes';
 
 const verdictTone = { STRONG: 'good', OK: 'neutral', WEAK: 'warn' } as const;
 
+/** Text that becomes an edit box while editing. */
+function T({ value, editing, onChange, label, className = '' }: { value: string; editing?: boolean; onChange: (v: string) => void; label: string; className?: string }) {
+  if (!editing) return <span className={className}>{value}</span>;
+  return (
+    <textarea
+      aria-label={label}
+      value={value}
+      rows={Math.min(8, Math.max(1, Math.ceil(value.length / 40)))}
+      onChange={(e) => onChange(e.target.value)}
+      className={`w-full min-w-0 rounded-lg border border-accent-line bg-ground px-2 py-1.5 leading-snug ${/\btext-(\[|xs|sm|base)/.test(className) ? '' : 'text-sm'} ${className}`}
+    />
+  );
+}
+
 /** Shows a Create package with a Copy button on everything you paste somewhere else. */
 export function PackageView({
   pkg,
@@ -15,6 +29,8 @@ export function PackageView({
   onCaptionChange,
   onPickHook,
   remake,
+  editing,
+  onEdit,
 }: {
   pkg: CreateResponse;
   caption?: string;
@@ -22,20 +38,36 @@ export function PackageView({
   onPickHook?: (line: string) => void;
   /** A remake of a past winner: post it as a Trial reel. */
   remake?: boolean;
+  /** Every text part becomes editable; changes go to onEdit as a new package. */
+  editing?: boolean;
+  onEdit?: (pkg: CreateResponse) => void;
 }) {
+  // Edits work on a copy, so the saved package only changes when you save.
+  const edit = (change: (draft: any) => void) => {
+    if (!onEdit) return;
+    const next = structuredClone(pkg);
+    change(next);
+    onEdit(next);
+  };
+
   if (pkg.kind === 'story') {
     return (
       <div className="flex flex-col gap-3">
         {pkg.frames.map((f, i) => (
           <Card key={i}>
-            <CardHeader title={`Frame ${i + 1} · ${f.type}`} right={f.wording ? <CopyButton text={f.wording} label="Copy sticker" /> : undefined} />
+            <CardHeader title={`Frame ${i + 1} · ${f.type}`} right={f.wording && !editing ? <CopyButton text={f.wording} label="Copy sticker" /> : undefined} />
             <p className="m-0 text-sm text-ink-soft">{f.image}</p>
-            {f.wording && <p className="m-0 text-sm">Sticker: <span className="font-medium">{f.wording}</span></p>}
+            {(f.wording || editing) && (
+              <div className="m-0 text-sm flex items-start gap-1.5">
+                <span className="shrink-0">Sticker:</span>
+                <T value={f.wording ?? ''} editing={editing} label={`Frame ${i + 1} sticker wording`} className="font-medium" onChange={(v) => edit((d) => (d.frames[i].wording = v))} />
+              </div>
+            )}
             <p className="m-0 text-xs text-muted">Placement: {f.placement}</p>
             {f.prompt && (
               <div className="flex items-start gap-2">
-                <p className="m-0 flex-1 text-[13px] text-ink-soft">{f.prompt}</p>
-                <CopyButton text={f.prompt} label="Copy prompt" />
+                <T value={f.prompt} editing={editing} label={`Frame ${i + 1} image prompt`} className="m-0 flex-1 text-[13px] text-ink-soft" onChange={(v) => edit((d) => (d.frames[i].prompt = v))} />
+                {!editing && <CopyButton text={f.prompt} label="Copy prompt" />}
               </div>
             )}
           </Card>
@@ -47,8 +79,32 @@ export function PackageView({
   return (
     <div className="flex flex-col gap-3">
       <Card>
-        <CardHeader title="Hook options" />
-        {pkg.hooks.map((h, i) => {
+        <CardHeader title={editing ? 'Hook options · editing' : 'Hook options'} />
+        {editing &&
+          pkg.hooks.map((h, i) => {
+            const s = scoreHook(h.line);
+            return (
+              <div key={i} className="flex flex-col gap-1">
+                <T
+                  value={h.line}
+                  editing
+                  label={`Hook ${i + 1}`}
+                  onChange={(v) => {
+                    // The hook in use is also the caption's first line: keep the two together.
+                    if (caption?.startsWith(h.line)) onCaptionChange?.(v + caption.slice(h.line.length));
+                    edit((d) => (d.hooks[i].line = v));
+                  }}
+                />
+                <div className="flex items-center gap-2 text-xs text-muted">
+                  <Badge tone={verdictTone[s.verdict]}>
+                    {s.score} {s.verdict.toLowerCase()}
+                  </Badge>
+                  {s.flags[0] ?? ''}
+                </div>
+              </div>
+            );
+          })}
+        {!editing && pkg.hooks.map((h, i) => {
           const s = scoreHook(h.line);
           const weakest = s.checks.find((c) => c.name === s.weakest);
           return (
@@ -87,12 +143,12 @@ export function PackageView({
           <p className="m-0 text-sm">{pkg.imageType}</p>
           <div className="rounded-xl border border-line bg-raised p-3 flex flex-col gap-1">
             <div className="flex items-start gap-2">
-              <span className="flex-1 text-sm font-semibold">{pkg.textOnImage}</span>
-              <CopyButton text={pkg.textOnImage} label="Copy text" />
+              <T value={pkg.textOnImage} editing={editing} label="Text on the photo" className="flex-1 text-sm font-semibold" onChange={(v) => edit((d) => (d.textOnImage = v))} />
+              {!editing && <CopyButton text={pkg.textOnImage} label="Copy text" />}
             </div>
             <span className="text-xs text-muted">Text on the photo · you add it · {pkg.placement}</span>
           </div>
-          <p className="m-0 text-[13px] leading-relaxed text-ink-soft">{pkg.prompt}</p>
+          <T value={pkg.prompt} editing={editing} label="Photo prompt" className="m-0 text-[13px] leading-relaxed text-ink-soft" onChange={(v) => edit((d) => (d.prompt = v))} />
         </Card>
       )}
 
@@ -100,17 +156,17 @@ export function PackageView({
         <Card>
           <CardHeader title={`Slides · ${pkg.slides.length} at 4:5 · you add the text`} />
           <ol className="m-0 p-0 list-none flex flex-col gap-3">
-            {pkg.slides.map((s) => (
+            {pkg.slides.map((s, i) => (
               <li key={s.n} className="rounded-xl border border-line p-3 flex flex-col gap-1.5">
                 <div className="flex items-start gap-2">
                   <span className="w-6 h-6 shrink-0 rounded-md bg-raised text-xs flex items-center justify-center font-semibold">{s.n}</span>
-                  <span className={`flex-1 text-sm ${s.n === 1 ? 'font-semibold' : ''}`}>{s.text}</span>
-                  <CopyButton text={s.text} label="Copy text" />
+                  <T value={s.text} editing={editing} label={`Slide ${s.n} text`} className={`flex-1 text-sm ${s.n === 1 ? 'font-semibold' : ''}`} onChange={(v) => edit((d) => (d.slides[i].text = v))} />
+                  {!editing && <CopyButton text={s.text} label="Copy text" />}
                 </div>
                 <div className="text-xs text-muted">{s.imageType}</div>
                 <div className="flex items-start gap-2">
-                  <p className="m-0 flex-1 text-[13px] leading-relaxed text-ink-soft">{s.prompt}</p>
-                  <CopyButton text={s.prompt} label="Copy prompt" />
+                  <T value={s.prompt} editing={editing} label={`Slide ${s.n} prompt`} className="m-0 flex-1 text-[13px] leading-relaxed text-ink-soft" onChange={(v) => edit((d) => (d.slides[i].prompt = v))} />
+                  {!editing && <CopyButton text={s.prompt} label="Copy prompt" />}
                 </div>
               </li>
             ))}
@@ -129,7 +185,7 @@ export function PackageView({
             <span className="w-14 shrink-0 text-muted">
               {c.from}–{c.to}s
             </span>
-            <span className={i === 0 ? 'font-semibold' : ''}>{c.text}</span>
+            <T value={c.text} editing={editing} label={`Card ${i + 1}, ${c.from} to ${c.to} seconds`} className={`flex-1 ${i === 0 ? 'font-semibold' : ''}`} onChange={(v) => edit((d) => (d.cards[i].text = v))} />
           </div>
         ))}
         <p className="m-0 text-xs text-muted">
@@ -163,19 +219,19 @@ export function PackageView({
       )}
 
       {/* The technical part, folded: open it when you're in the video or photo tool. */}
-      <details className="fade-in rounded-2xl border border-line bg-card px-4 py-3">
+      <details className="fade-in rounded-2xl border border-line bg-card px-4 py-3" open={editing && pkg.kind === 'reel' ? true : undefined}>
         <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">
           {pkg.kind === 'reel' ? 'AI video prompts' : 'Prompt extras'} · negative prompt
         </summary>
         <div className="flex flex-col gap-3 pt-3">
           {pkg.kind === 'reel' &&
-            pkg.prompts.map((p) => (
+            pkg.prompts.map((p, i) => (
               <div key={p.clip} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold">Video prompt · clip {p.clip}</span>
-                  <CopyButton text={p.prompt} />
+                  {!editing && <CopyButton text={p.prompt} />}
                 </div>
-                <p className="m-0 text-[13px] leading-relaxed text-ink-soft">{p.prompt}</p>
+                <T value={p.prompt} editing={editing} label={`Video prompt, clip ${p.clip}`} className="m-0 text-[13px] leading-relaxed text-ink-soft" onChange={(v) => edit((d) => (d.prompts[i].prompt = v))} />
               </div>
             ))}
           <div className="flex flex-col gap-1.5">

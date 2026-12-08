@@ -4,11 +4,14 @@
 body {
   margin: 0;
 }
-textarea,
-input,
-select {
-  font: inherit;
-  color: inherit;
+/* In the base layer, so text-size classes on a field (text-sm, text-[13px]) still win. */
+@layer base {
+  textarea,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 /* Netlify injects a fixed "Powered by Netlify" badge (iframe#nl-badge-frame) into the

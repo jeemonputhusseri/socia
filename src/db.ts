@@ -30,6 +30,8 @@ export interface Post {
   idea?: string;
   firstLine?: string;
   caption?: string; // full caption incl. sign-off and hashtags
+  /** The caption as it is on Instagram (edits made there included), from the pull. */
+  postedCaption?: string;
   ask?: 'send' | 'save' | 'other';
   hashtags?: string[];
   pkg?: CreateResponse;

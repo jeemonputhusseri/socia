@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { CreateResponse } from '../contracts';
+import type { CreateResponse, ReviewResult } from '../contracts';
+import { PenLine, Sparkles } from 'lucide-react';
 import { Button, Card } from '../ui';
-import { createPackage } from '../api';
+import { createPackage, reviewPackage } from '../api';
+import { ReviewPanel } from '../components/ReviewPanel';
+import { applyFix } from '../reviewApply';
 import { buildRequest, hasCaption, hashtagsFor, isRemakeTheme, nextAsk, nextRemakes, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
 import { festivalOn } from '../festivals';
 import { carouselsInMonth } from '../week';
@@ -68,6 +71,27 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   }, [busy]);
   const [error, setError] = useState('');
   const [pkg, setPkg] = useState<CreateResponse | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [review_, setReview] = useState<ReviewResult | null>(null);
+  const [reviewError, setReviewError] = useState('');
+  const [applied, setApplied] = useState<Set<number>>(new Set());
+  const [reviewSecs, setReviewSecs] = useState(0);
+  useEffect(() => {
+    if (!reviewing) return;
+    setReviewSecs(0);
+    const t0 = Date.now();
+    const tick = window.setInterval(() => setReviewSecs(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => window.clearInterval(tick);
+  }, [reviewing]);
+  // A new package (written, or a draft opened) starts without an old review or edit mode.
+  const pkgKind = pkg?.kind;
+  useEffect(() => {
+    if (!busy) return;
+    setEditing(false);
+    setReview(null);
+    setReviewError('');
+  }, [busy, pkgKind]);
   const [caption, setCaption] = useState('');
 
   const [draftAsk, setDraftAsk] = useState<AskKey | null>(null);
@@ -80,7 +104,13 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     // A draft from "Plan my week" opens here for review: its package, caption and ask come with it.
     if (target?.format) setFormat(target.format);
     else if (target?.date) setFormat(planSlot(target.date, settings)?.format ?? 'reel');
-    const draft = target?.date ? live.find((p) => p.date === target.date && p.format !== 'story' && p.status === 'idea' && p.pkg) : undefined;
+    // A Ready post opens the same way, to edit and save again (a posted one stays as it went out).
+    const draft = target?.date
+      ? live.find(
+          (p) =>
+            p.date === target.date && (target.format === 'story' ? p.format === 'story' : p.format !== 'story') && (p.status === 'idea' || p.status === 'ready') && p.pkg,
+        )
+      : undefined;
     if (draft?.pkg) {
       setFormat(draft.format);
       setPkg(draft.pkg);
@@ -124,6 +154,21 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     }
   }
 
+  async function review() {
+    if (!pkg) return;
+    setReviewing(true);
+    setReviewError('');
+    try {
+      const request = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf });
+      setReview(await reviewPackage({ request, pkg, caption: hasCaption(format) ? caption : '' }));
+      setApplied(new Set());
+    } catch (e) {
+      setReviewError((e as Error).message);
+    } finally {
+      setReviewing(false);
+    }
+  }
+
   function pickHook(line: string) {
     const [, ...rest] = caption.split('\n');
     setCaption([line, ...rest].join('\n'));
@@ -151,6 +196,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     if (fromIdea) await markUsed(fromIdea, date);
     toast(feed && fails ? 'Saved as an idea: fix the caption to make it Ready' : `Saved to Plan · ${shortLabel(date)}`, feed && fails ? 'warn' : 'good');
     setFromIdea(null);
+    setEditing(false);
+    setReview(null);
     setPkg(null);
     setCaption('');
     setIdea('');
@@ -298,7 +345,53 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       {pkg && (
         <>
           {hasCaption(format) && <CheckPanel results={results} text={caption} onFix={setCaption} />}
-          <PackageView pkg={pkg} caption={hasCaption(format) ? caption : undefined} onCaptionChange={setCaption} onPickHook={pickHook} remake={!!remakeOf} />
+
+          {/* Your own changes, then a second look from Gemini against the same rules. */}
+          <Card>
+            <div className="flex flex-wrap gap-2">
+              <Button aria-pressed={editing} className="flex-1 min-w-[9rem]" onClick={() => setEditing(!editing)}>
+                <PenLine size={16} aria-hidden="true" />
+                {editing ? 'Done editing' : 'Edit the package'}
+              </Button>
+              <Button className="flex-1 min-w-[9rem]" disabled={reviewing} onClick={() => void review()}>
+                <Sparkles size={16} aria-hidden="true" />
+                {reviewing ? `Reviewing… ${reviewSecs}s` : review_ ? 'Review again' : 'Review it'}
+              </Button>
+            </div>
+            <p className="m-0 text-xs text-muted">
+              {editing
+                ? 'Change any text: hooks, cards, slides, text on the photo, prompts and the caption. The caption checks update as you type.'
+                : 'Edit anything you like, then ask Gemini to review it against your voice and rules. You choose which fixes to apply.'}
+            </p>
+            {reviewError && <p className="m-0 text-sm text-bad">{reviewError}</p>}
+          </Card>
+          {review_ && (
+            <ReviewPanel
+              result={review_}
+              applied={applied}
+              onClose={() => setReview(null)}
+              onApply={(fix, i) => {
+                const out = applyFix(pkg, caption, fix);
+                if (!out.applied) {
+                  toast('That text has changed since the review. Edit it by hand, or review again.', 'warn');
+                  return;
+                }
+                setPkg(out.pkg);
+                setCaption(out.caption);
+                setApplied(new Set(applied).add(i));
+              }}
+            />
+          )}
+
+          <PackageView
+            pkg={pkg}
+            caption={hasCaption(format) ? caption : undefined}
+            onCaptionChange={setCaption}
+            onPickHook={pickHook}
+            remake={!!remakeOf}
+            editing={editing}
+            onEdit={setPkg}
+          />
           {/* Always within reach while you read the package. */}
           <div className="sticky bottom-24 z-20">
             <Button variant="primary" className="w-full shadow-lg" onClick={save}>

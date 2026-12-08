@@ -1,4 +1,4 @@
-import { CreateResponse, type CreateRequest } from './contracts';
+import { CreateResponse, ReviewResult, type CreateRequest, type ReviewRequest } from './contracts';
 import { currentSession } from './supabase';
 
 const PASSCODE_KEY = 'socia.passcode';
@@ -51,15 +51,23 @@ class NotStarted extends Error {}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export interface Poll {
+  firstMs: number;
+  everyMs: number;
+  startWithinMs: number;
+  maxMs: number;
+}
+const POLL: Poll = { firstMs: 4000, everyMs: 3000, startWithinMs: 20000, maxMs: 300000 };
+
 /**
- * Full-thinking Create: starts a background job on the server (no 30-second limit there), then
- * checks back every few seconds until it is done. Gemini may take a minute; that's fine here.
+ * Full-thinking work (Create, Review again): starts a background job on the server (no 30-second
+ * limit there), then checks back every few seconds until it is done.
  */
-async function createInBackground(req: CreateRequest, poll: { firstMs: number; everyMs: number; startWithinMs: number; maxMs: number }): Promise<CreateResponse> {
+async function inBackground<T>(fn: string, body: Record<string, unknown>, parse: (v: unknown) => T, poll: Poll): Promise<T> {
   const job = crypto.randomUUID();
   let res: Response;
   try {
-    res = await fetch('/.netlify/functions/create-background', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ job, request: req }) });
+    res = await fetch(`/.netlify/functions/${fn}`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ job, ...body }) });
   } catch {
     throw new NotStarted();
   }
@@ -70,15 +78,33 @@ async function createInBackground(req: CreateRequest, poll: { firstMs: number; e
   await sleep(poll.firstMs);
   while (Date.now() - t0 < poll.maxMs) {
     const r = await fetch(`/api/create?job=${job}`, { headers: authHeaders() }).catch(() => null);
-    const body = r ? ((await r.json().catch(() => null)) as { status?: string; result?: unknown; error?: string } | null) : null;
-    if (r?.status === 401) throw new Error(body?.error ?? 'Sign in first (Settings > Account).');
-    if (body?.status === 'done') return CreateResponse.parse(body.result);
-    if (body?.status === 'error') throw new Error(body.error ?? 'Writing failed. Try again.');
-    if (body?.status === 'working') seen = true;
+    const got = r ? ((await r.json().catch(() => null)) as { status?: string; result?: unknown; error?: string } | null) : null;
+    if (r?.status === 401) throw new Error(got?.error ?? 'Sign in first (Settings > Account).');
+    if (got?.status === 'done') return parse(got.result);
+    if (got?.status === 'error') throw new Error(got.error ?? 'It failed. Try again.');
+    if (got?.status === 'working') seen = true;
     else if (!seen && Date.now() - t0 > poll.startWithinMs) throw new NotStarted();
     await sleep(poll.everyMs);
   }
-  throw new Error('Writing took over 5 minutes. Try again.');
+  throw new Error('It took over 5 minutes. Try again.');
+}
+
+const createInBackground = (req: CreateRequest, poll: Poll) => inBackground('create-background', { request: req }, (v) => CreateResponse.parse(v), poll);
+
+/**
+ * Review again: Gemini checks a hand-edited package against the page's rules and suggests exact
+ * fixes. In the background with full thinking; the quick path when background jobs aren't there.
+ */
+export async function reviewPackage(payload: ReviewRequest, poll: Poll = POLL): Promise<ReviewResult> {
+  try {
+    return await inBackground('review-background', { payload }, (v) => ReviewResult.parse(v), poll);
+  } catch (e) {
+    if (!(e instanceof NotStarted)) throw e;
+  }
+  const res = await fetch('/api/review', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => ({ error: serverError(res.status) }));
+  if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
+  return ReviewResult.parse(data);
 }
 
 /**
@@ -88,10 +114,10 @@ async function createInBackground(req: CreateRequest, poll: { firstMs: number; e
  */
 export async function createPackage(
   req: CreateRequest,
-  opts: { retry?: boolean; onRetry?: () => void; pauseMs?: number; poll?: { firstMs: number; everyMs: number; startWithinMs: number; maxMs: number } } = {},
+  opts: { retry?: boolean; onRetry?: () => void; pauseMs?: number; poll?: Poll } = {},
 ): Promise<CreateResponse> {
   try {
-    return await createInBackground(req, opts.poll ?? { firstMs: 4000, everyMs: 3000, startWithinMs: 20000, maxMs: 300000 });
+    return await createInBackground(req, opts.poll ?? POLL);
   } catch (e) {
     if (!(e instanceof NotStarted)) throw e;
   }

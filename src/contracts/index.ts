@@ -137,3 +137,30 @@ export const PostIdea = z.object({
   format: PostFormat.optional(),
 });
 export type PostIdea = z.infer<typeof PostIdea>;
+
+/* ---------- Socia: Review again (a package edited by hand) ---------- */
+
+export const ReviewRequest = z.object({
+  request: CreateRequest,
+  pkg: CreateResponse,
+  caption: z.string().max(5000),
+});
+export type ReviewRequest = z.infer<typeof ReviewRequest>;
+
+export const ReviewFix = z.object({
+  /** Where it is: caption, hook 1, card 2, slide 3, text on image, prompt, sticker. */
+  where: z.string().max(60),
+  problem: z.string().max(400),
+  /** The exact text to change, as it is in the package or caption. */
+  find: z.string().min(1).max(600),
+  replace: z.string().max(800),
+});
+export type ReviewFix = z.infer<typeof ReviewFix>;
+
+export const ReviewResult = z.object({
+  verdict: z.enum(['ready', 'small fixes', 'needs work']),
+  summary: z.string().max(600),
+  good: z.array(z.string().max(200)).max(3).default([]),
+  fixes: z.array(ReviewFix).max(6).default([]),
+});
+export type ReviewResult = z.infer<typeof ReviewResult>;

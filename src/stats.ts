@@ -11,6 +11,8 @@ export interface IgMediaRow {
   product_type: string | null;
   permalink: string | null;
   first_line: string | null;
+  /** The caption as posted on Instagram. */
+  caption?: string | null;
   views: number | null;
   reach: number | null;
   likes: number | null;
@@ -131,13 +133,13 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
     if (post) claimed.add(post);
 
     if (byDate && post) {
-      out.push({ ...post, igId: m.id, status: 'posted', time, firstLine: m.first_line ?? post.firstLine, permalink: m.permalink ?? undefined, stats });
+      out.push({ ...post, igId: m.id, status: 'posted', time, firstLine: m.first_line ?? post.firstLine, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
       continue;
     }
 
     if (post) {
-      if (post.igId === m.id && post.status === 'posted' && sameStats(post.stats, stats) && post.permalink === (m.permalink ?? undefined)) continue;
-      out.push({ ...post, igId: m.id, status: 'posted', time: post.igId ? post.time : time, permalink: m.permalink ?? undefined, stats });
+      if (post.igId === m.id && post.status === 'posted' && sameStats(post.stats, stats) && post.permalink === (m.permalink ?? undefined) && post.postedCaption === (m.caption ?? undefined)) continue;
+      out.push({ ...post, igId: m.id, status: 'posted', time: post.igId ? post.time : time, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
     } else {
       out.push({
         id: `ig-${m.id}`,
@@ -149,6 +151,7 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
         firstLine: m.first_line ?? undefined,
         igId: m.id,
         permalink: m.permalink ?? undefined,
+        postedCaption: m.caption ?? undefined,
         stats,
         note: 'Posted outside Socia.',
       });
