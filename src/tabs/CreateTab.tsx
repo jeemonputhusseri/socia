@@ -57,6 +57,15 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? defaultRemake(initialDate));
   const [busy, setBusy] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [secs, setSecs] = useState(0);
+  // A seconds counter while Gemini writes: full thinking can take a minute.
+  useEffect(() => {
+    if (!busy) return;
+    setSecs(0);
+    const t0 = Date.now();
+    const tick = window.setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => window.clearInterval(tick);
+  }, [busy]);
   const [error, setError] = useState('');
   const [pkg, setPkg] = useState<CreateResponse | null>(null);
   const [caption, setCaption] = useState('');
@@ -280,8 +289,9 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           )
         )}
         <Button variant="primary" onClick={write} disabled={busy}>
-          {busy ? (retrying ? 'Gemini is busy, trying again…' : 'Writing…') : pkg ? 'Write again' : 'Write'}
+          {busy ? (retrying ? 'Gemini is busy, trying again…' : `Writing… ${secs}s`) : pkg ? 'Write again' : 'Write'}
         </Button>
+        {busy && <p className="m-0 text-xs text-muted">Gemini thinks it through fully, so this often takes 20 to 60 seconds. Keep Socia open on this screen.</p>}
         {error && <p className="m-0 text-sm text-bad">{error}</p>}
       </Card>
 

@@ -46,11 +46,55 @@ export function isRetryable(message: string): boolean {
   return /busy|too long|took too long|did not match|Server returned 50\d|Failed to fetch|network/i.test(message) && !/free limit/i.test(message);
 }
 
+/** The background job never started (no background functions here, e.g. local dev): use the quick path. */
+class NotStarted extends Error {}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
- * Writes one package. With `retry`, a busy or slow moment gets a second try a few seconds later
- * (a fresh server call with its own time, which starts on a model that wasn't just busy).
+ * Full-thinking Create: starts a background job on the server (no 30-second limit there), then
+ * checks back every few seconds until it is done. Gemini may take a minute; that's fine here.
  */
-export async function createPackage(req: CreateRequest, opts: { retry?: boolean; onRetry?: () => void; pauseMs?: number } = {}): Promise<CreateResponse> {
+async function createInBackground(req: CreateRequest, poll: { firstMs: number; everyMs: number; startWithinMs: number; maxMs: number }): Promise<CreateResponse> {
+  const job = crypto.randomUUID();
+  let res: Response;
+  try {
+    res = await fetch('/.netlify/functions/create-background', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ job, request: req }) });
+  } catch {
+    throw new NotStarted();
+  }
+  if (res.status !== 202) throw new NotStarted();
+
+  const t0 = Date.now();
+  let seen = false;
+  await sleep(poll.firstMs);
+  while (Date.now() - t0 < poll.maxMs) {
+    const r = await fetch(`/api/create?job=${job}`, { headers: authHeaders() }).catch(() => null);
+    const body = r ? ((await r.json().catch(() => null)) as { status?: string; result?: unknown; error?: string } | null) : null;
+    if (r?.status === 401) throw new Error(body?.error ?? 'Sign in first (Settings > Account).');
+    if (body?.status === 'done') return CreateResponse.parse(body.result);
+    if (body?.status === 'error') throw new Error(body.error ?? 'Writing failed. Try again.');
+    if (body?.status === 'working') seen = true;
+    else if (!seen && Date.now() - t0 > poll.startWithinMs) throw new NotStarted();
+    await sleep(poll.everyMs);
+  }
+  throw new Error('Writing took over 5 minutes. Try again.');
+}
+
+/**
+ * Writes one package: in the background with Gemini's full thinking, or (when background jobs
+ * aren't available) through the quick 30-second path. With `retry`, a busy or slow moment on the
+ * quick path gets a second try a few seconds later.
+ */
+export async function createPackage(
+  req: CreateRequest,
+  opts: { retry?: boolean; onRetry?: () => void; pauseMs?: number; poll?: { firstMs: number; everyMs: number; startWithinMs: number; maxMs: number } } = {},
+): Promise<CreateResponse> {
+  try {
+    return await createInBackground(req, opts.poll ?? { firstMs: 4000, everyMs: 3000, startWithinMs: 20000, maxMs: 300000 });
+  } catch (e) {
+    if (!(e instanceof NotStarted)) throw e;
+  }
   try {
     return await createOnce(req);
   } catch (e) {

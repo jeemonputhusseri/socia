@@ -130,6 +130,8 @@ export interface GeminiOptions {
   fast?: boolean;
   /** How much the model thinks when not fast. Unset: the model's own default (slowest). */
   thinking?: 'low';
+  /** Backup models think as much as the first (when there is time); otherwise they answer fast. */
+  keepThinking?: boolean;
   /** Give up after this long in total. */
   budgetMs?: number;
   /** Models to try first, in order, before the usual one (each has its own free quota). */
@@ -213,7 +215,7 @@ export async function geminiJson(key: string, system: string, user: string, opts
       if (left() < 1500) break;
       tried.push(model);
       const last = model === next[next.length - 1];
-      res = await callModel(key, model, system, user, { ...o, fast: o.fast || busy }, last ? left() : Math.max(3000, left() * 0.6));
+      res = await callModel(key, model, system, user, { ...o, fast: o.fast || (busy && !o.keepThinking) }, last ? left() : Math.max(3000, left() * 0.6));
       if (!res.ok) note(model, res.status);
       if (res.ok) {
         if (!busy && !o.prefer) rememberModel(model);
