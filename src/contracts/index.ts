@@ -43,6 +43,10 @@ export const CreateRequest = z.object({
   negativePrompt: z.string().max(1000),
   /** Words people search; one belongs in the caption body. */
   searchWords: z.array(z.string()).max(20).optional(),
+  /** What this post says (rotates through ~20 life messages so the page doesn't repeat itself). */
+  angle: z.string().max(200).optional(),
+  /** Words recent captions used a lot: not in this post. */
+  restWords: z.array(z.string().max(40)).max(20).optional(),
 });
 export type CreateRequest = z.infer<typeof CreateRequest>;
 

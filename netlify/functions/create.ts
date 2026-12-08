@@ -5,6 +5,7 @@ import { serverDb } from '../lib/db';
 import { FORMULAS } from '../../src/hooks';
 import { geminiJson } from '../lib/gemini';
 import { HOUSE_LOOK } from '../../src/scenes';
+import { SOFT_WORDS } from '../../src/fresh';
 
 /**
  * POST /api/create: writes one package within Netlify's 30-second limit (quick, low thinking).
@@ -123,6 +124,9 @@ const STOCK_RULE =
 /** Per-post writing choices: who it is for, the caption style, and a Hindi line on festivals. */
 function writingRules(b: CreateRequest): string[] {
   return [
+    ...(b.angle ? [`MESSAGE for this post (within the theme): ${b.angle}. Say it in a fresh, specific way; it must not echo the recent first lines.`] : []),
+    ...(b.restWords?.length ? [`WORDS TO REST: recent posts used these a lot, so do not use them anywhere in this post (hooks, cards, caption): ${b.restWords.join(', ')}.`] : []),
+    `SOFT WORDS: use at most one of these in the whole post, and only if it truly fits: ${SOFT_WORDS.join(', ')}. Prefer concrete, everyday words and images.`,
     ...(b.sendTo ? [`WRITE IT FOR SOMEONE: this post is one the reader sends to ${b.sendTo}. The quote should feel meant for that person, warm and specific, without naming them in the first line.`] : []),
     ...(b.captionStyle === 'micro-story'
       ? ['CAPTION STYLE: instead of explaining the quote, the 1-2 sentences after it tell a tiny real-feeling moment in two short lines (for example: the tea went cold while I watched the light change). Still in the page voice.']

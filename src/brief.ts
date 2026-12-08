@@ -6,6 +6,7 @@ import { winningInsights } from './analytics';
 import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './week';
 import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
+import { angleFor, dayWish, overusedWords } from './fresh';
 import { creativeFor, sendToAsk } from './creative';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
@@ -76,7 +77,7 @@ export function greetingFor(date: string): string {
   const fest = festivalOn(date);
   if (fest) return `Good morning, and ${fest.greeting} to you and yours ☀️`;
   const weekday = weekdayOf(date);
-  return `Good morning. Wishing you a gentle ${WEEKDAYS[weekday]} ${weekday === 1 ? '☕' : '☀️'}`;
+  return `Good morning. ${dayWish(date)} ${weekday === 1 ? '☕' : '☀️'}`;
 }
 
 export interface BriefInput {
@@ -128,5 +129,9 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     promptTemplate: settings.promptTemplate,
     negativePrompt: settings.negativePrompt,
     searchWords: settings.searchWords,
+    // Fresh content: one message from a long rotation (your idea, a remake or a festival leads
+    // instead), and the words recent captions lean on, rested for this post.
+    angle: idea || remakeOf || fest ? undefined : angleFor(date),
+    restWords: overusedWords(posts, date, settings.searchWords, settings.signOff),
   };
 }
