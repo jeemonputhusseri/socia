@@ -32,7 +32,7 @@ export default async (req: Request): Promise<Response> => {
     if (attempt > 0 && budgetMs < 8000) break;
     let text: string;
     try {
-      text = await geminiJson(key, system, user, { temperature: 0.9, budgetMs });
+      text = await geminiJson(key, system, user, { temperature: 0.9, budgetMs, thinking: 'low' });
     } catch (e) {
       return json({ error: (e as Error).message }, 502);
     }

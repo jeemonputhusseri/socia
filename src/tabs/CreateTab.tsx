@@ -56,6 +56,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [fromIdea, setFromIdea] = useState<string | null>(null); // idea-bank id the post is written from
   const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? defaultRemake(initialDate));
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
   const [pkg, setPkg] = useState<CreateResponse | null>(null);
   const [caption, setCaption] = useState('');
@@ -98,17 +99,19 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
   async function write() {
     setBusy(true);
+    setRetrying(false);
     setError('');
     const req = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf });
     setDraftId(null); // a rewrite is no longer the saved draft
     try {
-      const out = await createPackage(req);
+      const out = await createPackage(req, { retry: true, onRetry: () => setRetrying(true) });
       setPkg(out);
       setCaption(out.kind !== 'story' ? composeCaption(out.caption, settings, hashtags, yearOf(date)) : '');
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setRetrying(false);
     }
   }
 
@@ -277,7 +280,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           )
         )}
         <Button variant="primary" onClick={write} disabled={busy}>
-          {busy ? 'Writing…' : pkg ? 'Write again' : 'Write'}
+          {busy ? (retrying ? 'Gemini is busy, trying again…' : 'Writing…') : pkg ? 'Write again' : 'Write'}
         </Button>
         {error && <p className="m-0 text-sm text-bad">{error}</p>}
       </Card>

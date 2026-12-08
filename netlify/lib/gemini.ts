@@ -128,6 +128,8 @@ export interface GeminiOptions {
   temperature?: number;
   /** Skip the model's slow "thinking" step (2.5 Flash): much faster, fine for short replies. */
   fast?: boolean;
+  /** How much the model thinks when not fast. Unset: the model's own default (slowest). */
+  thinking?: 'low';
   /** Give up after this long in total. */
   budgetMs?: number;
   /** Models to try first, in order, before the usual one (each has its own free quota). */
@@ -136,9 +138,22 @@ export interface GeminiOptions {
   image?: { mime: string; data: string };
 }
 
+/**
+ * Gemini 3 and later take a thinking level ("minimal" is nearly off); older Flash takes a token
+ * budget. A model that refuses the setting answers 400 and is asked again without it.
+ */
+export function thinkingFor(model: string, o: GeminiOptions): Record<string, unknown> | undefined {
+  const level = o.fast ? 'minimal' : o.thinking;
+  if (!level) return undefined;
+  if (version(model) >= 3 || /latest/.test(model)) return { thinkingLevel: level };
+  if (/^gemini-[\d.]+-flash/.test(model)) return { thinkingBudget: level === 'minimal' ? 0 : 1024 };
+  return undefined;
+}
+
 async function callModel(key: string, model: string, system: string, user: string, o: GeminiOptions, ms: number): Promise<Response> {
   const generationConfig: Record<string, unknown> = { responseMimeType: 'application/json', temperature: o.temperature ?? 0.8 };
-  if (o.fast && /^gemini-[\d.]+-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  const thinking = thinkingFor(model, o);
+  if (thinking) generationConfig.thinkingConfig = thinking;
   const t0 = Date.now();
   const send = (config: Record<string, unknown>, wait: number) =>
     fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
@@ -186,13 +201,9 @@ export async function geminiJson(key: string, system: string, user: string, opts
     outcomes.push(`${model.replace(/^gemini-/, '')} ${status === SLOW ? 'slow' : status}`);
     if (BUSY.has(status) || status === SLOW) busyUntil.set(realModel(model), Date.now() + COOL_MS);
   };
-  // A full-thinking call leaves time for one quick retry without thinking if it runs long.
-  // Never let the first model use all the time: a slow one still leaves room to try another.
-  let res = await callModel(key, first, system, user, o, o.fast ? Math.max(4000, left() * 0.5) : left() - 6000);
-  if (res.status === SLOW && !o.fast && left() > 4000) {
-    console.log(`gemini: ${first} slow; retrying without thinking`);
-    res = await callModel(key, first, system, user, { ...o, fast: true }, Math.max(2500, left() * 0.5)); // half the time left: the rest is for another model
-  }
+  // Never let the first model use all the time: a slow one (usually overloaded) still leaves
+  // enough for another model to write the whole answer.
+  let res = await callModel(key, first, system, user, o, o.fast ? Math.max(4000, left() * 0.5) : left() * 0.55);
   if (!res.ok) note(first, res.status);
   if (res.status === 404 || res.status === 400 || BUSY.has(res.status) || res.status === SLOW) {
     const busy = res.status !== 404 && res.status !== 400;
@@ -202,7 +213,7 @@ export async function geminiJson(key: string, system: string, user: string, opts
       if (left() < 1500) break;
       tried.push(model);
       const last = model === next[next.length - 1];
-      res = await callModel(key, model, system, user, { ...o, fast: o.fast || busy }, last ? left() : Math.max(3000, left() * 0.5));
+      res = await callModel(key, model, system, user, { ...o, fast: o.fast || busy }, last ? left() : Math.max(3000, left() * 0.6));
       if (!res.ok) note(model, res.status);
       if (res.ok) {
         if (!busy && !o.prefer) rememberModel(model);

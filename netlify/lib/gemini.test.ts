@@ -98,3 +98,14 @@ describe('busy fallbacks (Dec 2026 routing)', () => {
     }
   });
 });
+
+describe('thinkingFor', () => {
+  it('uses a thinking level on Gemini 3 and later, a token budget on older Flash', async () => {
+    const { thinkingFor } = await import('./gemini');
+    expect(thinkingFor('gemini-3.6-flash', { thinking: 'low' })).toEqual({ thinkingLevel: 'low' });
+    expect(thinkingFor('gemini-3.5-flash-lite', { fast: true })).toEqual({ thinkingLevel: 'minimal' });
+    expect(thinkingFor('gemini-flash-latest', { fast: true })).toEqual({ thinkingLevel: 'minimal' });
+    expect(thinkingFor('gemini-2.0-flash', { fast: true })).toEqual({ thinkingBudget: 0 });
+    expect(thinkingFor('gemini-3.6-flash', {})).toBeUndefined();
+  });
+});

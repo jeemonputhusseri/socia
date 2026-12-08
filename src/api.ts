@@ -34,11 +34,31 @@ export function canCallServer(): boolean {
   return !!currentSession() || !!getPasscode();
 }
 
-export async function createPackage(req: CreateRequest): Promise<CreateResponse> {
+async function createOnce(req: CreateRequest): Promise<CreateResponse> {
   const res = await fetch('/api/create', { method: 'POST', headers: authHeaders(), body: JSON.stringify(req) });
   const data = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
   return CreateResponse.parse(data);
+}
+
+/** Worth one more go: Gemini busy or slow, or the answer came back in the wrong shape. Not a used-up quota. */
+export function isRetryable(message: string): boolean {
+  return /busy|too long|took too long|did not match|Server returned 50\d|Failed to fetch|network/i.test(message) && !/free limit/i.test(message);
+}
+
+/**
+ * Writes one package. With `retry`, a busy or slow moment gets a second try a few seconds later
+ * (a fresh server call with its own time, which starts on a model that wasn't just busy).
+ */
+export async function createPackage(req: CreateRequest, opts: { retry?: boolean; onRetry?: () => void; pauseMs?: number } = {}): Promise<CreateResponse> {
+  try {
+    return await createOnce(req);
+  } catch (e) {
+    if (!opts.retry || !isRetryable((e as Error).message)) throw e;
+    opts.onRetry?.();
+    await new Promise((r) => setTimeout(r, opts.pauseMs ?? 3000));
+    return await createOnce(req);
+  }
 }
 
 /** A reply with no JSON body: Netlify cut the function off (about 10 seconds) or it crashed. */
