@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, List } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, CircleDashed, ExternalLink, List } from 'lucide-react';
 import { Badge, Button } from '../ui';
 import type { Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf } from '../dates';
@@ -7,13 +7,16 @@ import { compact, usualViews } from '../stats';
 import { WhyPanel } from '../components/WhyPanel';
 import { Thumb } from '../components/Thumb';
 import { useThumbs } from '../thumbs';
+import { useStoryDays, type StoryDay } from '../stories';
+import { StoryDayCard } from '../components/StoryDayCard';
 
-type View = 'list' | 'calendar';
+type View = 'list' | 'calendar' | 'stories';
 const VIEW_KEY = 'socia.logView';
 
 function savedView(): View {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'list';
+    const v = localStorage.getItem(VIEW_KEY);
+    return v === 'calendar' || v === 'stories' ? v : 'list';
   } catch {
     return 'list';
   }
@@ -23,6 +26,7 @@ export function LogTab({ posts, onRemake }: { posts: Post[]; onRemake: (firstLin
   const [view, setView] = useState<View>(savedView);
   const live = posts.filter((p) => !p.deleted_at);
   const rows = live.filter((p) => p.status !== 'empty' && p.format !== 'story').sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const storyDays = useStoryDays();
 
   const pick = (v: View) => {
     setView(v);
@@ -35,8 +39,8 @@ export function LogTab({ posts, onRemake }: { posts: Post[]; onRemake: (firstLin
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1">
-        {(['list', 'calendar'] as View[]).map((v) => (
+      <div role="group" aria-label="View" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1">
+        {(['list', 'calendar', 'stories'] as View[]).map((v) => (
           <button
             key={v}
             type="button"
@@ -44,13 +48,15 @@ export function LogTab({ posts, onRemake }: { posts: Post[]; onRemake: (firstLin
             onClick={() => pick(v)}
             className={`min-h-10 rounded-lg text-sm inline-flex items-center justify-center gap-1.5 ${view === v ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
           >
-            {v === 'list' ? <List size={16} aria-hidden="true" /> : <CalendarDays size={16} aria-hidden="true" />}
-            {v === 'list' ? 'List' : 'Calendar'}
+            {v === 'list' ? <List size={16} aria-hidden="true" /> : v === 'calendar' ? <CalendarDays size={16} aria-hidden="true" /> : <CircleDashed size={16} aria-hidden="true" />}
+            {v === 'list' ? 'List' : v === 'calendar' ? 'Calendar' : 'Stories'}
           </button>
         ))}
       </div>
 
-      {!rows.length ? (
+      {view === 'stories' ? (
+        <StoriesList days={storyDays} />
+      ) : !rows.length ? (
         <div className="fade-in rounded-2xl border border-dashed border-line p-6 flex flex-col items-center text-center gap-2">
           <span className="text-3xl" aria-hidden="true">🌱</span>
           <div className="font-display font-semibold">Your log starts with your first post</div>
@@ -63,7 +69,7 @@ export function LogTab({ posts, onRemake }: { posts: Post[]; onRemake: (firstLin
           ))}
         </div>
       ) : (
-        <CalendarView rows={rows} live={live} onRemake={onRemake} />
+        <CalendarView rows={rows} live={live} onRemake={onRemake} storyDays={storyDays} />
       )}
     </div>
   );
@@ -82,7 +88,8 @@ const shiftMonth = (month: string, n: number) => {
 };
 
 /** A month grid: each day shows what went out (or is planned) and how it did against usual. */
-function CalendarView({ rows, live, onRemake }: { rows: Post[]; live: Post[]; onRemake: (firstLine: string) => void }) {
+function CalendarView({ rows, live, onRemake, storyDays }: { rows: Post[]; live: Post[]; onRemake: (firstLine: string) => void; storyDays: StoryDay[] }) {
+  const storyOn = new Map(storyDays.map((d) => [d.date, d]));
   const thumbs = useThumbs();
   const today = todayIST();
   const [month, setMonth] = useState(monthOf(today));
@@ -144,12 +151,13 @@ function CalendarView({ rows, live, onRemake }: { rows: Post[]; live: Post[]; on
                 type="button"
                 onClick={() => setSelected(d)}
                 aria-pressed={isSel}
-                aria-label={`${shortLabel(d)}${top ? `, ${top.format}, ${top.status}${top.stats?.views != null ? `, ${compact(top.stats.views)} views` : ''}` : ', nothing'}`}
+                aria-label={`${shortLabel(d)}${top ? `, ${top.format}, ${top.status}${top.stats?.views != null ? `, ${compact(top.stats.views)} views` : ''}` : ', nothing'}${storyOn.has(d) ? ', stories' : ''}`}
                 className={`relative min-h-12 rounded-lg flex flex-col items-center justify-start pt-1 gap-0.5 text-xs border ${
                   isSel ? 'border-accent bg-accent-ground' : isToday ? 'border-accent-line' : 'border-transparent'
                 } ${top ? '' : 'text-muted'}`}
               >
                 <span className={isToday ? 'font-bold text-accent' : ''}>{Number(d.slice(8))}</span>
+                {storyOn.has(d) && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full ring-2 ring-warn" aria-hidden="true" />}
                 {top?.status === 'posted' && top.igId && thumbs[top.igId] ? (
                   <img src={thumbs[top.igId]} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-7 h-7 rounded-md object-cover" />
                 ) : top && (
@@ -182,6 +190,9 @@ function CalendarView({ rows, live, onRemake }: { rows: Post[]; live: Post[]; on
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-arth" aria-hidden="true" /> Carousel
           </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full ring-2 ring-warn" aria-hidden="true" /> Stories
+          </span>
           <span>Filled = posted, ring = ready or planned · views in green above usual</span>
         </div>
       </div>
@@ -194,6 +205,7 @@ function CalendarView({ rows, live, onRemake }: { rows: Post[]; live: Post[]; on
           ) : (
             <p className="m-0 text-sm text-muted px-1">No post this day.</p>
           )}
+          {storyOn.has(selected) && <StoryDayCard day={storyOn.get(selected)!} />}
         </div>
       )}
     </div>
@@ -278,6 +290,35 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
           </a>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Every story day Socia has seen, newest first, against the usual reach of the last 30. */
+function StoriesList({ days }: { days: StoryDay[] }) {
+  if (!days.length) {
+    return (
+      <div className="fade-in rounded-2xl border border-dashed border-line p-6 flex flex-col items-center text-center gap-2">
+        <span className="text-3xl" aria-hidden="true">◌</span>
+        <div className="font-display font-semibold">Stories appear here from the next pull</div>
+        <p className="m-0 text-sm text-muted">
+          Instagram only shares a story and its numbers while it is live (24 hours), so Socia reads them three times a day. Stories from before today can't be fetched.
+        </p>
+      </div>
+    );
+  }
+  const reaches = days
+    .slice(0, 30)
+    .map((d) => d.reach)
+    .filter((r): r is number => r != null)
+    .sort((a, b) => a - b);
+  const usual = reaches.length >= 5 ? reaches[Math.floor(reaches.length / 2)] : null;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="m-0 text-xs text-muted px-1">Numbers are the last ones Instagram reported while each story was live.</p>
+      {days.map((d) => (
+        <StoryDayCard key={d.date} day={d} usualReach={usual} />
+      ))}
     </div>
   );
 }

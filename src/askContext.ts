@@ -8,6 +8,7 @@ import { reviewDue } from './review';
 import { usualViews } from './stats';
 import { standout, explainPost } from './why';
 import { unusedIdeas } from './ideas';
+import { loadStories, storyDays, storySummary } from './stories';
 
 /**
  * Everything Jamzy may know, as compact plain text: built on the phone from your own data. Never
@@ -63,6 +64,18 @@ export function askContext(
   lines.push(`PLAYBOOK TARGETS (now / 4 weeks / 12 weeks / baseline): ${targets.map((t) => `${t.label}: ${t.shown} / ${t.week4Text} / ${t.week12Text} / ${t.baseline}`).join('; ')}`);
   const follow = (opts.account ?? []).filter((a) => a.followers != null).sort((a, b) => b.day.localeCompare(a.day));
   if (follow.length) lines.push(`FOLLOWERS: ${follow[0].followers} on ${follow[0].day}${follow[7] ? `, ${follow[7].followers} on ${follow[7].day}` : ''}`);
+
+  // Stories (numbers only)
+  const sDays = storyDays(loadStories());
+  const ss = storySummary(sDays, addDays(today, -29), today, follow[0]?.followers ?? null);
+  if (ss.days) {
+    lines.push(
+      `STORIES (30 days): ${ss.days} days, ${ss.frames} stories; median reach per day ${ss.reach ?? '–'}${ss.reachOfFollowers != null ? ` (${Math.round(ss.reachOfFollowers * 100)}% of followers)` : ''}; stayed to last story ${ss.kept != null ? `${Math.round(ss.kept * 100)}%` : '–'}; exits per 100 views ${ss.exitsPer100?.toFixed(1) ?? '–'}; replies ${ss.replies ?? '–'}. Recent days: ${sDays
+        .slice(0, 7)
+        .map((d) => `${d.date.slice(5)} ${d.frames.length} stories, ${d.reach ?? '–'} reached`)
+        .join('; ')}`,
+    );
+  }
 
   // Comments: counts only
   const c = opts.comments;

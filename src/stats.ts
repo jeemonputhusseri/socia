@@ -1,6 +1,7 @@
 import { authHeaders } from './api';
 import { db, type Post, type PostStats } from './db';
 import { daysBetween } from './dates';
+import { saveStories } from './stories';
 
 /** What /api/stats returns. */
 export interface IgMediaRow {
@@ -21,6 +22,12 @@ export interface IgMediaRow {
   avg_watch_ms?: number | null;
   follows?: number | null;
   profile_visits?: number | null;
+  /** Stories (product_type STORY), once 0005_stories.sql has run. */
+  replies?: number | null;
+  taps_forward?: number | null;
+  taps_back?: number | null;
+  exits?: number | null;
+  swipes_forward?: number | null;
 }
 
 export interface StatsResponse {
@@ -92,7 +99,8 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
   const claimed = new Set(byIg.values());
   const out: Upsert[] = [];
 
-  for (const m of [...media].sort((a, b) => a.posted_at.localeCompare(b.posted_at))) {
+  // Stories have their own view (Log > Stories, Numbers > Stories); they never become posts.
+  for (const m of [...media].filter((x) => x.product_type !== 'STORY').sort((a, b) => a.posted_at.localeCompare(b.posted_at))) {
     const { date, time } = istDateTime(m.posted_at);
     const stats = statsOf(m);
     const key = lineKey(m.first_line);
@@ -175,6 +183,7 @@ export const pullNow = () => call<PullResult>('/api/pull', { method: 'POST' });
 /** Fetches what the server has stored and merges it into the device's posts. */
 export async function syncStats(): Promise<StatsResponse> {
   const stats = await fetchStats();
+  saveStories(stats.media);
   const posts = await db.posts.toArray();
   const changes = reconcile(posts, stats.media);
   if (changes.length) {

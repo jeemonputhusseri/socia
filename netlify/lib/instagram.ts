@@ -71,6 +71,37 @@ export interface IgInsights {
   profile_visits?: number;
 }
 
+/** A story's numbers. Instagram only gives them while the story is live (24 hours). */
+export interface IgStoryInsights {
+  views?: number;
+  reach?: number;
+  replies?: number;
+  shares?: number;
+  follows?: number;
+  profile_visits?: number;
+  taps_forward?: number;
+  taps_back?: number;
+  exits?: number;
+  swipes_forward?: number;
+}
+
+/** Instagram's navigation actions, as Socia names them. */
+const NAV: Record<string, keyof IgStoryInsights> = { tap_forward: 'taps_forward', tap_back: 'taps_back', tap_exit: 'exits', swipe_forward: 'swipes_forward' };
+
+/** Pure: the per-action counts from a navigation answer broken down by story_navigation_action_type. */
+export function parseNavigation(resp: any): Partial<IgStoryInsights> {
+  const out: Partial<IgStoryInsights> = {};
+  for (const item of resp?.data ?? []) {
+    for (const b of item.total_value?.breakdowns ?? []) {
+      for (const r of b.results ?? []) {
+        const key = NAV[String(r.dimension_values?.[0] ?? '').toLowerCase()];
+        if (key && typeof r.value === 'number') out[key] = r.value;
+      }
+    }
+  }
+  return out;
+}
+
 export class Ig {
   private constructor(
     private token: string,
@@ -203,6 +234,42 @@ export class Ig {
       page = await this.get(next);
     }
     return out;
+  }
+
+  /** Stories live right now (the last 24 hours). Older ones are gone from the API. */
+  async stories(): Promise<IgMedia[]> {
+    const page = await this.get('me/stories', { fields: 'id,caption,media_type,media_product_type,timestamp,permalink', limit: 50 });
+    return ((page.data ?? []) as IgMedia[]).map((m) => ({ ...m, media_product_type: 'STORY' }));
+  }
+
+  /** A live story's numbers, including taps forward and back, exits and replies. */
+  async storyInsights(id: string): Promise<IgStoryInsights> {
+    const raw: Record<string, number> = {};
+    const parse = (resp: any) => {
+      for (const item of resp.data ?? []) {
+        const v = item.values?.[0]?.value ?? item.total_value?.value;
+        if (typeof v === 'number') raw[item.name] = v;
+      }
+    };
+    const metrics = ['reach', 'views', 'replies', 'shares', 'follows', 'profile_visits'];
+    try {
+      parse(await this.get(`${id}/insights`, { metric: metrics.join(',') }));
+    } catch {
+      for (const metric of metrics) {
+        try {
+          parse(await this.get(`${id}/insights`, { metric }));
+        } catch {
+          /* not available for this story */
+        }
+      }
+    }
+    let nav: Partial<IgStoryInsights> = {};
+    try {
+      nav = parseNavigation(await this.get(`${id}/insights`, { metric: 'navigation', breakdown: 'story_navigation_action_type', metric_type: 'total_value' }));
+    } catch {
+      /* navigation isn't reported for this story */
+    }
+    return { views: raw.views, reach: raw.reach, replies: raw.replies, shares: raw.shares, follows: raw.follows, profile_visits: raw.profile_visits, ...nav };
   }
 
   /** Newest first, up to `limit` posts (stories are not listed by this endpoint). */

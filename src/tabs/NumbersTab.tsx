@@ -15,6 +15,7 @@ import { reviewDue } from '../review';
 import { standout } from '../why';
 import { StandoutCard } from '../components/WhyPanel';
 import { replyRate, useComments } from '../comments';
+import { storySummary, useStoryDays, type StoryDay } from '../stories';
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -61,6 +62,7 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
   const watch = watchList.length ? median(watchList)! / 1000 : null;
   const followList = items.map((m) => m.post.stats?.follows).filter((n): n is number => n != null);
   const follows = followList.length ? followList.reduce((a, b) => a + b, 0) : null;
+  const storyDays = useStoryDays();
 
   return (
     <div className="flex flex-col gap-3">
@@ -116,6 +118,8 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
       </div>
 
       {best && <StandoutCard post={best} posts={live} />}
+
+      <StoriesCard days={storyDays} from={from} today={today} range={range} followers={ov.followers} />
 
       <TargetsCard posts={live} account={stats?.account ?? []} today={today} />
 
@@ -280,6 +284,57 @@ function PostList({ title, items, usual, onRemake }: { title: string; items: Mea
           </li>
         ))}
       </ol>
+    </Card>
+  );
+}
+
+/** Stories in the period: how many people they reach, and whether people stay or leave. */
+function StoriesCard({ days, from, today, range, followers }: { days: StoryDay[]; from: string; today: string; range: number; followers: number | null }) {
+  const s = storySummary(days, from, today, followers);
+  if (!s.days) {
+    return (
+      <Card>
+        <CardHeader title="Stories" />
+        <p className="m-0 text-sm text-muted">
+          {days.length
+            ? `No stories in the last ${range} days.`
+            : 'Stories show from the next pull. Instagram only shares story numbers while a story is live (24 hours), so Socia reads them three times a day; older stories can’t be fetched.'}
+        </p>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <CardHeader title="Stories" />
+      <div className="grid grid-cols-2 gap-2">
+        <Tile
+          label="Reach per story day"
+          value={compact(s.reach)}
+          delta={s.reachOfFollowers != null ? `${Math.round(s.reachOfFollowers * 100)}% of followers · median` : 'median per day'}
+          tone="muted"
+        />
+        <Tile label="Story days" value={String(s.days)} delta={`${s.frames} stories in ${range} days`} tone="muted" />
+        <Tile
+          label="Stayed to the last"
+          value={s.kept != null ? `${Math.round(s.kept * 100)}%` : '–'}
+          delta={s.kept != null ? 'of first-story viewers · median' : 'needs days with 2+ stories'}
+          tone={s.kept == null ? 'muted' : s.kept >= 0.7 ? 'good' : s.kept < 0.5 ? 'bad' : 'muted'}
+        />
+        <Tile
+          label="Exits per 100 views"
+          value={s.exitsPer100 != null ? s.exitsPer100.toFixed(1) : '–'}
+          delta={s.replies != null ? `${s.replies} ${s.replies === 1 ? 'reply' : 'replies'}${s.follows ? ` · +${s.follows} follows` : ''}` : 'lower is better'}
+          tone="muted"
+        />
+      </div>
+      {s.best && s.days > 1 && (
+        <p className="m-0 text-xs text-muted">
+          Best day: {shortLabel(s.best.date)}, {compact(s.best.reach)} reached with {s.best.frames.length} {s.best.frames.length === 1 ? 'story' : 'stories'}. All days are in Log, under Stories.
+        </p>
+      )}
+      {!s.detailed && (
+        <p className="m-0 text-xs text-warn">For replies, taps and exits, run supabase/migrations/0005_stories.sql once in the Supabase SQL editor.</p>
+      )}
     </Card>
   );
 }

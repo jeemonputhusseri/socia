@@ -11,6 +11,8 @@ export interface PullResult {
   followers?: number;
   listed: number;
   withInsights: number;
+  /** Live stories found, and how many got numbers. */
+  stories?: number;
   /** Posts still waiting for numbers because the time budget ran out; the next pull continues. */
   remaining: number;
   tokenRefreshed: boolean;
@@ -89,6 +91,29 @@ export async function loadToken(db: SupabaseClient<any, 'socia'>): Promise<{ tok
  */
 /** Whether ig_media has the watch-time columns (0004); learned from the first save that fails. */
 let extrasReady = true;
+/** Whether ig_media has the story columns (0005); learned the same way. */
+let storyColsReady = true;
+const STORY_COLS = ['replies', 'taps_forward', 'taps_back', 'exits', 'swipes_forward'];
+const EXTRA_COLS = ['avg_watch_ms', 'follows', 'profile_visits'];
+const omit = (row: Record<string, unknown>, cols: string[]) => Object.fromEntries(Object.entries(row).filter(([k]) => !cols.includes(k)));
+
+/** Saves a row, leaving out columns the table doesn't have yet (until 0004 / 0005 have run). */
+async function saveRow(db: SupabaseClient<any, 'socia'>, row: Record<string, unknown>): Promise<void> {
+  let r = row;
+  if (!storyColsReady) r = omit(r, STORY_COLS);
+  if (!extrasReady) r = omit(r, EXTRA_COLS);
+  let { error } = await db.from('ig_media').upsert(r);
+  if (error && storyColsReady && /replies|taps_|exits|swipes_|column/i.test(error.message) && STORY_COLS.some((c) => c in r)) {
+    storyColsReady = false;
+    r = omit(r, STORY_COLS);
+    ({ error } = await db.from('ig_media').upsert(r));
+  }
+  if (error && extrasReady && /avg_watch_ms|follows|profile_visits|column/i.test(error.message)) {
+    extrasReady = false;
+    ({ error } = await db.from('ig_media').upsert(omit(r, EXTRA_COLS)));
+  }
+  if (error) throw new Error(`Database: ${error.message}`);
+}
 
 export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number): Promise<PullResult> {
   const started = Date.now();
@@ -123,6 +148,47 @@ export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number
     result.followers = me.followers_count;
     await db.from('ig_account_daily').upsert({ day: istDay(new Date()), followers: me.followers_count ?? null, updated_at: new Date().toISOString() });
 
+    // Stories first: Instagram only shows them, and their numbers, for 24 hours.
+    try {
+      const stories = await ig.stories();
+      result.stories = 0;
+      await Promise.all(
+        stories.map(async (s) => {
+          if (Date.now() - started > budgetMs / 2) return;
+          try {
+            const n = await ig.storyInsights(s.id);
+            const now = new Date().toISOString();
+            await saveRow(db, {
+              id: s.id,
+              posted_at: normaliseTs(s.timestamp),
+              media_type: s.media_type ?? null,
+              product_type: 'STORY',
+              permalink: s.permalink ?? null,
+              caption: s.caption ?? null,
+              first_line: null,
+              views: n.views ?? null,
+              reach: n.reach ?? null,
+              shares: n.shares ?? null,
+              follows: n.follows ?? null,
+              profile_visits: n.profile_visits ?? null,
+              replies: n.replies ?? null,
+              taps_forward: n.taps_forward ?? null,
+              taps_back: n.taps_back ?? null,
+              exits: n.exits ?? null,
+              swipes_forward: n.swipes_forward ?? null,
+              insights_at: now,
+              updated_at: now,
+            });
+            result.stories!++;
+          } catch {
+            /* this story's numbers failed; the next pull tries again while it is live */
+          }
+        }),
+      );
+    } catch {
+      /* no live stories, or the token can't list them */
+    }
+
     // First pull fetches your history; later ones only the newest posts.
     const { count } = await db.from('ig_media').select('id', { count: 'exact', head: true });
     const listed = await ig.media(count ? 40 : 200);
@@ -155,14 +221,9 @@ export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number
       while (next < targets.length && Date.now() - started < budgetMs) {
         const m = targets[next++];
         try {
-          const { avg_watch_ms, follows, profile_visits, ...n } = await ig.insights(m);
-          const row = { id: m.id, posted_at: normaliseTs(m.timestamp), ...n, insights_at: new Date().toISOString(), updated_at: new Date().toISOString() };
-          // The watch-time columns exist once 0004_watch_time.sql has run; until then, save without them.
-          const { error } = extrasReady ? await db.from('ig_media').upsert({ ...row, avg_watch_ms, follows, profile_visits }) : { error: { message: 'avg_watch_ms' } };
-          if (error && /avg_watch_ms|follows|profile_visits|column/i.test(error.message)) {
-            extrasReady = false;
-            await db.from('ig_media').upsert(row);
-          }
+          const n = await ig.insights(m);
+          // The watch-time columns exist once 0004_watch_time.sql has run; until then, saved without them.
+          await saveRow(db, { id: m.id, posted_at: normaliseTs(m.timestamp), ...n, insights_at: new Date().toISOString(), updated_at: new Date().toISOString() });
           result.withInsights++;
         } catch {
           /* one post's numbers failed; the next pull retries it */
