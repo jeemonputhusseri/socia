@@ -27,8 +27,9 @@ export default async (req: Request): Promise<Response> => {
 
   const t0 = Date.now();
   for (let attempt = 0; attempt < 2; attempt++) {
-    // Netlify lets this run for well over 10 seconds (tested: 25s; Netlify documents up to 26s), so full thinking fits.
-    const budgetMs = 24000 - (Date.now() - t0);
+    // Netlify cuts this site's functions off at 30 seconds (measured 9 Dec 2026; the docs say 60).
+    // 27 leaves room for a cold start and the reply.
+    const budgetMs = 27000 - (Date.now() - t0);
     if (attempt > 0 && budgetMs < 8000) break;
     let text: string;
     try {
