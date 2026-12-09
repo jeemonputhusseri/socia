@@ -37,6 +37,8 @@ export interface StatsResponse {
   token: { renewedAt: string; expiresAt: string | null } | null;
   account: { day: string; followers: number | null }[];
   media: IgMediaRow[];
+  /** Stories, sent apart from posts (older servers sent them inside media). */
+  stories?: IgMediaRow[];
 }
 
 export interface PullResult {
@@ -133,13 +135,13 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
     if (post) claimed.add(post);
 
     if (byDate && post) {
-      out.push({ ...post, igId: m.id, status: 'posted', time, firstLine: m.first_line ?? post.firstLine, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
+      out.push({ ...post, prePostStatus: post.status, igId: m.id, status: 'posted', time, firstLine: m.first_line ?? post.firstLine, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
       continue;
     }
 
     if (post) {
       if (post.igId === m.id && post.status === 'posted' && sameStats(post.stats, stats) && post.permalink === (m.permalink ?? undefined) && post.postedCaption === (m.caption ?? undefined)) continue;
-      out.push({ ...post, igId: m.id, status: 'posted', time: post.igId ? post.time : time, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
+      out.push({ ...post, prePostStatus: post.igId ? post.prePostStatus : post.status, igId: m.id, status: 'posted', time: post.igId ? post.time : time, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
     } else {
       out.push({
         id: `ig-${m.id}`,
@@ -156,6 +158,32 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
         note: 'Posted outside Socia.',
       });
     }
+  }
+  return out;
+}
+
+/**
+ * Undoes posts linked to a story. An older copy of the app took a day's story for that day's
+ * planned post and marked it Posted (or filed the story as an Untagged post). The planned post
+ * goes back to how it was before; a post made from a story is removed.
+ */
+export function unlinkStories(posts: Post[], storyIds: Set<string>): Upsert[] {
+  const out: Upsert[] = [];
+  for (const p of posts) {
+    if (p.deleted_at || !p.igId || !storyIds.has(p.igId)) continue;
+    if (p.id === `ig-${p.igId}`) {
+      out.push({ ...p, deleted_at: new Date().toISOString() });
+      continue;
+    }
+    out.push({
+      ...p,
+      status: p.prePostStatus && p.prePostStatus !== 'posted' ? p.prePostStatus : p.pkg ? 'idea' : 'empty',
+      igId: undefined,
+      permalink: undefined,
+      stats: undefined,
+      postedCaption: undefined,
+      prePostStatus: undefined,
+    });
   }
   return out;
 }
@@ -186,9 +214,15 @@ export const pullNow = () => call<PullResult>('/api/pull', { method: 'POST' });
 /** Fetches what the server has stored and merges it into the device's posts. */
 export async function syncStats(): Promise<StatsResponse> {
   const stats = await fetchStats();
-  saveStories(stats.media);
-  const posts = await db.posts.toArray();
-  const changes = reconcile(posts, stats.media);
+  // Stories come apart from posts; from an older server, pick them out of media.
+  const storyRows = stats.stories ?? stats.media.filter((m) => m.product_type === 'STORY');
+  saveStories(storyRows);
+  const before = await db.posts.toArray();
+  const repairs = unlinkStories(before, new Set(storyRows.map((m) => m.id)));
+  const repaired = new Map(repairs.map((r) => [r.id, r]));
+  const posts = before.map((p) => (repaired.has(p.id) ? ({ ...p, ...repaired.get(p.id) } as Post) : p));
+  const linked = new Map(reconcile(posts, stats.media).map((c) => [c.id, c]));
+  const changes = [...repairs.filter((r) => !linked.has(r.id)), ...linked.values()];
   if (changes.length) {
     const now = new Date().toISOString();
     const byId = new Map(posts.map((p) => [p.id, p]));

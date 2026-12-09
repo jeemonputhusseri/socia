@@ -32,6 +32,8 @@ export interface Post {
   caption?: string; // full caption incl. sign-off and hashtags
   /** The caption as it is on Instagram (edits made there included), from the pull. */
   postedCaption?: string;
+  /** The status before the pull marked it posted, so a wrong link can be undone exactly. */
+  prePostStatus?: PostStatus;
   ask?: 'send' | 'save' | 'other';
   hashtags?: string[];
   pkg?: CreateResponse;

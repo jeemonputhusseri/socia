@@ -24,11 +24,15 @@ export default async (req: Request): Promise<Response> => {
   const failed = [runs, token, account, media].find((r) => r.error);
   if (failed?.error) return json({ error: `Database: ${failed.error.message}`, fix: dbHint(failed.error.code, failed.error.message) }, 500);
 
+  // Stories go in their own list. An older copy of the app (still open, or cached on a phone)
+  // only knows `media`, and would take a story for that day's planned post.
+  const all = media.data ?? [];
   return json({
     lastRun: runs.data?.[0] ?? null,
     token: token.data ? { renewedAt: token.data.updated_at, expiresAt: token.data.expires_at } : null,
     account: account.data ?? [],
-    media: media.data ?? [],
+    media: all.filter((m) => m.product_type !== 'STORY'),
+    stories: all.filter((m) => m.product_type === 'STORY'),
   });
 };
 
