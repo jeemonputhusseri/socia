@@ -384,13 +384,21 @@ function StockList({ terms, kind }: { terms: string[]; kind: StockKind }) {
 function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; remake: boolean }) {
   const steps = [
     'AI label, every time the video or photo is AI-made: in the last step in Instagram, open Advanced settings and turn on "Add AI label". Since 2 December 2026 Instagram limits the reach of realistic AI posts it finds without one; the label itself costs no reach. Real footage needs none.',
+    `No visible logo: if your AI ${kind === 'reel' ? 'video' : 'photo'} tool stamped a logo or watermark on it, crop it out before uploading. Instagram shows watermarked posts to fewer people.`,
     ...(kind === 'reel' ? [`Audio: search "${audio ?? 'soft piano morning'}", prefer a trending ↗ track, and mute the clip's own sound.`] : []),
+    ...(kind === 'reel'
+      ? [
+          'Cover: tap Edit cover and pick a frame with the hook on it. Then check the profile-grid crop (the grid shows a taller 3:4 crop) so the words are not cut off.',
+          'Keep "Show in feed" (or "Also share to feed") turned on, so the reel stays on your profile grid.',
+        ]
+      : ['Grid: your profile grid crops posts to 3:4. Check the words on the first image still fit inside that crop.']),
     ...(remake && kind === 'reel' ? ['Trial reel: this is a remake, so share it as a Trial reel (shown to non-followers first).'] : []),
     ...(kind === 'reel' ? ['Not up at 7? Schedule it in the Instagram app the night before (Advanced settings, then Schedule). The music library still works there.'] : []),
     'Caption: paste it as it is (sign-off and hashtags are already in).',
+    'Location (optional): add your city. Instagram lists it among the sharing steps, and it can show the post to people nearby.',
     'Alt text: in Advanced settings, then Accessibility, describe the visual in one line (for example: steam rising from a cup by a sunlit window). It helps people using screen readers, and may help Instagram understand the post.',
     'Brand deal? Turn on the Paid partnership label. Instagram requires it for paid or gifted posts.',
-    'After posting: tap Posted in Socia, then reshare to your story at about 7:05.',
+    'After posting: reshare to your story at about 7:05. Socia ticks the post and the story by itself once Instagram shows them.',
   ];
   return (
     <details className="fade-in rounded-2xl border border-info-line bg-info-ground px-4 py-3">
