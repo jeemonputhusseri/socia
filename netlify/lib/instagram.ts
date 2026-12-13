@@ -177,14 +177,18 @@ export class Ig {
           c.parentId ||= one.parent_id || undefined;
         }),
     );
-    for (const c of out) {
-      if (!c.replies.some((r) => !r.username)) continue;
-      try {
-        c.replies = await this.replies(c.id);
-      } catch {
-        /* keep what we have */
-      }
-    }
+    // In parallel: one at a time, a busy post took longer than Netlify allows.
+    await Promise.all(
+      out
+        .filter((c) => c.replies.some((r) => !r.username))
+        .map(async (c) => {
+          try {
+            c.replies = await this.replies(c.id);
+          } catch {
+            /* keep what we have */
+          }
+        }),
+    );
     return foldReplies(out);
   }
 
@@ -198,12 +202,15 @@ export class Ig {
       timestamp: r.timestamp ?? '',
     }));
     // Still nameless: ask for each reply on its own.
-    for (const r of list) {
-      if (r.username && r.timestamp) continue;
-      const one = await this.get(r.id, { fields: 'username,timestamp,from' }).catch(() => ({}) as any);
-      r.username ||= one.username ?? one.from?.username ?? '';
-      r.timestamp ||= one.timestamp ?? '';
-    }
+    await Promise.all(
+      list
+        .filter((r) => !r.username || !r.timestamp)
+        .map(async (r) => {
+          const one = await this.get(r.id, { fields: 'username,timestamp,from' }).catch(() => ({}) as any);
+          r.username ||= one.username ?? one.from?.username ?? '';
+          r.timestamp ||= one.timestamp ?? '';
+        }),
+    );
     return list;
   }
 

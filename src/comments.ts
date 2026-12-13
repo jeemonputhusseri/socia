@@ -31,6 +31,10 @@ export interface CommentsResult {
   posts: PostComments[];
   /** waiting = new comments; followUps = people who wrote back after your reply (optional). */
   totals: { fromOthers: number; replied: number; waiting: number; followUps?: number };
+  /** Your own latest replies (newest first), so new drafts don't repeat them. */
+  recentReplies?: string[];
+  /** Posts not checked before the time ran out. */
+  unchecked?: number;
 }
 
 interface State {
@@ -85,7 +89,9 @@ export async function loadComments(force = false, maxAgeMs = REFRESH_MS): Promis
   set({ loading: true, error: '' });
   try {
     const res = await fetch('/api/comments', { headers: authHeaders() });
-    const body = await res.json().catch(() => ({ error: serverError(res.status) }));
+    // Reading comments never uses Gemini: a 502 or 504 here means Instagram answered too slowly.
+    const slow = 'Instagram took too long to answer. Try again in a minute.';
+    const body = await res.json().catch(() => ({ error: res.status === 502 || res.status === 504 ? slow : serverError(res.status) }));
     if (!res.ok && !('posts' in body)) throw new Error(body.error ?? `Server returned ${res.status}`);
     set({ data: body as CommentsResult, at: Date.now() });
   } catch (e) {
@@ -116,7 +122,9 @@ export async function draftReplies(items: { id: string; text: string; username: 
 }
 
 async function draftOnce(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {
-  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'draft', items, voice }) });
+  // Your latest replies go along, so the new drafts don't open or close the same way.
+  const recent = (state.data?.recentReplies ?? []).map((r) => r.slice(0, 300)).slice(0, 20);
+  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'draft', items, voice, recent }) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return Object.fromEntries((body.drafts as { id: string; reply: string }[]).map((d) => [d.id, d.reply]));

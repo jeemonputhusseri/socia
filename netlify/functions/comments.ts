@@ -16,6 +16,8 @@ const Draft = z.object({
   action: z.literal('draft'),
   voice: z.string().max(12000),
   items: z.array(z.object({ id: z.string(), text: z.string().max(2200), username: z.string().max(60), post: z.string().max(300).optional() })).min(1).max(30),
+  /** Your latest replies, so drafts don't repeat them. */
+  recent: z.array(z.string().max(300)).max(30).optional(),
 });
 const Engage = z.object({ action: z.literal('engage'), page: z.string().regex(/^[\w.]{1,30}$/), caption: z.string().max(2200).optional(), voice: z.string().max(12000) });
 const Reply = z.object({ action: z.literal('reply'), commentId: z.string().regex(/^\d+$/), message: z.string().trim().min(1).max(2200) });
@@ -65,7 +67,7 @@ export default async (req: Request): Promise<Response> => {
   if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
 
   try {
-    return json({ drafts: await draftReplies(key, draft.data.voice, draft.data.items) });
+    return json({ drafts: await draftReplies(key, draft.data.voice, draft.data.items, draft.data.recent ?? []) });
   } catch (e) {
     const message = (e as Error).message;
     await logDraftError(db, message, draft.data.items.length).catch(() => {});

@@ -35,6 +35,37 @@ export interface CommentsResult {
   /** Over the posts checked: comments from others, and how many have a reply from you. */
   /** waiting = new comments (what counts and pings); followUps = replies after yours (optional). */
   totals: { fromOthers: number; replied: number; waiting: number; followUps: number };
+  /** Your own latest replies (newest first), so new drafts don't repeat them. */
+  recentReplies?: string[];
+  /** Posts not checked before the time ran out (the next refresh reads them). */
+  unchecked?: number;
+}
+
+/** Pure: your own replies in these threads, newest first, without repeats. */
+export function myReplies(comments: IgComment[], me: string, max = 20): string[] {
+  const mine = (u: string) => u.toLowerCase() === me.toLowerCase();
+  const all = comments.flatMap((c) => [{ text: c.text, username: c.username, timestamp: c.timestamp }, ...c.replies]);
+  const out: string[] = [];
+  for (const r of all.filter((m) => mine(m.username) && m.text.trim()).sort((a, b) => b.timestamp.localeCompare(a.timestamp))) {
+    if (!out.includes(r.text.trim())) out.push(r.text.trim());
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Runs `work` on each item, a few at a time, starting no new item after the deadline. */
+export async function pool<T, R>(items: T[], size: number, deadline: number, work: (item: T) => Promise<R>): Promise<(R | undefined)[]> {
+  const out: (R | undefined)[] = new Array(items.length).fill(undefined);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length && Date.now() < deadline) {
+      const i = next++;
+      const left = deadline - Date.now();
+      out[i] = await Promise.race([work(items[i]), new Promise<undefined>((r) => setTimeout(() => r(undefined), Math.max(0, left)))]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return out;
 }
 
 /**
@@ -71,7 +102,9 @@ export function waitingFrom(comments: IgComment[], me: string, skips: Set<string
  * Reads comments on the posts of the last `days` days, listed live from Instagram (so a post made
  * after the 6am pull counts too). Posts with no comments are skipped without a call.
  */
-export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<string>, days = 30, maxPosts = 20): Promise<CommentsResult> {
+export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<string>, days = 30, maxPosts = 20, budgetMs = 20_000): Promise<CommentsResult> {
+  // Netlify cuts a request at about 30s (a 502): answer well before, with what was read so far.
+  const deadline = Date.now() + budgetMs;
   const empty: CommentsResult = { ok: false, posts: [], totals: { fromOthers: 0, replied: 0, waiting: 0, followUps: 0 } };
   let ig: Ig;
   let username = '';
@@ -99,17 +132,29 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
   let firstError = '';
   let onInstagram = 0;
   let readable = 0;
-  for (const m of media ?? []) {
-    let comments: IgComment[];
-    try {
-      comments = await ig.comments(m.id);
-    } catch (e) {
-      const msg = (e as Error).message;
-      if (isPermissionError(msg)) return { ...empty, username, problem: 'needs-permission', message: msg };
+  const mine: IgComment[] = [];
+  // Several posts at a time, in order: one by one, 20 posts took longer than Netlify allows.
+  const read = await pool(media ?? [], 5, deadline, (m) =>
+    ig.comments(m.id).then(
+      (comments) => ({ comments }),
+      (e: Error) => ({ error: e.message }),
+    ),
+  );
+  let unchecked = 0;
+  for (const [i, m] of (media ?? []).entries()) {
+    const r = read[i];
+    if (!r) {
+      unchecked++;
+      continue;
+    }
+    if ('error' in r) {
+      if (isPermissionError(r.error)) return { ...empty, username, problem: 'needs-permission', message: r.error };
       failed++;
-      firstError ||= msg;
+      firstError ||= r.error;
       continue; // one post failing shouldn't hide the others
     }
+    const comments = r.comments;
+    mine.push(...comments);
     onInstagram += m.count;
     readable += comments.reduce((n, c) => n + 1 + c.replies.length, 0);
     const w = waitingFrom(comments, username, skips);
@@ -119,8 +164,10 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
     out.totals.followUps += w.waiting.filter((x) => x.followUp).length;
     if (w.waiting.length) out.posts.push({ mediaId: m.id, permalink: m.permalink, firstLine: m.first_line, postedAt: m.posted_at, waiting: w.waiting });
   }
+  out.recentReplies = myReplies(mine, username);
+  if (unchecked) out.unchecked = unchecked;
   // Every post failed: say why, rather than a false "all caught up".
-  if (failed && failed === (media ?? []).length) return { ...empty, username, problem: 'error', message: `Instagram said: ${firstError}` };
+  if (failed && failed === (media ?? []).length - unchecked) return { ...empty, username, problem: 'error', message: `Instagram said: ${firstError}` };
   // Instagram counts comments but shares none: the Meta app is in Development mode, where only
   // comments from people with a role on the app come through. Say so, not "all caught up".
   if (onInstagram > 0 && readable === 0) {

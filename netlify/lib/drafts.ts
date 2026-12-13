@@ -7,34 +7,151 @@ export interface DraftItem {
   post?: string;
 }
 
-function systemPrompt(voice: string): string {
+/** Phrases that read like a brand's support desk, not a person. Drafts using one are redone. */
+export const BUSINESSY = [
+  'thank you for your kind words',
+  'thanks for your kind words',
+  'thank you for your support',
+  'thanks for your support',
+  'thank you for sharing',
+  'thanks for sharing',
+  'thank you for watching',
+  'thanks for watching',
+  'thank you for the love',
+  'thank you so much for',
+  'we appreciate',
+  'i appreciate',
+  'appreciate it',
+  'appreciate your',
+  'means a lot',
+  'means the world',
+  'glad you enjoyed',
+  'glad you liked',
+  'glad it resonated',
+  'happy you enjoyed',
+  'resonated with you',
+  'resonates with you',
+  'stay tuned',
+  'stay blessed',
+  'have a blessed day',
+  'wishing you a wonderful day',
+  'wishing you a beautiful day',
+  'have a wonderful day',
+  'have a great day',
+  'kind words',
+  'your support',
+  'our page',
+  'our community',
+  'feel free',
+  'valuable',
+  'absolutely',
+  'truly',
+];
+
+function systemPrompt(voice: string, recent: string[]): string {
   return [
-    'You reply to comments for @life.is.beautiful_._, a faceless good-morning quote page, as the page itself.',
+    'You reply to comments for @life.is.beautiful_._, a small good-morning quote page, as the person who runs it.',
     'VOICE RULES:',
     voice,
     '',
-    'Reply rules (from the page playbook):',
-    '- Warm and short: one or two short sentences, under 25 words.',
-    '- Reply to what they actually said. If they only sent emoji or "good morning", greet them back warmly.',
-    '- A comment that reads [sent a GIF or sticker, no words] gets a short warm thank-you, under 10 words.',
-    '- Never ask a question. No question marks. End on a warm wish or a thank-you instead.',
-    '- Reply in the language the commenter used if it is not English.',
-    '- At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes. No hashtags. No links.',
+    'How the replies should sound:',
+    '- Like a real person answering on their phone between other things: casual, warm, a little personal. Not a brand, not customer support, not a greeting card.',
+    '- Short. Most replies 3 to 12 words; one or two words is fine when it fits ("Same here 🤍", "Morning to you too ☕").',
+    '- Answer what they actually said, with one small specific touch from their words or the post. A reply that could sit under any comment is wrong.',
+    '- Speak as "I", never "we" or "our page". Never thank people for "kind words", "support" or "sharing", and never say "means a lot", "glad you enjoyed", "resonates", "stay blessed" or "have a wonderful day".',
+    '- Not every reply needs a thank-you or a wish. Mix it up: agree, react, add a tiny thought, return the greeting, or just a warm few words.',
+    '- If they only sent emoji or "good morning", answer like a friend would ("Good morning ☀️", "Morning! Coffee in hand ☕", "🤍🤍"), different each time.',
+    '- A comment that reads [sent a GIF or sticker, no words] gets 1 to 5 warm words.',
+    '- Never ask a question. No question marks.',
+    "- Reply in the commenter's language if it is not English, in the same casual tone.",
+    '- Emoji: about half the replies have one, the rest none. Only from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes, no hashtags, no links, no names or @handles.',
     '- Never bait ("comment YES", "tag 3 friends"), never sell, never argue. If a comment is rude or spam, reply with an empty string.',
+    '',
+    'NO REPEATS:',
+    '- In this batch, no two replies may start with the same word, and no two may end the same way.',
+    '- Do not use the openings, endings or stock phrases of my recent replies below. Find new words.',
+    ...(recent.length ? ['', 'MY RECENT REPLIES (do not echo these):', ...recent.map((r) => `- ${r}`)] : []),
+    '',
     'Return only JSON: {"drafts":[{"id":"the comment id","reply":"..."}]}',
   ].join('\n');
 }
 
+/** Pure: lower-case words of a reply, without emoji or punctuation. */
+function words(s: string): string[] {
+  return s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}'\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/**
+ * Pure: which drafts to redo, and why. A draft is redone when it uses a businessy phrase, opens
+ * with the same two words as another draft or a recent reply, or ends with the same three words.
+ * Short replies (under three words) only count when they are word for word the same.
+ */
+export function needsRedo(drafts: { id: string; reply: string }[], recent: string[] = []): Map<string, string> {
+  const out = new Map<string, string>();
+  const seenStart = new Set<string>();
+  const seenEnd = new Set<string>();
+  const seenWhole = new Set<string>();
+  const note = (w: string[]) => {
+    if (!w.length) return;
+    seenWhole.add(w.join(' '));
+    if (w.length >= 3) {
+      seenStart.add(w.slice(0, 2).join(' '));
+      seenEnd.add(w.slice(-3).join(' '));
+    }
+  };
+  recent.forEach((r) => note(words(r)));
+  for (const d of drafts) {
+    if (!d.reply.trim()) continue;
+    const w = words(d.reply);
+    const low = ` ${w.join(' ')} `;
+    const phrase = BUSINESSY.find((p) => low.includes(` ${p} `));
+    if (phrase) out.set(d.id, `sounds like a brand ("${phrase}")`);
+    else if (w.length && seenWhole.has(w.join(' '))) out.set(d.id, 'same as another reply');
+    else if (w.length >= 3 && seenStart.has(w.slice(0, 2).join(' '))) out.set(d.id, `opens like another reply ("${w.slice(0, 2).join(' ')}")`);
+    else if (w.length >= 3 && seenEnd.has(w.slice(-3).join(' '))) out.set(d.id, `ends like another reply ("${w.slice(-3).join(' ')}")`);
+    note(w);
+  }
+  return out;
+}
+
 /** Gemini drafts one reply per comment; returns { id, reply } for each comment it answered. */
-export async function draftReplies(key: string, voice: string, items: DraftItem[]): Promise<{ id: string; reply: string }[]> {
+export async function draftReplies(key: string, voice: string, items: DraftItem[], recent: string[] = []): Promise<{ id: string; reply: string }[]> {
+  const start = Date.now();
   // Only the words of each comment go to Gemini, never who wrote it: people's Instagram details stay here.
-  const user = items.map((i) => `id ${i.id}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`).join('\n');
+  const line = (i: DraftItem) => `id ${i.id}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`;
   // Lite models first: fast, fine for one-line replies, and their free quota is separate from
   // the one Create uses (tested 5 Dec 2026: 3.1 Flash Lite and flash-lite-latest answer in 1-2s).
-  const text = await geminiJson(key, systemPrompt(voice), user, { fast: true, budgetMs: 15000, prefer: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] });
-  const out = readDrafts(text, items);
-  if (!out) throw new Error('The AI drafts came back in the wrong shape. Try again.');
-  return out.map((d) => ({ ...d, reply: dropQuestions(d.reply) }));
+  const opts = { fast: true, temperature: 1, prefer: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] };
+  const text = await geminiJson(key, systemPrompt(voice, recent), items.map(line).join('\n'), { ...opts, budgetMs: 15000 });
+  const read = readDrafts(text, items);
+  if (!read) throw new Error('The AI drafts came back in the wrong shape. Try again.');
+  let out = read.map((d) => ({ ...d, reply: dropQuestions(d.reply) }));
+
+  // One more pass for drafts that sound like a brand or repeat another reply, if time allows.
+  const redo = needsRedo(out, recent);
+  const left = 22000 - (Date.now() - start);
+  if (redo.size && left > 6000) {
+    const keep = out.filter((d) => !redo.has(d.id)).map((d) => d.reply);
+    const again = items.filter((i) => redo.has(i.id));
+    const user = [
+      ...again.map((i) => `${line(i)}\n  (first draft "${out.find((d) => d.id === i.id)?.reply}" was rejected: ${redo.get(i.id)})`),
+      '',
+      'Already used, so open and end differently from these too:',
+      ...keep.map((r) => `- ${r}`),
+    ].join('\n');
+    try {
+      const fixed = readDrafts(await geminiJson(key, systemPrompt(voice, recent), user, { ...opts, budgetMs: left - 1000 }), again) ?? [];
+      const byId = new Map(fixed.filter((d) => d.reply.trim()).map((d) => [d.id, dropQuestions(d.reply)]));
+      out = out.map((d) => (byId.has(d.id) ? { ...d, reply: byId.get(d.id)! } : d));
+    } catch {
+      /* keep the first drafts: you edit before sending anyway */
+    }
+  }
+  return out;
 }
 
 /** Pure: removes any question sentence the model added anyway, keeping the rest of the reply. */

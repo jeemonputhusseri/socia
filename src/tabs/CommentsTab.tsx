@@ -64,7 +64,12 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   useEffect(() => {
     void loadComments();
   }, []);
-  const { pull, refreshing } = usePullToRefresh(() => loadComments(true));
+  // A refresh only reads Instagram: an old Gemini drafting error shouldn't stay on screen with it.
+  const refresh = () => {
+    setDraftError('');
+    return loadComments(true);
+  };
+  const { pull, refreshing } = usePullToRefresh(refresh);
   const at = useComments().at;
   const updated = at ? Math.round((Date.now() - at) / 60_000) : null;
 
@@ -119,7 +124,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           <li>Generate a new token and paste it into Netlify as IG_TOKEN, then redeploy.</li>
           <li>Come back here and tap Refresh.</li>
         </ol>
-        <Button onClick={() => void loadComments(true)}>
+        <Button onClick={() => void refresh()}>
           <RefreshCw size={16} aria-hidden="true" />
           Refresh
         </Button>
@@ -194,7 +199,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
             !data ? (loading ? 'Checking comments…' : 'Comments') : total ? `${total} comment${total > 1 ? 's' : ''} waiting` : data.ok ? 'All caught up' : 'Comments'
           }
           right={
-            <Button variant="quiet" aria-label="Refresh" className="px-2" disabled={loading} onClick={() => void loadComments(true)}>
+            <Button variant="quiet" aria-label="Refresh" className="px-2" disabled={loading} onClick={() => void refresh()}>
               <RefreshCw size={18} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
             </Button>
           }
@@ -208,6 +213,11 @@ export function CommentsTab({ settings }: { settings: Settings }) {
         {updated != null && (
           <p className="m-0 text-[11px] text-muted">
             {loading ? 'Checking Instagram…' : `Updated ${updated < 1 ? 'just now' : `${updated} min ago`}`} · refreshes every 30 min, or pull down
+          </p>
+        )}
+        {!loading && !!data?.unchecked && (
+          <p className="m-0 text-[11px] text-warn">
+            Instagram was slow: {data.unchecked} older post{data.unchecked > 1 ? 's' : ''} not checked this time. Refresh to read the rest.
           </p>
         )}
         {total > 0 && (

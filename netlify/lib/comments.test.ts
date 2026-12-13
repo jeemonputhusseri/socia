@@ -104,3 +104,33 @@ describe('what goes to Gemini for reply drafts', () => {
     spy.mockRestore();
   });
 });
+
+describe('reading comments in time', () => {
+  it('pool keeps order, runs a few at a time and stops at the deadline', async () => {
+    const { pool } = await import('./comments');
+    let running = 0;
+    let most = 0;
+    const work = async (n: number) => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, n === 9 ? 500 : 10));
+      running--;
+      return n * 2;
+    };
+    const out = await pool([1, 2, 3, 4, 5, 6, 9], 3, Date.now() + 150, work);
+    expect(most).toBe(3);
+    expect(out.slice(0, 6)).toEqual([2, 4, 6, 8, 10, 12]);
+    expect(out[6]).toBeUndefined(); // too slow: left for the next refresh
+  });
+
+  it('myReplies lists your own replies newest first, without repeats', async () => {
+    const { myReplies } = await import('./comments');
+    const me = 'life.is.beautiful_._';
+    const t = (h: number) => `2026-12-1${h}T00:00:00Z`;
+    const list: IgComment[] = [
+      { id: 'a', text: 'lovely', username: 'anu', timestamp: t(1), likeCount: 0, replies: [{ id: 'a1', text: 'Morning to you too ☕', username: me, timestamp: t(2) }] },
+      { id: 'b', text: 'nice', username: 'ravi', timestamp: t(1), likeCount: 0, replies: [{ id: 'b1', text: 'Same here 🤍', username: me, timestamp: t(3) }, { id: 'b2', text: 'Morning to you too ☕', username: 'Life.Is.Beautiful_._', timestamp: t(4) }] },
+    ];
+    expect(myReplies(list, me)).toEqual(['Morning to you too ☕', 'Same here 🤍']);
+  });
+});
