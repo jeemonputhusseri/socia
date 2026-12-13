@@ -7,6 +7,7 @@ import { scoreHook } from '../hooks';
 import { checkCards } from '../cards';
 import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
+import type { GreetingOption } from '../greetings';
 
 const verdictTone = { STRONG: 'good', OK: 'neutral', WEAK: 'warn' } as const;
 
@@ -34,6 +35,7 @@ export function PackageView({
   editing,
   onEdit,
   checks,
+  greetings,
 }: {
   pkg: CreateResponse;
   caption?: string;
@@ -46,6 +48,8 @@ export function PackageView({
   onEdit?: (pkg: CreateResponse) => void;
   /** The caption checks, shown with the caption. */
   checks?: ReactNode;
+  /** Scored cover greetings to choose from (Create); without them the chosen one is just shown. */
+  greetings?: GreetingOption[];
 }) {
   // Edits work on a copy, so the saved package only changes when you save.
   const edit = (change: (draft: any) => void) => {
@@ -192,6 +196,15 @@ export function PackageView({
             <T value={c.text} editing={editing} label={`Card ${i + 1}, ${c.from} to ${c.to} seconds`} className={`flex-1 ${i === 0 ? 'font-semibold' : ''}`} onChange={(v) => edit((d) => (d.cards[i].text = v))} />
           </div>
         ))}
+        {(pkg.greeting !== undefined || greetings) && (
+          <GreetingPicker
+            value={pkg.greeting ?? ''}
+            options={greetings}
+            editing={editing}
+            lengthSec={pkg.shotPlan.lengthSec}
+            onChange={onEdit ? (v) => edit((d) => (d.greeting = v)) : undefined}
+          />
+        )}
         <div className="rounded-xl border border-info-line bg-info-ground p-2.5 flex gap-2 text-[13px]">
           <Music size={16} className="text-info shrink-0 mt-0.5" aria-hidden="true" />
           <div>
@@ -240,6 +253,70 @@ export function PackageView({
       <VisualCard pkg={pkg} editing={editing} edit={edit} />
 
       <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />
+    </div>
+  );
+}
+
+/**
+ * The cover greeting as its own text, under the hook: the chosen one, and (in Create) the day's
+ * options, each with a score and the reasons behind it.
+ */
+function GreetingPicker({
+  value,
+  options,
+  editing,
+  lengthSec,
+  onChange,
+}: {
+  value: string;
+  options?: GreetingOption[];
+  editing?: boolean;
+  lengthSec: number;
+  onChange?: (v: string) => void;
+}) {
+  const tone = { STRONG: 'good', OK: 'neutral', WEAK: 'warn' } as const;
+  const pickable = !!options && !!onChange && !editing;
+  return (
+    <div className="rounded-xl border border-line p-2.5 flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold">Greeting · its own text, under the hook</span>
+        {value && !editing && <CopyButton text={value} />}
+      </div>
+      {editing && onChange ? (
+        <T value={value} editing label="Greeting" className="text-sm" onChange={onChange} />
+      ) : !pickable ? (
+        <span className="text-sm">{value || 'No greeting'}</span>
+      ) : (
+        <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Greeting">
+          {[...options!, { text: '', score: -1, verdict: 'OK' as const, why: ['Only the hook on the cover'] }].map((o) => {
+            const on = o.text === value;
+            return (
+              <button
+                key={o.text || 'none'}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onChange!(o.text)}
+                className={`text-left rounded-lg border px-2.5 py-1.5 min-h-11 flex flex-col gap-0.5 ${on ? 'border-accent bg-raised' : 'border-line bg-transparent'}`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className={`flex-1 text-sm ${on ? 'font-semibold' : ''}`}>{o.text || 'No greeting'}</span>
+                  {o.score >= 0 && (
+                    <Badge tone={tone[o.verdict]}>
+                      {o.score} {o.verdict.toLowerCase()}
+                    </Badge>
+                  )}
+                </span>
+                <span className="text-[11px] text-muted">{o.why.slice(0, 2).join(' · ')}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <p className="m-0 text-[11px] text-muted">
+        On the cover from the first frame, smaller than the hook, and again for the last second (about {Math.max(1, lengthSec - 1)}–{lengthSec}s). The score weighs fit to the
+        day, what worked on your page, freshness and length.
+      </p>
     </div>
   );
 }

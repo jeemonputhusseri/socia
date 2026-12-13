@@ -20,8 +20,9 @@ export const LIGHT_MOODS = [
   'bright clear morning, white and soft cream tones',
 ];
 
-/** Cover greetings: "Good morning!" stays the most common (it is on 18 of the 19 top reels). */
-const GREETINGS = ['Good morning!', 'Rise and shine', 'Good morning!', 'Hello, new day', 'Good morning!', 'Morning, sunshine'];
+/** Cover greetings: "Good morning!" stays the most common (it is on 18 of the 19 top reels). The app
+ *  now offers scored options (greetings.ts); this is only the brief's default. */
+const GREETINGS = ['Good morning!', 'Good morning ☀️', 'Good morning!', 'Hello, new day', 'Good morning!', 'Morning, sunshine'];
 
 export interface Creative {
   sendTo?: string;

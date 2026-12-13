@@ -10,7 +10,7 @@ import { defaultSettings } from './settings';
 import type { CreateResponse } from './contracts';
 import type { Post } from './db';
 
-const reel = sampleReel as CreateResponse & { kind: 'reel' };
+const reel = { ...sampleReel, cards: [...sampleReel.cards, { from: 6, to: 8, text: 'A second card' }] } as CreateResponse & { kind: 'reel' };
 
 describe('applyFix', () => {
   it('changes a card in the package, leaving the caption alone', () => {

@@ -12,6 +12,7 @@ import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
 import { PostPreview } from '../components/PostPreview';
+import { greetingOptions, splitCover } from '../greetings';
 import { IdeaBank } from '../components/IdeaBank';
 import { markUsed } from '../ideas';
 import { toast } from '../toast';
@@ -116,7 +117,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       : undefined;
     if (draft?.pkg) {
       setFormat(draft.format);
-      setPkg(draft.pkg);
+      setPkg(splitCover(draft.pkg));
       setCaption(draft.caption ?? '');
       setIdea(draft.idea ?? '');
       setRemakeOf(draft.remakeOf ?? '');
@@ -138,6 +139,9 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     ? checkCaption(caption, { morning: (slot?.time ?? '07:00') < '12:00', hashtagSet: hashtags, hardDay: /hard|heal/i.test(slot?.theme ?? ''), year: yearOf(date) }, settings)
     : [];
   const { fails } = summarise(results);
+  // Cover greetings for a reel, scored for this day (best first).
+  const morningPost = (slot?.time ?? '07:00') < '12:00';
+  const greetings = format === 'reel' ? greetingOptions(date, morningPost, live) : undefined;
 
   async function write() {
     setBusy(true);
@@ -146,7 +150,12 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     const req = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf });
     setDraftId(null); // a rewrite is no longer the saved draft
     try {
-      const out = await createPackage(req, { retry: true, onRetry: () => setRetrying(true) });
+      let out = await createPackage(req, { retry: true, onRetry: () => setRetrying(true) });
+      // The greeting is its own text: start with the day's best option (none on an evening post).
+      if (out.kind === 'reel' && out.greeting === undefined) {
+        const best = greetingOptions(date, morningPost, live)[0];
+        out = { ...out, greeting: morningPost || festivalOn(date) ? (best?.text ?? '') : '' };
+      }
       setPkg(out);
       setSetupOpen(false);
       setCaption(out.kind !== 'story' ? composeCaption(out.caption, settings, hashtags, yearOf(date)) : '');
@@ -425,6 +434,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             editing={editing}
             onEdit={setPkg}
             checks={hasCaption(format) ? <CheckPanel results={results} text={caption} onFix={setCaption} /> : undefined}
+            greetings={greetings}
           />
           {/* Always within reach while you read the package. */}
           <div className="sticky bottom-24 z-20">

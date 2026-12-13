@@ -30,7 +30,8 @@ export function PostPreview({ pkg, caption, handle }: { pkg: CreateResponse; cap
   if (pkg.kind === 'story') return null;
   const reel = pkg.kind === 'reel';
   const text = coverText(pkg);
-  const lines = text.split('\n').filter((l) => l.trim());
+  // The greeting is its own text under the hook (reels written since the split keep it apart).
+  const lines = [...text.split('\n'), ...(pkg.kind === 'reel' && pkg.greeting ? [pkg.greeting] : [])].filter((l) => l.trim());
   const cap = caption ? beforeMore(caption) : null;
   const firstLine = caption?.split('\n').find((l) => l.trim()) ?? '';
   const firstFits = cap ? cap.shown.startsWith(firstLine.trim()) : true;

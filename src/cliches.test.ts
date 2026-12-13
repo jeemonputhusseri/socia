@@ -16,7 +16,7 @@ describe('clichés', () => {
   it('writtenText covers what a reader sees, not the prompts', () => {
     const reel = writtenText(sampleReel);
     expect(reel).toContain(sampleReel.hooks[0].line);
-    expect(reel).toContain(sampleReel.cards[1].text);
+    expect(reel).toContain(sampleReel.cards[0].text);
     expect(reel).not.toContain(sampleReel.prompts[0].prompt);
     expect(writtenText(sampleImage)).toContain(sampleImage.textOnImage);
   });

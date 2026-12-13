@@ -9,10 +9,8 @@ export const sampleReel: ReelPackage = {
     { line: 'A soft morning is still a good morning. Smile.', why: 'Calm reframe, short and warm.', formula: 'Gentle flip' },
     { line: 'Let today be easy on your heart. Smile a little.', why: 'Reader-first, kind instruction without preaching.', formula: 'Morning hope' },
   ],
-  cards: [
-    { from: 0, to: 5, text: 'Smile. The little things are waiting for you today.' },
-    { from: 5, to: 8, text: 'Good morning!' },
-  ],
+  cards: [{ from: 0, to: 8, text: 'Smile. The little things are waiting for you today.' }],
+  greeting: 'Good morning!',
   shotPlan: {
     lengthSec: 8,
     clips: [{ id: 'A', look: 'Small pink and white flowers on a sunny windowsill, petals moving in a light breeze' }],
