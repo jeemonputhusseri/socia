@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Circle, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Circle, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { cardTones } from '../ui/Card';
 import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
-import { nextAsk, nextRemakes, planSlot } from '../brief';
+import { buildRequest, nextAsk, nextRemakes, planSlot } from '../brief';
 import { nextFestival } from '../festivals';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
@@ -17,10 +17,13 @@ import { ProfileSetupCard } from '../components/ProfileSetupCard';
 import { AccountCheckCard } from '../components/AccountCheckCard';
 import { Thumb } from '../components/Thumb';
 import { AsPosted } from '../components/AsPosted';
+import { PostedReviewCard } from '../components/PostedReviewCard';
 import { toast } from '../toast';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
-import { syncStats } from '../stats';
+import { checkInstagram, lastChecked, syncStats, usualSharesPer100, usualViews } from '../stats';
+import { useStoryDays } from '../stories';
+import { canCallServer } from '../api';
 import { loadThumbs } from '../thumbs';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
@@ -44,8 +47,22 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
   const warnings = weekWarnings(week, live);
   const todayPlan = week.find((d) => d.date === today);
   const isThisWeek = monday === mondayOf(today);
-  // Pull down: fresh comments and Instagram numbers.
-  const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), syncStats().catch(() => {}), loadThumbs(true)]));
+  // Pull down: fresh comments, and a real check of Instagram (new posts, stories, numbers).
+  const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), checkInstagram().catch(() => syncStats().catch(() => {})), loadThumbs(true)]));
+
+  // Once today's post or story time has passed and Instagram hasn't shown it yet, Socia checks
+  // Instagram by itself (at most every 10 minutes). Nothing is ticked by hand.
+  const storySeenToday = !!useStoryDays().find((d) => d.date === today)?.frames.length;
+  useEffect(() => {
+    if (!canCallServer() || !todayPlan?.slot) return;
+    const time = todayPlan.post?.time ?? todayPlan.slot.time;
+    const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+    const postWaiting = todayPlan.post?.status === 'ready' || (todayPlan.post?.status === 'posted' && !todayPlan.post.igId);
+    if (now < time || (!postWaiting && storySeenToday)) return;
+    if (Date.now() - lastChecked() < 10 * 60_000) return;
+    void checkInstagram().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit to Plan
+  }, [today]);
 
   if (open) {
     return (
@@ -58,6 +75,15 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
           // Posted: what actually went out comes first; the plan it came from stays below, folded.
           <>
             <AsPosted post={open} />
+            {open.format !== 'story' && (
+              <PostedReviewCard
+                build={() => ({
+                  request: buildRequest({ format: open.format, date: open.date, settings, posts: live, ask: open.ask === 'save' ? 'save' : 'send' }),
+                  mediaId: open.igId!,
+                  usual: { views: usualViews(live, open.date), sharesPer100: usualSharesPer100(live, open.date) },
+                })}
+              />
+            )}
             {open.pkg && (
               <details className="rounded-2xl border border-line bg-card px-4 py-3">
                 <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">Socia’s package for this post</summary>
@@ -258,8 +284,20 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
   const format = slot ? (FORMAT[day.post?.format ?? slot.format]?.label ?? 'Post') : null;
   const time = day.post?.time ?? slot?.time ?? '07:00';
 
-  const postDone = status === 'posted';
-  const storyDone = !!day.post?.storyDone;
+  // Done only when Instagram shows it: the post linked to a real Instagram post, a story seen that day.
+  const postDone = status === 'posted' && !!day.post?.igId;
+  const handMarked = status === 'posted' && !day.post?.igId;
+  const story = useStoryDays().find((d) => d.date === day.date);
+  const storyDone = !!story?.frames.length;
+  const [checking, setChecking] = useState(false);
+  const checked = lastChecked();
+  const check = () => {
+    setChecking(true);
+    void checkInstagram()
+      .then(() => toast('Checked Instagram'))
+      .catch((e: Error) => toast(e.message, 'warn'))
+      .finally(() => setChecking(false));
+  };
   const waiting = comments?.totals.waiting ?? 0;
   const repliesKnown = !!comments?.ok;
   const repliesDone = repliesKnown && waiting === 0;
@@ -282,23 +320,30 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
           <TodayJob
             done={postDone}
             label={`${format} · ${time}`}
-            detail={isDraft(day.post) ? 'Draft to review' : status === 'ready' ? 'Ready to post' : status === 'posted' ? 'Posted' : 'Not written yet'}
+            detail={
+              isDraft(day.post)
+                ? 'Draft to review'
+                : status === 'ready'
+                  ? 'Ready · ticks itself once it is on Instagram'
+                  : postDone
+                    ? 'On Instagram'
+                    : handMarked
+                      ? 'Not seen on Instagram yet'
+                      : 'Not written yet'
+            }
             action={
               status === 'empty' || status === 'idea' ? (
                 <Button variant="primary" className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
                   {isDraft(day.post) ? 'Review' : 'Write'}
                 </Button>
-              ) : status === 'ready' ? (
-                <>
-                  {day.post?.pkg && (
-                    <Button className="min-h-9 px-3 text-xs bg-card" onClick={() => onOpen(day.post!)}>
-                      Open
-                    </Button>
-                  )}
-                  <Button variant="primary" className="min-h-9 px-3 text-xs" onClick={() => void upsertPost({ ...day.post!, status: 'posted' }).then(() => toast('Marked posted'))}>
-                    Posted
-                  </Button>
-                </>
+              ) : status === 'ready' && day.post?.pkg ? (
+                <Button className="min-h-9 px-3 text-xs bg-card" onClick={() => onOpen(day.post!)}>
+                  Open
+                </Button>
+              ) : postDone ? (
+                <Button className="min-h-9 px-3 text-xs bg-card" onClick={() => onOpen(day.post!)}>
+                  See it
+                </Button>
               ) : null
             }
           />
@@ -309,15 +354,7 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
           <TodayJob
             done={storyDone}
             label="Story"
-            detail={storyText}
-            action={
-              <Button className="min-h-9 px-3 text-xs bg-card" aria-pressed={storyDone} onClick={() => {
-                  saveDay(day, { storyDone: !storyDone });
-                  if (!storyDone) toast('Story done');
-                }}>
-                {storyDone ? 'Undo' : 'Done'}
-              </Button>
-            }
+            detail={storyDone ? `On Instagram · ${story!.frames.length} frame${story!.frames.length > 1 ? 's' : ''}` : storyText}
           />
         )}
         <TodayJob
@@ -347,6 +384,18 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
           }
         />
       </ul>
+      {/* Nothing here is ticked by hand: Instagram is the record. */}
+      {slot && !allDone && (
+        <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5 -mb-1">
+          <span className="text-[11px] text-muted">
+            Ticks come from Instagram{checked ? ` · checked ${new Date(checked).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}
+          </span>
+          <Button variant="quiet" className="min-h-8 px-2 text-xs" disabled={checking} onClick={check}>
+            <RefreshCw size={13} aria-hidden="true" className={checking ? 'animate-spin' : ''} />
+            {checking ? 'Checking…' : 'Check now'}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -369,8 +418,9 @@ function dayState(day: DayPlan) {
   const status = day.post?.status ?? 'empty';
   const past = day.date < todayIST();
   const missed = past && (status === 'empty' || status === 'idea');
-  // Saved as Ready but the morning pull never found it on Instagram: posted with a changed line, or not posted.
-  const unseen = past && status === 'ready';
+  // Saved as Ready (or once marked posted by hand) but no pull found it on Instagram: posted with a
+  // changed line, or not posted. Only Instagram makes a day Posted.
+  const unseen = past && (status === 'ready' || (status === 'posted' && !day.post?.igId));
   return { status, past, missed, unseen };
 }
 
@@ -379,12 +429,7 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
   const { status, missed, unseen } = dayState(day);
   const size = compact ? 'min-h-9 px-3 text-xs' : 'flex-1';
   if (missed) return <Badge>Not posted</Badge>;
-  if (unseen)
-    return (
-      <Button className={size} onClick={() => void upsertPost({ ...day.post!, status: 'posted' }).then(() => toast('Marked posted'))}>
-        {compact ? 'Posted?' : 'Mark posted'}
-      </Button>
-    );
+  if (unseen) return <Badge tone="warn">{compact ? 'Not seen' : 'Not seen on Instagram'}</Badge>;
   if (isDraft(day.post))
     return (
       <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date)}>
@@ -425,6 +470,7 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
  */
 function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; onDetails: () => void }) {
   const { status, past, missed, unseen } = dayState(day);
+  const storyDone = !!useStoryDays().find((d) => d.date === day.date)?.frames.length;
   const time = day.post?.time ?? day.slot?.time;
   const theme = day.post?.theme ?? day.slot?.theme;
   if (!day.slot && (!day.post || status === 'empty')) {
@@ -439,7 +485,6 @@ function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; i
   // The coloured edge says what the day needs: amber to write (or check), blue a draft to review, green ready or posted.
   const stripe = missed ? 'bg-line-strong' : unseen ? 'bg-warn' : isDraft(day.post) ? 'bg-info' : status === 'empty' || status === 'idea' ? 'bg-warn' : 'bg-good';
   const format = day.post?.format ?? day.slot!.format;
-  const storyDone = !!day.post?.storyDone;
   return (
     <div className={`relative overflow-hidden rounded-2xl border flex items-center gap-2 pr-2 ${isToday ? cardTones.hero : cardTones.default} ${past && !isToday && !unseen ? 'opacity-75' : ''}`}>
       <span className={`absolute left-0 inset-y-0 w-1 ${stripe}`} aria-hidden="true" />
@@ -499,7 +544,7 @@ function DaySheet({ day, onClose, onCreate, onOpen }: { day: DayPlan; onClose: (
             This is the monthly {day.slot.format} day. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
           </p>
         )}
-        {unseen && <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, tap Mark posted; if you changed the line there, Socia links it on the next pull.</p>}
+        {unseen && <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, Socia links it on the next check (pull down on Plan to check now), even if you changed the line there.</p>}
         <div className="flex gap-2">
           <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} />
         </div>
@@ -532,14 +577,13 @@ function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreat
   if (tier !== 'minimum' && slot.sticker === 'addyours') steps.push('in the evening, reshare 2 or 3 of the answers you got');
 
   /** The day's post row holds the story choices; make an empty one if nothing is written yet. */
-  const save = (patch: Partial<Post>) => {
-    saveDay(day, patch);
-    if (patch.storyDone) toast('Story done');
-  };
+  const save = (patch: Partial<Post>) => saveDay(day, patch);
+  // Done only when Instagram shows a story that day (from the pulls at 6am, 2pm and 11pm, or Check now).
+  const seen = useStoryDays().find((d) => d.date === day.date);
 
   return (
     <div className="flex flex-col gap-2 text-xs">
-      <p className={`m-0 leading-snug ${day.post?.storyDone ? 'text-muted line-through' : 'text-ink-soft'}`}>
+      <p className={`m-0 leading-snug ${seen ? 'text-muted line-through' : 'text-ink-soft'}`}>
         <span className="font-semibold text-ink">Story: </span>
         {steps.join(', then ')}.
       </p>
@@ -574,10 +618,9 @@ function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreat
             Frames
           </Button>
         )}
-        <label className="flex items-center gap-2 ml-auto min-h-8 text-muted">
-          <input type="checkbox" checked={!!day.post?.storyDone} onChange={(e) => save({ storyDone: e.target.checked })} />
-          Story done
-        </label>
+        <span className={`ml-auto min-h-8 inline-flex items-center gap-1 ${seen ? 'text-good' : 'text-muted'}`}>
+          {seen ? `✓ On Instagram · ${seen.frames.length} frame${seen.frames.length > 1 ? 's' : ''}` : 'Not seen on Instagram yet'}
+        </span>
       </div>
     </div>
   );

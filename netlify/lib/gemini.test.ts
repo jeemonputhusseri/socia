@@ -51,10 +51,11 @@ describe('geminiJson when Gemini is busy', () => {
     try {
       const got = await geminiJson('k', 's', 'u').catch((e) => `ERR ${(e as Error).message} ${JSON.stringify(calls)}`);
       expect(got).toBe('{"a":1}');
-      expect(calls).toEqual(['gemini-3.6-flash', '', 'gemini-3-flash']);
+      expect(calls).toEqual(['gemini-3.8-flash', '', 'gemini-3-flash']);
+      expect(calls.some((c) => c.includes('lite'))).toBe(false);
 
       globalThis.fetch = vi.fn(async (url: string | URL | Request) => (String(url).includes(':generateContent') ? busy() : models())) as typeof fetch;
-      await expect(geminiJson('k', 's', 'u')).rejects.toThrow(/Gemini is busy right now .*tried 4 models: 3\.6-flash 503, .*Try again in a minute/);
+      await expect(geminiJson('k', 's', 'u')).rejects.toThrow(/Gemini is busy right now .*tried \d models?: 3\.8-flash 503, .*Try again in a minute/);
     } finally {
       globalThis.fetch = real;
     }
@@ -65,7 +66,7 @@ describe('busy fallbacks (Dec 2026 routing)', () => {
   const list = (names: string[]) =>
     new Response(JSON.stringify({ models: names.map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 });
 
-  it('skips aliases of the busy model and puts a Lite model second', async () => {
+  it('skips aliases of the busy model and never offers a Lite model', async () => {
     const { vi } = await import('vitest');
     vi.resetModules();
     const { busyFallbacks } = await import('./gemini');
@@ -75,7 +76,8 @@ describe('busy fallbacks (Dec 2026 routing)', () => {
     ) as typeof fetch;
     try {
       const got = await busyFallbacks('k', ['gemini-3.6-flash']);
-      expect(got).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest']);
+      expect(got).toEqual(['gemini-3.8-flash', 'gemini-flash-latest']);
+      expect(got.some((m) => m.includes('lite'))).toBe(false);
       expect(got).not.toContain('gemini-3.5-flash'); // Google answers it with 3.6-flash, the busy one
     } finally {
       globalThis.fetch = real;
@@ -100,9 +102,9 @@ describe('busy fallbacks (Dec 2026 routing)', () => {
 });
 
 describe('thinkingFor', () => {
-  it('uses a thinking level on Gemini 3 and later, a token budget on older Flash', async () => {
+  it('thinks fully for real work; only the ping turns thinking down', async () => {
     const { thinkingFor } = await import('./gemini');
-    expect(thinkingFor('gemini-3.6-flash', { thinking: 'low' })).toEqual({ thinkingLevel: 'low' });
+    expect(thinkingFor('gemini-3.8-flash', { thinking: 'low' })).toBeUndefined(); // the old "low" is ignored now
     expect(thinkingFor('gemini-3.5-flash-lite', { fast: true })).toEqual({ thinkingLevel: 'minimal' });
     expect(thinkingFor('gemini-flash-latest', { fast: true })).toEqual({ thinkingLevel: 'minimal' });
     expect(thinkingFor('gemini-2.0-flash', { fast: true })).toEqual({ thinkingBudget: 0 });

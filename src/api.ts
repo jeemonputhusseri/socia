@@ -1,4 +1,4 @@
-import { CreateResponse, ReviewResult, type CreateRequest, type ReviewRequest } from './contracts';
+import { CreateResponse, PostedReviewResult, ReviewResult, type CreateRequest, type PostedReviewRequest, type ReviewRequest } from './contracts';
 import { currentSession } from './supabase';
 
 const PASSCODE_KEY = 'socia.passcode';
@@ -47,7 +47,7 @@ export function isRetryable(message: string): boolean {
 }
 
 /** The background job never started (no background functions here, e.g. local dev): use the quick path. */
-class NotStarted extends Error {}
+export class NotStarted extends Error {}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -63,7 +63,7 @@ const POLL: Poll = { firstMs: 4000, everyMs: 3000, startWithinMs: 20000, maxMs: 
  * Full-thinking work (Create, Review again): starts a background job on the server (no 30-second
  * limit there), then checks back every few seconds until it is done.
  */
-async function inBackground<T>(fn: string, body: Record<string, unknown>, parse: (v: unknown) => T, poll: Poll): Promise<T> {
+export async function inBackground<T>(fn: string, body: Record<string, unknown>, parse: (v: unknown) => T, poll: Poll = POLL): Promise<T> {
   const job = crypto.randomUUID();
   let res: Response;
   try {
@@ -105,6 +105,19 @@ export async function reviewPackage(payload: ReviewRequest, poll: Poll = POLL): 
   const data = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
   return ReviewResult.parse(data);
+}
+
+/** Reviews a live post from what Instagram says (caption, cover, numbers): background first, then the quick path. */
+export async function reviewPosted(payload: PostedReviewRequest, poll: Poll = POLL): Promise<PostedReviewResult> {
+  try {
+    return await inBackground('review-background', { payload }, (v) => PostedReviewResult.parse(v), poll);
+  } catch (e) {
+    if (!(e instanceof NotStarted)) throw e;
+  }
+  const res = await fetch('/api/review', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => ({ error: serverError(res.status) }));
+  if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
+  return PostedReviewResult.parse(data);
 }
 
 /**

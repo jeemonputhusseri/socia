@@ -24,6 +24,8 @@ export function askContext(
   const feed = live.filter((p) => p.format !== 'story');
   const short = (s: string | undefined, n = 90) => (s ? (s.length > n ? `${s.slice(0, n - 1)}…` : s) : '');
   const lines: string[] = [];
+  // Stories count only when Instagram shows them.
+  const storySeen = new Set(storyDays(loadStories()).filter((d) => d.frames.length).map((d) => d.date));
 
   lines.push(`PAGE: @${(settings.pageName ?? '').replace(/^@/, '') || 'unknown'} · today ${today} (${WEEKDAYS[weekdayOf(today)]}) · week ${Math.min(12, weeksIn(today) + 1)} of the 12-week playbook plan`);
   lines.push(
@@ -35,7 +37,7 @@ export function askContext(
     const week = buildWeek(monday, settings, live).filter((d) => d.slot || d.post);
     lines.push(
       `${label}: ${week
-        .map((d) => `${d.date.slice(5)} ${d.post?.format ?? d.slot?.format} ${d.post?.status ?? 'not written'}${d.post?.storyDone ? ', story done' : ''} "${short(d.post?.firstLine ?? d.slot?.theme, 60)}"`)
+        .map((d) => `${d.date.slice(5)} ${d.post?.format ?? d.slot?.format} ${d.post?.status ?? 'not written'}${storySeen.has(d.date) ? ', story on Instagram' : ''} "${short(d.post?.firstLine ?? d.slot?.theme, 60)}"`)
         .join(' | ')}`,
     );
   }

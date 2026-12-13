@@ -25,7 +25,7 @@ const SYSTEM = [
 ].join('\n');
 
 async function ask(key: string, user: string, image?: { mime: string; data: string }) {
-  const text = await geminiJson(key, SYSTEM, user, { fast: true, budgetMs: 18000, image });
+  const text = await geminiJson(key, SYSTEM, user, { budgetMs: 25000, image });
   const out = Out.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));
   if (!out.success) throw new Error('Gemini could not read this. Try another, or type the idea.');
   return out.data;

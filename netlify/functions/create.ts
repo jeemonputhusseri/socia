@@ -31,7 +31,7 @@ export default async (req: Request): Promise<Response> => {
   try {
     // Netlify cuts this site's functions off at 30 seconds (measured 9 Dec 2026; the docs say 60).
     // 27 leaves room for a cold start and the reply.
-    return json(await writePackage(key, brief, { budgetMs: 27000, thinking: 'low' }));
+    return json(await writePackage(key, brief, { budgetMs: 27000 }));
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }

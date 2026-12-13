@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { authHeaders, canCallServer, serverError } from './api';
+import { authHeaders, canCallServer, inBackground, NotStarted, serverError } from './api';
 import { getSettings, saveSettings } from './db';
 
 /** Comments waiting for a reply: fetched from /api/comments, shared by Plan and the Comments screen. */
@@ -124,7 +124,15 @@ export async function draftReplies(items: { id: string; text: string; username: 
 async function draftOnce(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {
   // Your latest replies go along, so the new drafts don't open or close the same way.
   const recent = (state.data?.recentReplies ?? []).map((r) => r.slice(0, 300)).slice(0, 20);
-  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'draft', items, voice, recent }) });
+  const payload = { action: 'draft', items, voice, recent };
+  const toMap = (drafts: { id: string; reply: string }[]) => Object.fromEntries(drafts.map((d) => [d.id, d.reply]));
+  // In the background: the best model with full thinking, no 30-second rush.
+  try {
+    return await inBackground('comments-background', { payload }, (v) => toMap((v as { drafts: { id: string; reply: string }[] }).drafts));
+  } catch (e) {
+    if (!(e instanceof NotStarted)) throw e;
+  }
+  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return Object.fromEntries((body.drafts as { id: string; reply: string }[]).map((d) => [d.id, d.reply]));
@@ -133,7 +141,13 @@ async function draftOnce(items: { id: string; text: string; username: string; po
 /** Posts the reply on Instagram. Only ever called from your tap on Send. */
 /** A warm comment for a bigger page's post; you copy it and post it yourself. */
 export async function draftEngageComment(page: string, caption: string, voice: string): Promise<string> {
-  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'engage', page, caption: caption || undefined, voice }) });
+  const payload = { action: 'engage', page, caption: caption || undefined, voice };
+  try {
+    return await inBackground('comments-background', { payload }, (v) => (v as { comment: string }).comment);
+  } catch (e) {
+    if (!(e instanceof NotStarted)) throw e;
+  }
+  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return body.comment as string;

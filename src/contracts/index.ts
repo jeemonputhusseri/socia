@@ -164,3 +164,29 @@ export const ReviewResult = z.object({
   fixes: z.array(ReviewFix).max(6).default([]),
 });
 export type ReviewResult = z.infer<typeof ReviewResult>;
+
+/* ---------- Socia: review a post as it is on Instagram ---------- */
+
+export const PostedReviewRequest = z.object({
+  /** The day's brief: the voice, rules and theme the review judges by. */
+  request: CreateRequest,
+  /** The Instagram post: the server reads its caption, picture and numbers from Instagram itself. */
+  mediaId: z.string().regex(/^\d+$/),
+  /** This page's usual, for comparison: median views, and shares per 100 views. */
+  usual: z.object({ views: z.number().nullable(), sharesPer100: z.number().nullable() }).optional(),
+});
+export type PostedReviewRequest = z.infer<typeof PostedReviewRequest>;
+
+export const PostedReview = z.object({
+  summary: z.string().max(700),
+  worked: z.array(z.string().max(240)).max(4).default([]),
+  /** What to do differently in the next posts. */
+  nextTime: z.array(z.string().max(240)).max(4).default([]),
+  /** Caption fixes worth making on Instagram now (Edit on the post), each an exact find and replace. */
+  captionFixes: z.array(ReviewFix).max(3).default([]),
+});
+export type PostedReview = z.infer<typeof PostedReview>;
+
+/** What the server sends back: the review and the caption it read from Instagram. */
+export const PostedReviewResult = PostedReview.extend({ caption: z.string(), checkedAt: z.string() });
+export type PostedReviewResult = z.infer<typeof PostedReviewResult>;

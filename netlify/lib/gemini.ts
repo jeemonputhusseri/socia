@@ -7,10 +7,14 @@
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 let resolved: string | null = null;
 
-/** Fast and reliable for this key (Nov 2026): 2.5 Flash answers 404, the newest Flash is often slow or busy. */
-export const DEFAULT_MODEL = 'gemini-3.6-flash';
-/** Tried first after a 404 or a busy answer, when the key has them; then the ranked rest. */
-const PREFERRED = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+/**
+ * The best model this key can use (Dec 2026): the newest full Flash. "gemini-2.5-pro" on this key
+ * is routed to it (see ROUTED), so there is no stronger model to call. Always a full model with
+ * full thinking: never a Lite model, never thinking turned down, even as a backup.
+ */
+export const DEFAULT_MODEL = 'gemini-3.8-flash';
+/** After a 404 or a busy answer: the next full models, best first; then the ranked rest. */
+const PREFERRED = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.6-flash'];
 
 /**
  * Names Google answers with another model (Dec 2026). Calling the alias of a busy model reaches
@@ -103,34 +107,31 @@ async function modelsFast(key: string, ms: number): Promise<string[]> {
 }
 
 /**
- * After a busy answer: other models have their own capacity. The best other full model, then the
- * newest Lite model (a separate pool, so it is usually free when Flash is overloaded), then the
- * next full model. Never an alias of a model already tried; models busy lately go last.
+ * After a busy answer: other full models have their own capacity, best first. Never a Lite model
+ * (they write worse), never an alias of a model already tried; models busy lately go last.
  */
 export async function busyFallbacks(key: string, tried: string[], ms = 2500): Promise<string[]> {
   let names: string[];
   try {
     names = await modelsFast(key, ms);
   } catch {
-    names = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest']; // couldn't list in time: common names
+    names = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.6-flash']; // couldn't list in time: common names
   }
   const done = new Set(tried.map(realModel));
   const fresh = (list: string[]) => list.filter((m) => !done.has(realModel(m))).sort((a, b) => Number(isCooling(a)) - Number(isCooling(b)));
-  const full = fresh(preferredFirst(names));
-  const lite = fresh(names.filter((n) => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(n)).sort((a, b) => version(b) - version(a)));
-  return [full[0], lite[0], full[1], lite[1]]
-    .filter((m): m is string => !!m)
-    .filter((m, i, all) => all.findIndex((x) => realModel(x) === realModel(m)) === i)
+  // preferredFirst and rankModels never include Lite, image, audio or embedding models.
+  return fresh(preferredFirst(names))
+    .filter((m) => !/lite/i.test(realModel(m)))
     .slice(0, 3);
 }
 
 export interface GeminiOptions {
   temperature?: number;
-  /** Skip the model's slow "thinking" step (2.5 Flash): much faster, fine for short replies. */
+  /** Thinking nearly off. Only for the health check's one-word ping: never for real writing. */
   fast?: boolean;
-  /** How much the model thinks when not fast. Unset: the model's own default (slowest). */
+  /** Kept for old callers; ignored: every real request thinks fully. */
   thinking?: 'low';
-  /** Backup models think as much as the first (when there is time); otherwise they answer fast. */
+  /** Kept for old callers: backups always think as much as the first model now. */
   keepThinking?: boolean;
   /** Give up after this long in total. */
   budgetMs?: number;
@@ -145,7 +146,8 @@ export interface GeminiOptions {
  * budget. A model that refuses the setting answers 400 and is asked again without it.
  */
 export function thinkingFor(model: string, o: GeminiOptions): Record<string, unknown> | undefined {
-  const level = o.fast ? 'minimal' : o.thinking;
+  // Full thinking (the model's own default) for everything except the health check's ping.
+  const level = o.fast ? 'minimal' : undefined;
   if (!level) return undefined;
   if (version(model) >= 3 || /latest/.test(model)) return { thinkingLevel: level };
   if (/^gemini-[\d.]+-flash/.test(model)) return { thinkingBudget: level === 'minimal' ? 0 : 1024 };
@@ -193,6 +195,7 @@ export async function geminiJson(key: string, system: string, user: string, opts
   const left = () => (o.budgetMs ?? 8500) - (Date.now() - start);
   // A model that was busy a moment ago goes after the others (it usually still is).
   const queue = [...(o.prefer ?? []), configuredModel()]
+    .filter((m) => !/lite/i.test(realModel(m)))
     .filter((m, i, all) => all.indexOf(m) === i)
     .sort((a, b) => Number(isCooling(a)) - Number(isCooling(b)));
   const first = queue[0];
@@ -215,7 +218,7 @@ export async function geminiJson(key: string, system: string, user: string, opts
       if (left() < 1500) break;
       tried.push(model);
       const last = model === next[next.length - 1];
-      res = await callModel(key, model, system, user, { ...o, fast: o.fast || (busy && !o.keepThinking) }, last ? left() : Math.max(3000, left() * 0.6));
+      res = await callModel(key, model, system, user, o, last ? left() : Math.max(3000, left() * 0.6));
       if (!res.ok) note(model, res.status);
       if (res.ok) {
         if (!busy && !o.prefer) rememberModel(model);

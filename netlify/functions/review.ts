@@ -1,4 +1,6 @@
-import { ReviewRequest } from '../../src/contracts';
+import { PostedReviewRequest, ReviewRequest } from '../../src/contracts';
+import { serverDb } from '../lib/db';
+import { reviewPosted } from '../lib/postedReview';
 import { authError, json } from '../lib/http';
 import { reviewPackage } from '../lib/packageReview';
 
@@ -10,13 +12,25 @@ export default async (req: Request): Promise<Response> => {
   const denied = await authError(req);
   if (denied) return denied;
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
-  const parsed = ReviewRequest.safeParse(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const posted = PostedReviewRequest.safeParse(body);
+  if (posted.success) {
+    const key = process.env.GEMINI_API_KEY;
+    const db = serverDb();
+    if (!key || !db) return json({ error: 'The server is not set up for reviews.' }, 500);
+    try {
+      return json(await reviewPosted(key, db, posted.data, 26000));
+    } catch (e) {
+      return json({ error: (e as Error).message }, 502);
+    }
+  }
+  const parsed = ReviewRequest.safeParse(body);
   if (!parsed.success) return json({ error: 'Bad request.' }, 400);
   if (process.env.MOCK_AI === '1') return json({ verdict: 'ready', summary: 'Reads well. (Sample review.)', good: [], fixes: [] });
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
   try {
-    return json(await reviewPackage(key, parsed.data, { budgetMs: 27000, thinking: 'low' }));
+    return json(await reviewPackage(key, parsed.data, { budgetMs: 27000 }));
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }

@@ -199,6 +199,17 @@ export function usualViews(posts: Post[], date: string): number | null {
   return vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
 }
 
+/** Median shares per 100 views of posts with numbers in the 90 days before `date`, or null with fewer than 5. */
+export function usualSharesPer100(posts: Post[], date: string): number | null {
+  const vals = posts
+    .filter((p) => !p.deleted_at && p.stats?.views && p.stats.shares != null && daysBetween(p.date, date) > 0 && daysBetween(p.date, date) <= 90)
+    .map((p) => (p.stats!.shares! / p.stats!.views!) * 100)
+    .sort((a, b) => a - b);
+  if (vals.length < 5) return null;
+  const mid = Math.floor(vals.length / 2);
+  return vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+}
+
 /* ---------- network ---------- */
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -210,6 +221,21 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const fetchStats = () => call<StatsResponse>('/api/stats');
 export const pullNow = () => call<PullResult>('/api/pull', { method: 'POST' });
+
+const CHECK_KEY = 'socia.lastCheck';
+/** When Socia last asked Instagram directly from this device (ms), or 0. */
+export function lastChecked(): number {
+  return Number(localStorage.getItem(CHECK_KEY) ?? 0) || 0;
+}
+/**
+ * Reads Instagram now (new posts, live stories and numbers) and merges it in. Posted, story and
+ * replies are only ever marked from what Instagram says, never by hand.
+ */
+export async function checkInstagram(): Promise<void> {
+  localStorage.setItem(CHECK_KEY, String(Date.now()));
+  await pullNow().catch(() => {}); // a partly failed pull still stored what it read
+  await syncStats();
+}
 
 /** Fetches what the server has stored and merges it into the device's posts. */
 export async function syncStats(): Promise<StatsResponse> {

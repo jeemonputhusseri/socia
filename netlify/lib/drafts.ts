@@ -119,21 +119,20 @@ export function needsRedo(drafts: { id: string; reply: string }[], recent: strin
 }
 
 /** Gemini drafts one reply per comment; returns { id, reply } for each comment it answered. */
-export async function draftReplies(key: string, voice: string, items: DraftItem[], recent: string[] = []): Promise<{ id: string; reply: string }[]> {
+export async function draftReplies(key: string, voice: string, items: DraftItem[], recent: string[] = [], budgetMs = 22000): Promise<{ id: string; reply: string }[]> {
   const start = Date.now();
   // Only the words of each comment go to Gemini, never who wrote it: people's Instagram details stay here.
   const line = (i: DraftItem) => `id ${i.id}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`;
-  // Lite models first: fast, fine for one-line replies, and their free quota is separate from
-  // the one Create uses (tested 5 Dec 2026: 3.1 Flash Lite and flash-lite-latest answer in 1-2s).
-  const opts = { fast: true, temperature: 1, prefer: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] };
-  const text = await geminiJson(key, systemPrompt(voice, recent), items.map(line).join('\n'), { ...opts, budgetMs: 15000 });
+  // The best model with full thinking, like Create (normally in a background job, so time is no issue).
+  const opts = { temperature: 1 };
+  const text = await geminiJson(key, systemPrompt(voice, recent), items.map(line).join('\n'), { ...opts, budgetMs: Math.round(budgetMs * 0.65) });
   const read = readDrafts(text, items);
   if (!read) throw new Error('The AI drafts came back in the wrong shape. Try again.');
   let out = read.map((d) => ({ ...d, reply: dropQuestions(d.reply) }));
 
   // One more pass for drafts that sound like a brand or repeat another reply, if time allows.
   const redo = needsRedo(out, recent);
-  const left = 22000 - (Date.now() - start);
+  const left = budgetMs - (Date.now() - start);
   if (redo.size && left > 6000) {
     const keep = out.filter((d) => !redo.has(d.id)).map((d) => d.reply);
     const again = items.filter((i) => redo.has(i.id));
@@ -198,9 +197,9 @@ export function readDrafts(text: string, items: DraftItem[]): { id: string; repl
 
 /**
  * A warm comment for another page's post (outbound engagement): specific to what they posted,
- * never self-promotion. Lite models first, like reply drafts.
+ * never self-promotion. The best model with full thinking, like reply drafts.
  */
-export async function draftEngage(key: string, voice: string, page: string, caption?: string): Promise<string> {
+export async function draftEngage(key: string, voice: string, page: string, caption?: string, budgetMs = 24000): Promise<string> {
   const system = [
     "You write one comment that @life.is.beautiful_._ (a faceless good-morning quote page) leaves on a bigger page's post.",
     'VOICE RULES:',
@@ -215,7 +214,7 @@ export async function draftEngage(key: string, voice: string, page: string, capt
     'Return only JSON: {"comment":"..."}',
   ].join('\n');
   const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}`;
-  const text = await geminiJson(key, system, user, { fast: true, budgetMs: 15000, prefer: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] });
+  const text = await geminiJson(key, system, user, { temperature: 1, budgetMs });
   let comment = '';
   try {
     const v = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { comment?: string } | string;
