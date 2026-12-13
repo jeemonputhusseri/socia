@@ -304,6 +304,12 @@ function VisualCard({ pkg, editing, edit }: { pkg: Exclude<CreateResponse, { kin
             </div>
           )}
           {pkg.kind === 'carousel' && <p className="m-0 text-xs text-muted">Each slide's photo prompt is with its slide above.</p>}
+          {!editing && (
+            <p className="m-0 rounded-lg border border-warn-line bg-warn-ground px-2.5 py-2 text-xs text-ink-soft">
+              <strong className="text-warn">Made with AI? Turn on the AI label when you post.</strong> Instagram limits the reach of realistic AI posts without one; the
+              label itself costs no reach.
+            </p>
+          )}
           <details>
             <summary className="cursor-pointer text-xs font-semibold min-h-8 flex items-center">Negative prompt</summary>
             <div className="flex items-start gap-2 pt-1">
@@ -357,6 +363,19 @@ function StockList({ terms, kind }: { terms: string[]; kind: StockKind }) {
           : 'Pick a portrait photo with a calm, empty area for the text.'}{' '}
         Tap a term to copy it. Free to use, no credit needed, and real footage needs no AI label.
       </p>
+      <div className="rounded-lg border border-line bg-raised px-2.5 py-2 text-xs text-ink-soft flex flex-col gap-1">
+        <strong className="text-ink">Keep it original</strong>
+        <span>
+          The first results are on thousands of other pages, and Instagram holds back {video ? 'reels' : 'posts'} it sees as copies. Scroll past the first rows, or
+          search the second or third term.
+        </span>
+        <span>
+          {video
+            ? 'Make the clip yours: crop to one detail, trim to the best 7 to 10 seconds, or slow it a little. '
+            : 'Make the photo yours: crop to one detail and match your house light. '}
+          Your own words and audio on top are what make it original.
+        </span>
+      </div>
     </div>
   );
 }
@@ -364,8 +383,8 @@ function StockList({ terms, kind }: { terms: string[]; kind: StockKind }) {
 /** The steps in Instagram itself, ticked on this screen as you go (not saved). */
 function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; remake: boolean }) {
   const steps = [
+    'AI label, every time the video or photo is AI-made: in the last step in Instagram, open Advanced settings and turn on "Add AI label". Since 2 December 2026 Instagram limits the reach of realistic AI posts it finds without one; the label itself costs no reach. Real footage needs none.',
     ...(kind === 'reel' ? [`Audio: search "${audio ?? 'soft piano morning'}", prefer a trending ↗ track, and mute the clip's own sound.`] : []),
-    'AI label: if the video or photo is AI-made, turn on Advanced settings, then "Add AI label", in the last step in Instagram. Instagram asks for it on realistic AI content.',
     ...(remake && kind === 'reel' ? ['Trial reel: this is a remake, so share it as a Trial reel (shown to non-followers first).'] : []),
     ...(kind === 'reel' ? ['Not up at 7? Schedule it in the Instagram app the night before (Advanced settings, then Schedule). The music library still works there.'] : []),
     'Caption: paste it as it is (sign-off and hashtags are already in).',
@@ -375,7 +394,9 @@ function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; 
   ];
   return (
     <details className="fade-in rounded-2xl border border-info-line bg-info-ground px-4 py-3">
-      <summary className="cursor-pointer min-h-8 flex items-center font-display text-[15px] font-semibold">Before you post · {steps.length} steps</summary>
+      <summary className="cursor-pointer min-h-8 flex items-center font-display text-[15px] font-semibold">
+        Before you post · {steps.length} steps<span className="ml-1.5 font-sans text-xs font-normal text-muted">AI label first</span>
+      </summary>
       <ul className="m-0 mt-2 p-0 list-none flex flex-col gap-2">
         {steps.map((s) => (
           <li key={s}>
