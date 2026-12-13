@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react';
 import type { CreateResponse } from '../contracts';
 import { ExternalLink, Music } from 'lucide-react';
 import { stockLinks, type StockKind } from '../stock';
@@ -5,6 +6,7 @@ import { Badge, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
 import { checkCards } from '../cards';
 import { TEXT_STYLE } from '../scenes';
+import { toast } from '../toast';
 
 const verdictTone = { STRONG: 'good', OK: 'neutral', WEAK: 'warn' } as const;
 
@@ -31,6 +33,7 @@ export function PackageView({
   remake,
   editing,
   onEdit,
+  checks,
 }: {
   pkg: CreateResponse;
   caption?: string;
@@ -41,6 +44,8 @@ export function PackageView({
   /** Every text part becomes editable; changes go to onEdit as a new package. */
   editing?: boolean;
   onEdit?: (pkg: CreateResponse) => void;
+  /** The caption checks, shown with the caption. */
+  checks?: ReactNode;
 }) {
   // Edits work on a copy, so the saved package only changes when you save.
   const edit = (change: (draft: any) => void) => {
@@ -134,12 +139,12 @@ export function PackageView({
             </button>
           );
         })}
-        <p className="m-0 text-xs text-muted">Hook score checks length, opening, a picture to see and speaking to "you". It isn't a view predictor; Numbers is.</p>
+        {!editing && <p className="m-0 text-[11px] text-muted">Tap a hook to use it as the first line. The score checks length, opening, a picture and "you"; Numbers is the real judge.</p>}
       </Card>
 
       {pkg.kind === 'image' && (
         <Card>
-          <CardHeader title="The photo · 4:5" right={<CopyButton text={pkg.prompt} label="Copy prompt" />} />
+          <CardHeader title="Text on the photo · 4:5" />
           <p className="m-0 text-sm">{pkg.imageType}</p>
           <div className="rounded-xl border border-line bg-raised p-3 flex flex-col gap-1">
             <div className="flex items-start gap-2">
@@ -148,7 +153,6 @@ export function PackageView({
             </div>
             <span className="text-xs text-muted">Text on the photo · you add it · {pkg.placement}</span>
           </div>
-          <T value={pkg.prompt} editing={editing} label="Photo prompt" className="m-0 text-[13px] leading-relaxed text-ink-soft" onChange={(v) => edit((d) => (d.prompt = v))} />
         </Card>
       )}
 
@@ -188,9 +192,6 @@ export function PackageView({
             <T value={c.text} editing={editing} label={`Card ${i + 1}, ${c.from} to ${c.to} seconds`} className={`flex-1 ${i === 0 ? 'font-semibold' : ''}`} onChange={(v) => edit((d) => (d.cards[i].text = v))} />
           </div>
         ))}
-        <p className="m-0 text-xs text-muted">
-          {pkg.shotPlan.lengthSec}s · {pkg.shotPlan.clips.map((c) => `${c.id}: ${c.look}`).join(' · ')}
-        </p>
         <div className="rounded-xl border border-info-line bg-info-ground p-2.5 flex gap-2 text-[13px]">
           <Music size={16} className="text-info shrink-0 mt-0.5" aria-hidden="true" />
           <div>
@@ -218,37 +219,10 @@ export function PackageView({
       </>
       )}
 
-      {/* The technical part, folded: open it when you're in the video or photo tool. */}
-      <details className="fade-in rounded-2xl border border-line bg-card px-4 py-3" open={editing && pkg.kind === 'reel' ? true : undefined}>
-        <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">
-          {pkg.kind === 'reel' ? 'AI video prompts' : 'Prompt extras'} · negative prompt
-        </summary>
-        <div className="flex flex-col gap-3 pt-3">
-          {pkg.kind === 'reel' &&
-            pkg.prompts.map((p, i) => (
-              <div key={p.clip} className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold">Video prompt · clip {p.clip}</span>
-                  {!editing && <CopyButton text={p.prompt} />}
-                </div>
-                <T value={p.prompt} editing={editing} label={`Video prompt, clip ${p.clip}`} className="m-0 text-[13px] leading-relaxed text-ink-soft" onChange={(v) => edit((d) => (d.prompts[i].prompt = v))} />
-              </div>
-            ))}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Negative prompt</span>
-              <CopyButton text={pkg.negativePrompt} />
-            </div>
-            <p className="m-0 text-[13px] text-ink-soft">{pkg.negativePrompt}</p>
-          </div>
-        </div>
-      </details>
-
-      {pkg.pexels.length > 0 && <StockCard terms={pkg.pexels} kind={pkg.kind === 'reel' ? 'video' : 'photo'} />}
-
       {caption !== undefined && (
         <Card>
-          <CardHeader title="Caption" right={<CopyButton text={caption} primary />} />
+          <CardHeader title="Caption" right={<CopyButton text={caption} label="Copy caption" primary />} />
+          {checks}
           <label className="sr-only" htmlFor="caption-edit">
             Caption
           </label>
@@ -256,57 +230,134 @@ export function PackageView({
             id="caption-edit"
             value={caption}
             onChange={(e) => onCaptionChange?.(e.target.value)}
-            rows={14}
+            rows={12}
             className="w-full rounded-xl border border-line bg-ground p-3 text-[13px] leading-relaxed"
           />
           {pkg.kind === 'reel' && <p className="m-0 text-xs text-muted">{pkg.storyNote}</p>}
         </Card>
       )}
 
+      <VisualCard pkg={pkg} editing={editing} edit={edit} />
+
       <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />
     </div>
   );
 }
 
-/** The other way to get the visual: real footage or photos from free stock sites, with no AI label. */
-function StockCard({ terms, kind }: { terms: string[]; kind: StockKind }) {
-  const video = kind === 'video';
+/**
+ * The visual, two ways: the AI prompts, or search terms for real footage from free stock sites
+ * (no AI label). One card with a switch, so the page stays short.
+ */
+function VisualCard({ pkg, editing, edit }: { pkg: Exclude<CreateResponse, { kind: 'story' }>; editing?: boolean; edit: (change: (draft: any) => void) => void }) {
+  const hasStock = pkg.pexels.length > 0;
+  const [mode, setMode] = useState<'ai' | 'real'>('ai');
+  const shown = editing || !hasStock ? 'ai' : mode;
+  const video = pkg.kind === 'reel';
   return (
     <Card>
-      <CardHeader title={video ? 'Or use real footage · no AI label' : 'Or use a real photo · no AI label'} />
-      <p className="m-0 text-xs text-muted">
-        Search terms for free stock sites, best match first. Tap a site to open the search.
-      </p>
-      <ul className="m-0 p-0 list-none flex flex-col gap-2">
+      <CardHeader title={video ? 'The video' : pkg.kind === 'carousel' ? 'The photos' : 'The photo'} />
+      {hasStock && !editing && (
+        <div role="group" aria-label="Where the visual comes from" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
+          {(
+            [
+              ['ai', video ? 'AI video prompt' : 'AI photo prompt'],
+              ['real', video ? 'Real footage' : 'Real photo'],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={shown === m}
+              onClick={() => setMode(m)}
+              className={`min-h-9 rounded-lg text-[13px] ${shown === m ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {shown === 'ai' ? (
+        <div className="flex flex-col gap-3">
+          {pkg.kind === 'reel' && (
+            <p className="m-0 text-xs text-muted">
+              {pkg.shotPlan.lengthSec}s · {pkg.shotPlan.clips.map((c) => `${c.id}: ${c.look}`).join(' · ')}
+            </p>
+          )}
+          {pkg.kind === 'reel' &&
+            pkg.prompts.map((p, i) => (
+              <div key={p.clip} className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold">Clip {p.clip}</span>
+                  {!editing && <CopyButton text={p.prompt} label="Copy prompt" />}
+                </div>
+                <T value={p.prompt} editing={editing} label={`Video prompt, clip ${p.clip}`} className="m-0 text-[13px] leading-relaxed text-ink-soft" onChange={(v) => edit((d) => (d.prompts[i].prompt = v))} />
+              </div>
+            ))}
+          {pkg.kind === 'image' && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold">{pkg.imageType}</span>
+                {!editing && <CopyButton text={pkg.prompt} label="Copy prompt" />}
+              </div>
+              <T value={pkg.prompt} editing={editing} label="Photo prompt" className="m-0 text-[13px] leading-relaxed text-ink-soft" onChange={(v) => edit((d) => (d.prompt = v))} />
+            </div>
+          )}
+          {pkg.kind === 'carousel' && <p className="m-0 text-xs text-muted">Each slide's photo prompt is with its slide above.</p>}
+          <details>
+            <summary className="cursor-pointer text-xs font-semibold min-h-8 flex items-center">Negative prompt</summary>
+            <div className="flex items-start gap-2 pt-1">
+              <p className="m-0 flex-1 text-[13px] text-ink-soft">{pkg.negativePrompt}</p>
+              <CopyButton text={pkg.negativePrompt} />
+            </div>
+          </details>
+        </div>
+      ) : (
+        <StockList terms={pkg.pexels} kind={video ? 'video' : 'photo'} />
+      )}
+    </Card>
+  );
+}
+
+/** Search terms for free stock sites, best match first, each opening the search. */
+function StockList({ terms, kind }: { terms: string[]; kind: StockKind }) {
+  const video = kind === 'video';
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="m-0 p-0 list-none flex flex-col divide-y divide-line rounded-xl border border-line">
         {terms.map((t) => (
-          <li key={t} className="rounded-xl border border-line px-3 py-2 flex flex-wrap items-center gap-2">
-            <span className="flex-1 min-w-[8rem] text-sm font-medium">{t}</span>
-            <span className="flex items-center gap-1.5">
-              {stockLinks(t, kind).map((l) => (
-                <a
-                  key={l.site}
-                  href={l.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Search ${l.site} for ${t}`}
-                  className="inline-flex items-center gap-1 min-h-9 px-2.5 rounded-xl text-xs font-medium border border-line-strong text-ink"
-                >
-                  {l.site}
-                  <ExternalLink size={12} aria-hidden="true" />
-                </a>
-              ))}
-              <CopyButton text={t} />
-            </span>
+          <li key={t} className="flex items-center gap-2 px-3 py-1.5">
+            <button
+              type="button"
+              aria-label={`Copy ${t}`}
+              onClick={() => void navigator.clipboard?.writeText(t).then(() => toast(`Copied "${t}"`), () => {})}
+              className="flex-1 min-w-0 min-h-9 text-left text-sm font-medium break-words bg-transparent border-0 p-0 text-ink"
+            >
+              {t}
+            </button>
+            {stockLinks(t, kind).map((l) => (
+              <a
+                key={l.site}
+                href={l.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Search ${l.site} for ${t}`}
+                className="inline-flex items-center gap-0.5 min-h-9 px-1.5 text-xs font-medium text-accent"
+              >
+                {l.site}
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            ))}
           </li>
         ))}
       </ul>
       <p className="m-0 text-xs text-muted">
         {video
-          ? 'Pick a vertical clip where something already moves in the first second, 7 to 10 seconds long. Mute its sound, then add the on-screen text and audio as usual.'
+          ? 'Pick a vertical clip where something already moves in the first second, 7 to 10 seconds long. Mute its sound, then add the text and audio.'
           : 'Pick a portrait photo with a calm, empty area for the text.'}{' '}
-        Pexels and Pixabay are free to use, with no credit needed. Real footage needs no AI label.
+        Tap a term to copy it. Free to use, no credit needed, and real footage needs no AI label.
       </p>
-    </Card>
+    </div>
   );
 }
 
@@ -323,9 +374,9 @@ function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; 
     'After posting: tap Posted in Socia, then reshare to your story at about 7:05.',
   ];
   return (
-    <Card tone="info">
-      <CardHeader title="Before you post" />
-      <ul className="m-0 p-0 list-none flex flex-col gap-2">
+    <details className="fade-in rounded-2xl border border-info-line bg-info-ground px-4 py-3">
+      <summary className="cursor-pointer min-h-8 flex items-center font-display text-[15px] font-semibold">Before you post · {steps.length} steps</summary>
+      <ul className="m-0 mt-2 p-0 list-none flex flex-col gap-2">
         {steps.map((s) => (
           <li key={s}>
             <label className="flex items-start gap-2 text-[13px] leading-snug">
@@ -335,6 +386,6 @@ function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; 
           </li>
         ))}
       </ul>
-    </Card>
+    </details>
   );
 }

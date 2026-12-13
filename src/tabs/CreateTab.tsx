@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CreateResponse, ReviewResult } from '../contracts';
-import { PenLine, Sparkles } from 'lucide-react';
-import { Button, Card } from '../ui';
+import { PenLine, RefreshCw, Sparkles } from 'lucide-react';
+import { Button, Card, CardHeader } from '../ui';
 import { createPackage, reviewPackage } from '../api';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { applyFix } from '../reviewApply';
@@ -11,6 +11,7 @@ import { carouselsInMonth } from '../week';
 import { checkCaption, composeCaption, summarise } from '../check';
 import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
+import { PostPreview } from '../components/PostPreview';
 import { IdeaBank } from '../components/IdeaBank';
 import { markUsed } from '../ideas';
 import { toast } from '../toast';
@@ -72,6 +73,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [error, setError] = useState('');
   const [pkg, setPkg] = useState<CreateResponse | null>(null);
   const [editing, setEditing] = useState(false);
+  // Once a post is written, the setup folds into one line; Change opens it again.
+  const [setupOpen, setSetupOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [review_, setReview] = useState<ReviewResult | null>(null);
   const [reviewError, setReviewError] = useState('');
@@ -145,6 +148,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     try {
       const out = await createPackage(req, { retry: true, onRetry: () => setRetrying(true) });
       setPkg(out);
+      setSetupOpen(false);
       setCaption(out.kind !== 'story' ? composeCaption(out.caption, settings, hashtags, yearOf(date)) : '');
     } catch (e) {
       setError((e as Error).message);
@@ -207,164 +211,193 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     onSaved();
   }
 
+  const showSetup = !pkg || setupOpen;
+  const handle = settings.pageName ? settings.pageName.replace(/^@/, '') : 'life.is.beautiful_._';
+
   return (
     <div className="flex flex-col gap-3">
-      <IdeaBank
-        settings={settings}
-        onUse={(i) => {
-          setIdea([i.text, i.note].filter(Boolean).join('\n').slice(0, 500));
-          setFromIdea(i.id);
-          setPkg(null);
-          document.getElementById('idea')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }}
-      />
-      <Steps current={busy ? 2 : !pkg ? 1 : hasCaption(format) && fails ? 3 : 4} />
-      <div role="group" aria-label="Format" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-card p-1">
-        {(['reel', 'image', 'carousel', 'story'] as Format[]).map((f) => (
-          <button
-            key={f}
-            type="button"
-            aria-pressed={format === f}
-            onClick={() => {
-              setFormat(f);
-              setPkg(null);
-            }}
-            className={`min-h-10 rounded-lg text-sm capitalize ${format === f ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
-          >
-            {f}
-          </button>
-        ))}
-      </div>
+      {showSetup ? (
+        <Card tone={pkg ? 'default' : 'hero'}>
+          <CardHeader
+            eyebrow={pkg ? 'Change, then write again' : 'New post'}
+            title={slot ? `${shortLabel(date)} · ${slot.theme}` : shortLabel(date)}
+            right={
+              pkg ? (
+                <Button variant="quiet" className="px-2" onClick={() => setSetupOpen(false)}>
+                  Close
+                </Button>
+              ) : undefined
+            }
+          />
+          <div role="group" aria-label="Format" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-ground p-1">
+            {(['reel', 'image', 'carousel', 'story'] as Format[]).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={format === f}
+                onClick={() => {
+                  setFormat(f);
+                  setPkg(null);
+                }}
+                className={`min-h-10 rounded-lg text-sm capitalize ${format === f ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
 
-      <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1">
-        {upcoming.slice(0, 7).map((u) => {
-          const p = feedPost(u.date);
-          return (
-            <button
-              key={u.date}
-              type="button"
-              aria-pressed={date === u.date}
-              aria-label={`${shortLabel(u.date)}, ${u.format} day`}
-              onClick={() => {
-                setDate(u.date);
-                // Story stays story; otherwise follow the day's plan (image Thursdays default to Image).
-                setFormat((f) => (f === 'story' ? f : u.format));
-                setRemakeOf(defaultRemake(u.date));
-                setDraftAsk(null);
-                setDraftId(null);
-              }}
-              className={`shrink-0 min-h-11 rounded-xl border px-3 text-[13px] ${date === u.date ? 'border-accent bg-raised font-semibold' : 'border-line text-muted'}`}
-            >
-              {shortLabel(u.date).slice(0, 6)}
-              {u.format === 'image' ? ' · img' : ''}
-              {p && (p.status === 'ready' || p.status === 'posted') ? ' ✓' : ''}
-            </button>
-          );
-        })}
-      </div>
+          <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+            {upcoming.slice(0, 7).map((u) => {
+              const p = feedPost(u.date);
+              const done = p && (p.status === 'ready' || p.status === 'posted');
+              return (
+                <button
+                  key={u.date}
+                  type="button"
+                  aria-pressed={date === u.date}
+                  aria-label={`${shortLabel(u.date)}, ${u.format} day${done ? ', done' : ''}`}
+                  onClick={() => {
+                    setDate(u.date);
+                    // Story stays story; otherwise follow the day's plan (image Thursdays default to Image).
+                    setFormat((f) => (f === 'story' ? f : u.format));
+                    setRemakeOf(defaultRemake(u.date));
+                    setDraftAsk(null);
+                    setDraftId(null);
+                  }}
+                  className={`shrink-0 min-h-12 min-w-14 rounded-xl border px-2.5 flex flex-col items-center justify-center leading-tight ${date === u.date ? 'border-accent bg-raised' : 'border-line'}`}
+                >
+                  <span className={`text-[11px] ${date === u.date ? 'text-accent font-semibold' : 'text-muted'}`}>{shortLabel(u.date).slice(0, 3)}</span>
+                  <span className={`text-sm ${date === u.date ? 'font-semibold' : ''}`}>
+                    {shortLabel(u.date).slice(4, 6)}
+                    {done ? ' ✓' : u.format === 'image' ? ' ·img' : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-      <Card>
-        <div className="text-xs text-muted">
-          {slot ? `${shortLabel(date)} · ${slot.time} · ${slot.theme}` : shortLabel(date)} · ask: {askKey === 'send' ? 'Send this to…' : 'Save this for…'}
-        </div>
-        <label className="text-xs text-muted" htmlFor="idea">
-          Idea (optional)
-        </label>
-        <input
-          id="idea"
-          value={idea}
-          onChange={(e) => setIdea(e.target.value)}
-          placeholder={
-            format === 'story' ? 'e.g. poll: coffee or tea?' : format === 'carousel' ? 'e.g. five small things for a heavy morning' : 'e.g. rain on the window, soft start'
-          }
-          className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm"
-        />
-        {hasCaption(format) && (
-          <>
-            <label className="text-xs text-muted" htmlFor="remake">
-              Remake of a past post (optional)
-            </label>
-            <select id="remake" value={remakeOf} onChange={(e) => setRemakeOf(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm">
-              <option value="">None</option>
-              <optgroup label="Remake bank · proven winners, in order">
-                {(settings.remakeBank ?? []).map((r) => {
-                  const used = !nextRemakes(live, settings).some((n) => n.line === r.line);
-                  return (
-                    <option key={r.line} value={r.line}>
-                      {used ? '✓ ' : ''}
-                      {r.line} · {r.proof}
-                    </option>
-                  );
-                })}
-              </optgroup>
-              <optgroup label="Your posts">
-                {live
-                  .filter((p) => p.status === 'posted' && p.firstLine && !(settings.remakeBank ?? []).some((r) => r.line === p.firstLine))
-                  .map((p) => (
-                    <option key={p.id} value={p.firstLine}>
-                      {p.firstLine}
-                    </option>
-                  ))}
-              </optgroup>
-            </select>
-            {remakeOf && (
-              <p className="m-0 text-xs text-socia">
-                Post it as a <strong>Trial reel</strong>: Instagram shows it to non-followers first. Same message, new footage and slightly new words.
-              </p>
-            )}
-          </>
-        )}
-        {format === 'carousel' &&
-          (() => {
-            const others = carouselsInMonth(live, date.slice(0, 7)).filter((p) => p.date !== date);
-            return others.length ? (
-              <p className="m-0 text-xs text-warn">
-                You already have a carousel this month ({shortLabel(others[0].date)}). Carousels did 0.28x your usual; the playbook says one test a month at most.
-              </p>
-            ) : (
-              <p className="m-0 text-xs text-muted">Your monthly carousel test: a sendable list (like "7 good morning wishes to send this week"), not quote slides.</p>
-            );
-          })()}
-        {existing && pkg && draftId === existing.id ? (
-          <p className="m-0 text-xs text-muted">Reviewing this day's draft. Edit the caption if you like, then save it to make it Ready.</p>
-        ) : (
-          existing &&
-          existing.status !== 'empty' && (
+          <div className="text-xs text-muted">
+            {slot ? `${slot.time} · ` : ''}ask: {askKey === 'send' ? 'Send this to…' : 'Save this for…'}
+          </div>
+          <label className="sr-only" htmlFor="idea">
+            Idea (optional)
+          </label>
+          <textarea
+            id="idea"
+            value={idea}
+            onChange={(e) => setIdea(e.target.value)}
+            rows={idea.length > 60 ? 3 : 2}
+            placeholder={
+              format === 'story'
+                ? 'Your idea, if you have one (e.g. poll: coffee or tea?)'
+                : format === 'carousel'
+                  ? 'Your idea, if you have one (e.g. five small things for a heavy morning)'
+                  : 'Your idea, if you have one (e.g. rain on the window, soft start)'
+            }
+            className="rounded-xl border border-line bg-ground px-3 py-2.5 text-sm leading-snug"
+          />
+          {hasCaption(format) && (
+            <>
+              <label className="text-xs text-muted" htmlFor="remake">
+                Remake of a past post (optional)
+              </label>
+              <select id="remake" value={remakeOf} onChange={(e) => setRemakeOf(e.target.value)} className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm">
+                <option value="">None</option>
+                <optgroup label="Remake bank · proven winners, in order">
+                  {(settings.remakeBank ?? []).map((r) => {
+                    const used = !nextRemakes(live, settings).some((n) => n.line === r.line);
+                    return (
+                      <option key={r.line} value={r.line}>
+                        {used ? '✓ ' : ''}
+                        {r.line} · {r.proof}
+                      </option>
+                    );
+                  })}
+                </optgroup>
+                <optgroup label="Your posts">
+                  {live
+                    .filter((p) => p.status === 'posted' && p.firstLine && !(settings.remakeBank ?? []).some((r) => r.line === p.firstLine))
+                    .map((p) => (
+                      <option key={p.id} value={p.firstLine}>
+                        {p.firstLine}
+                      </option>
+                    ))}
+                </optgroup>
+              </select>
+              {remakeOf && (
+                <p className="m-0 text-xs text-socia">
+                  Post it as a <strong>Trial reel</strong>: Instagram shows it to non-followers first. Same message, new footage and slightly new words.
+                </p>
+              )}
+            </>
+          )}
+          {format === 'carousel' &&
+            (() => {
+              const others = carouselsInMonth(live, date.slice(0, 7)).filter((p) => p.date !== date);
+              return others.length ? (
+                <p className="m-0 text-xs text-warn">
+                  You already have a carousel this month ({shortLabel(others[0].date)}). Carousels did 0.28x your usual; the playbook says one test a month at most.
+                </p>
+              ) : (
+                <p className="m-0 text-xs text-muted">Your monthly carousel test: a sendable list (like "7 good morning wishes to send this week"), not quote slides.</p>
+              );
+            })()}
+          {existing && existing.status !== 'empty' && !(pkg && draftId === existing.id) && (
             <p className="m-0 text-xs text-warn">
               This day already has {existing.status === 'idea' ? (existing.pkg ? 'a draft' : 'an idea') : `a ${existing.status}`} {existing.format}; saving replaces it.
             </p>
-          )
-        )}
-        <Button variant="primary" onClick={write} disabled={busy}>
-          {busy ? (retrying ? 'Gemini is busy, trying again…' : `Writing… ${secs}s`) : pkg ? 'Write again' : 'Write'}
-        </Button>
-        {busy && <p className="m-0 text-xs text-muted">Gemini thinks it through fully, so this often takes 20 to 60 seconds. Keep Socia open on this screen.</p>}
-        {error && <p className="m-0 text-sm text-bad">{error}</p>}
-      </Card>
+          )}
+          <Button variant="primary" onClick={write} disabled={busy}>
+            <Sparkles size={16} aria-hidden="true" />
+            {busy ? (retrying ? 'Gemini is busy, trying again…' : `Writing… ${secs}s`) : pkg ? 'Write again' : 'Write'}
+          </Button>
+          {error && <p className="m-0 text-sm text-bad">{error}</p>}
+        </Card>
+      ) : (
+        <Card className="!py-3">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-accent truncate">
+                {format} · {shortLabel(date).slice(0, 6)}
+              </div>
+              <div className="text-sm font-medium line-clamp-2">
+                {slot ? `${slot.time} · ` : ''}
+                {slot?.theme ?? 'Post'}
+                {idea ? ` · ${idea}` : ''}
+              </div>
+            </div>
+            <Button variant="quiet" className="px-2" onClick={() => setSetupOpen(true)}>
+              Change
+            </Button>
+            <Button className="px-3" onClick={write} disabled={busy}>
+              <RefreshCw size={15} aria-hidden="true" className={busy ? 'animate-spin' : ''} />
+              {busy ? `${secs}s` : 'Again'}
+            </Button>
+          </div>
+          {existing && pkg && draftId === existing.id && <p className="m-0 text-xs text-muted">This day's saved {existing.status === 'ready' ? 'post' : 'draft'}. Change anything, then save.</p>}
+          {error && <p className="m-0 text-sm text-bad">{error}</p>}
+        </Card>
+      )}
 
-      {pkg && (
+      {busy && <WritingCard secs={secs} retrying={retrying} reel={format === 'reel'} />}
+
+      {pkg && !busy && (
         <>
-          {hasCaption(format) && <CheckPanel results={results} text={caption} onFix={setCaption} />}
+          <PostPreview pkg={pkg} caption={hasCaption(format) ? caption : undefined} handle={handle} />
 
           {/* Your own changes, then a second look from Gemini against the same rules. */}
-          <Card>
-            <div className="flex flex-wrap gap-2">
-              <Button aria-pressed={editing} className="flex-1 min-w-[9rem]" onClick={() => setEditing(!editing)}>
-                <PenLine size={16} aria-hidden="true" />
-                {editing ? 'Done editing' : 'Edit the package'}
-              </Button>
-              <Button className="flex-1 min-w-[9rem]" disabled={reviewing} onClick={() => void review()}>
-                <Sparkles size={16} aria-hidden="true" />
-                {reviewing ? `Reviewing… ${reviewSecs}s` : review_ ? 'Review again' : 'Review it'}
-              </Button>
-            </div>
-            <p className="m-0 text-xs text-muted">
-              {editing
-                ? 'Change any text: hooks, cards, slides, text on the photo, prompts and the caption. The caption checks update as you type.'
-                : 'Edit anything you like, then ask Gemini to review it against your voice and rules. You choose which fixes to apply.'}
-            </p>
-            {reviewError && <p className="m-0 text-sm text-bad">{reviewError}</p>}
-          </Card>
+          <div className="grid grid-cols-2 gap-2">
+            <Button aria-pressed={editing} className={editing ? 'border-accent text-accent' : ''} onClick={() => setEditing(!editing)}>
+              <PenLine size={16} aria-hidden="true" />
+              {editing ? 'Done editing' : 'Edit'}
+            </Button>
+            <Button disabled={reviewing} onClick={() => void review()}>
+              <Sparkles size={16} aria-hidden="true" />
+              {reviewing ? `Reviewing… ${reviewSecs}s` : review_ ? 'Review again' : 'Review it'}
+            </Button>
+          </div>
+          {editing && <p className="m-0 -mt-1 text-xs text-muted">Every text below is editable: hooks, cards, slides, prompts and the caption. Then tap Review it for a second look.</p>}
+          {reviewError && <p className="m-0 text-sm text-bad">{reviewError}</p>}
           {review_ && (
             <ReviewPanel
               result={review_}
@@ -391,48 +424,55 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             remake={!!remakeOf}
             editing={editing}
             onEdit={setPkg}
+            checks={hasCaption(format) ? <CheckPanel results={results} text={caption} onFix={setCaption} /> : undefined}
           />
           {/* Always within reach while you read the package. */}
           <div className="sticky bottom-24 z-20">
             <Button variant="primary" className="w-full shadow-lg" onClick={save}>
-              {hasCaption(format) && fails ? 'Save as idea (fix the caption to make it Ready)' : `Save to Plan · ${shortLabel(date)}`}
+              {hasCaption(format) && fails ? `Save as draft · ${fails} to fix for Ready` : `Save to Plan · ${shortLabel(date)}`}
             </Button>
           </div>
         </>
       )}
 
-      <details className="rounded-2xl border border-dashed border-line px-4 py-2">
-        <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">Check a caption you wrote yourself</summary>
-        <div className="pt-3">
-          <CheckTab settings={settings} />
-        </div>
-      </details>
+      {!pkg && !busy && (
+        <>
+          <IdeaBank
+            settings={settings}
+            onUse={(i) => {
+              setIdea([i.text, i.note].filter(Boolean).join('\n').slice(0, 500));
+              setFromIdea(i.id);
+              setPkg(null);
+              document.getElementById('idea')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }}
+          />
+          <details className="rounded-2xl border border-dashed border-line px-4 py-2">
+            <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">Check a caption you wrote yourself</summary>
+            <div className="pt-3">
+              <CheckTab settings={settings} />
+            </div>
+          </details>
+        </>
+      )}
     </div>
   );
 }
 
-const STEPS = ['Idea', 'Write', 'Check', 'Post'];
-
-/** Where you are in making a post: Idea, Write, Check, Post. */
-function Steps({ current }: { current: number }) {
+/** While Gemini writes: what is happening, and the shape of what is coming. */
+function WritingCard({ secs, retrying, reel }: { secs: number; retrying: boolean; reel: boolean }) {
+  const stage = retrying ? 'Gemini is busy. Waiting a moment, then trying again.' : secs < 8 ? 'Reading your recent posts and the plan…' : secs < 30 ? 'Drafting lines and keeping the strongest…' : 'Writing the caption and the visual, then checking it…';
   return (
-    <ol className="m-0 p-0 list-none grid grid-cols-4 gap-1" aria-label="Steps">
-      {STEPS.map((label, i) => {
-        const n = i + 1;
-        const state = n < current ? 'done' : n === current ? 'now' : 'next';
-        return (
-          <li key={label} aria-current={state === 'now' ? 'step' : undefined} className="flex flex-col items-center gap-1">
-            <span
-              className={`h-1.5 w-full rounded-full ${state === 'next' ? 'bg-line' : 'bg-accent'} ${state === 'done' ? 'opacity-50' : ''}`}
-              aria-hidden="true"
-            />
-            <span className={`text-[11px] ${state === 'now' ? 'font-semibold text-accent' : 'text-muted'}`}>
-              {state === 'done' ? '✓ ' : ''}
-              {label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <Card>
+      <div className="flex items-center gap-3">
+        <div className={`shrink-0 rounded-xl bg-raised animate-pulse ${reel ? 'w-[72px] aspect-[9/16]' : 'w-[84px] aspect-[4/5]'}`} aria-hidden="true" />
+        <div className="flex-1 flex flex-col gap-2" aria-live="polite">
+          <div className="text-sm font-medium">{stage}</div>
+          <div className="h-2.5 w-11/12 rounded bg-raised animate-pulse" aria-hidden="true" />
+          <div className="h-2.5 w-3/4 rounded bg-raised animate-pulse" aria-hidden="true" />
+          <div className="h-2.5 w-1/2 rounded bg-raised animate-pulse" aria-hidden="true" />
+          <div className="text-xs text-muted">{secs}s · full thinking often takes 20 to 60 seconds. Keep Socia open on this screen.</div>
+        </div>
+      </div>
+    </Card>
   );
 }

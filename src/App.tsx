@@ -160,9 +160,11 @@ export default function App() {
             <div className="text-xs font-semibold text-accent truncate">
               {settings.pageName ? `@${settings.pageName.replace(/^@/, '')}` : 'Socia · Instagram manager'}
             </div>
-            {/* The app's name shortens first on a narrow phone; the tab name always shows in full. */}
+            {/* On a phone just "Socia"; the tab name always shows in full. */}
             <h1 className="m-0 flex items-baseline gap-1.5 min-w-0 leading-tight">
-              <span className="min-w-0 truncate font-display text-base text-muted font-medium">Socia Instagram manager ·</span>
+              <span className="min-w-0 truncate font-display text-base text-muted font-medium">
+                Socia<span className="hidden sm:inline"> Instagram manager</span> ·
+              </span>
               <span className="shrink-0 font-display text-base font-semibold">{title}</span>
             </h1>
           </div>

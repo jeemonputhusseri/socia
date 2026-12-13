@@ -1,5 +1,6 @@
 import type { Settings } from './settings';
 import { SLOP_STRUCTURES, SLOP_TERMS } from './slop';
+import { clichesIn } from './cliches';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail';
 
@@ -206,6 +207,15 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
     label: 'Stock phrases',
     status: stock.length ? 'warn' : 'pass',
     detail: stock.length ? `Reads machine-written: ${stock.join(', ')}` : 'None.',
+  });
+
+  // Quote-page clichés: the line reads like every other page
+  const worn = clichesIn(text);
+  r.push({
+    id: 'cliches',
+    label: 'Clichés',
+    status: worn.length ? 'warn' : 'pass',
+    detail: worn.length ? `Seen on every quote page: ${worn.map((c) => `"${c}"`).join(', ')}. Say it with something the reader can see.` : 'None.',
   });
 
   // AI-sounding words and patterns (from the instagram-agent plugin), body only

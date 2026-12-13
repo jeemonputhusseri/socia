@@ -7,6 +7,7 @@ import { FORMULAS } from '../../src/hooks';
 import { geminiJson } from '../lib/gemini';
 import { HOUSE_LOOK } from '../../src/scenes';
 import { SOFT_WORDS } from '../../src/fresh';
+import { CLICHES, clichesIn } from '../../src/cliches';
 
 /**
  * POST /api/create: writes one package within Netlify's 30-second limit (quick, low thinking).
@@ -68,6 +69,8 @@ export async function writePackage(
   let busyLeft = o.busyRetries ?? 0;
   let shapeFails = 0;
   let first = true;
+  // A good package that used clichés: kept while Gemini rewrites those lines once.
+  let kept: CreateResponse | null = null;
   while ((first || left() > 8000) && shapeFails < 2) {
     first = false;
     let text: string;
@@ -75,6 +78,7 @@ export async function writePackage(
       text = await geminiJson(key, system, user, { temperature: 0.9, budgetMs: Math.min(left(), o.callMs ?? Infinity), thinking: o.thinking, keepThinking: o.keepThinking });
     } catch (e) {
       const msg = (e as Error).message;
+      if (kept) return kept;
       if (busyLeft > 0 && /busy|too long/i.test(msg) && left() > 40000) {
         busyLeft--;
         console.log(`create: ${msg} Waiting, then trying again.`);
@@ -92,7 +96,15 @@ export async function writePackage(
       continue;
     }
     const checked = schema.safeParse(candidate);
-    if (checked.success) return checked.data satisfies CreateResponse;
+    if (checked.success) {
+      const pkg = checked.data satisfies CreateResponse;
+      const found = clichesIn(writtenText(pkg));
+      // One rewrite of clichéd lines, when there is time for it (the background job has minutes).
+      if (!found.length || kept || left() < 45000) return pkg;
+      kept = pkg;
+      user += `\n\nYour answer was valid, but it used these clichés: ${found.map((c) => `"${c}"`).join(', ')}. Rewrite every line that uses one (hooks, cards, slides, caption) with fresh, concrete words, and keep everything else as it was. Return the full corrected JSON only.`;
+      continue;
+    }
     shapeFails++;
     const issues = checked.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     user += `\n\nYour last answer failed validation (${issues}). Return the corrected JSON only.`;
@@ -101,6 +113,32 @@ export async function writePackage(
 }
 
 export const config = { path: '/api/create' };
+
+/** Pure: all the words a reader sees in a package (hooks, cards, slides, text on the photo, caption). */
+export function writtenText(p: CreateResponse): string {
+  if (p.kind === 'story') return p.frames.map((f) => f.wording ?? '').join('\n');
+  const parts = [...p.hooks.map((h) => h.line), p.caption];
+  if (p.kind === 'reel') parts.push(...p.cards.map((c) => c.text));
+  if (p.kind === 'image') parts.push(p.textOnImage);
+  if (p.kind === 'carousel') parts.push(...p.slides.map((s) => s.text));
+  return parts.join('\n');
+}
+
+/**
+ * The craft of a line that lands, for every format. The bar: someone screenshots it or sends it
+ * to a friend. Instruction lists alone gave correct but flat posts.
+ */
+export const CRAFT = [
+  'CRAFT (the bar: a reader stops, screenshots it, or sends it to one person):',
+  '- One concrete thing the reader can see in their own life (the second cup of chai, a phone face down, the 8:40 bus, laundry still in the basket, a window with the curtain half open) beats any abstract word (happiness, positivity, blessings, peace of mind).',
+  '- A small turn: the second half of the line reframes or surprises the first. "You don\'t need a perfect morning. You need a kind one." Not two halves that say the same thing.',
+  '- Real adult life, tired and tender: work, kids, parents, sleep, the commute, money worries, being the strong one. Not motivational-poster talk.',
+  '- Read it aloud: it should land on its last word. Cut every word that does not earn its place. Plain words a 40-year-old would text a friend.',
+  '- Say it the way nobody has said it yet. If the line could sit on a thousand other quote pages, it is not good enough.',
+  `- Never these clichés: ${CLICHES.join(', ')}.`,
+  '- No exclamation marks in the quote, no rhetorical questions, no stacked abstract nouns.',
+  'PROCESS: before you answer, privately draft at least 8 different first lines from different formulas and angles, cut the generic ones, and keep the 3 that are most specific and most surprising. Then write the caption to deepen that line with one picture or moment, never to explain it.',
+];
 
 
 /** The page's look stays the same on every post; the subject changes, so posts never look alike. */
@@ -144,6 +182,8 @@ export function systemPrompt(b: CreateRequest): string {
     b.voice,
     '',
     `Never use: long dashes (— or –), ${b.avoid.join(', ')}.`,
+    '',
+    ...CRAFT,
     '',
     'CAPTION RULES THE APP CHECKS (a caption that misses one cannot be saved as Ready):',
     ...(b.searchWords?.length ? [`- Use one of these words naturally in the caption body, because people search them: ${b.searchWords.join(', ')}.`] : []),

@@ -24,6 +24,7 @@ export function reviewPrompt(r: ReviewRequest): string {
     '- On-screen cards and slide texts: short enough to read in the time given (about 3 words a second), one idea each.',
     '- Image and video prompts: produce text-free visuals with no people and no hands; something moves in the first second of a video.',
     '- Nothing repeats a word or idea twice in a row; no long dashes (— or –); none of the words to avoid.',
+    '- The CRAFT bar above: a line that could sit on any quote page, uses a cliché, or stays abstract (no picture the reader can see) is a real problem; give a sharper, concrete replacement.',
     `Hook formulas this page uses: ${FORMULAS.map((f) => f.name).join(', ')}.`,
     '',
     'Respect the edits: keep the creator\'s meaning and wording wherever it works. Flag only real problems, most important first. Do not suggest changes to things that are fine, and do not rewrite the whole post.',
