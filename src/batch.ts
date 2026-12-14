@@ -43,6 +43,8 @@ export function batchJobs(
   /** Unused idea-bank ideas, oldest first; up to `maxIdeas` go to slots with no idea of their own. */
   ideas: { id: string; text: string }[] = [],
   maxIdeas = 2,
+  /** Replan: also rewrite drafts that are not Ready yet (Ready and posted posts are never touched). */
+  redo = false,
 ): BatchJob[] {
   const jobs: BatchJob[] = [];
   const queue = [...remakes];
@@ -52,9 +54,11 @@ export function batchJobs(
     if (day.date < today || !day.slot) continue;
     const p = day.post;
     const wrongFormat = !!p && p.status === 'idea' && !!p.pkg && p.format !== 'story' && p.format !== day.slot.format;
-    if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg) || wrongFormat) {
+    const draft = redo && !!p && p.status === 'idea' && !!p.pkg;
+    if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg) || wrongFormat || draft) {
       const fest = festivalOn(day.date);
-      const remakeOf = day.slot.format === 'reel' && isRemakeTheme(day.slot.theme) && !fest ? queue.shift() : undefined;
+      // A replanned remake keeps its line (the bank skips lines a draft already uses).
+      const remakeOf = day.slot.format === 'reel' && isRemakeTheme(day.slot.theme) && !fest ? (draft && p?.remakeOf ? p.remakeOf : queue.shift()) : undefined;
       let idea = p?.idea ?? (fest ? `${fest.name} greeting: ${fest.idea}` : undefined);
       // A slot with nothing of its own (not a remake, festival or carousel) takes an idea from the bank.
       let ideaId: string | undefined;
@@ -70,7 +74,8 @@ export function batchJobs(
       }
     }
     const { sticker, stickerText } = day.slot;
-    if (sticker && !day.story?.pkg) {
+    const storyDraft = redo && !!day.story?.pkg && day.story.status !== 'ready' && day.story.status !== 'posted';
+    if (sticker && (!day.story?.pkg || storyDraft)) {
       jobs.push({ date: day.date, format: 'story', idea: `${stickerName[sticker]} sticker: ${stickerText ?? ''}`.trim(), existingId: day.story?.id });
     }
   }

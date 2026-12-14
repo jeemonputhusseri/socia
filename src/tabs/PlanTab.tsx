@@ -162,6 +162,9 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   const remakes = nextRemakes(posts, settings).map((r) => r.line);
   const ideas = [...unusedIdeas(settings.ideas)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((i) => ({ id: i.id, text: [i.text, i.note].filter(Boolean).join(' · ').slice(0, 500) }));
   const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas);
+  const redoJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 2, true);
+  const drafts = redoJobs.length - jobs.length;
+  const [confirm, setConfirm] = useState(false);
   const inThisWeek = batch.items.length > 0 && week.some((d) => d.date === batch.items[0].job.date);
 
   if (inThisWeek) {
@@ -205,7 +208,34 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
     );
   }
 
-  if (jobs.length === 0) return null;
+  if (jobs.length === 0 && drafts === 0) return null;
+  if (jobs.length === 0) {
+    // Everything open is drafted: offer to write the drafts again (Ready and posted stay).
+    return (
+      <Card>
+        <CardHeader title="Replan the week" />
+        <p className="m-0 text-sm text-ink-soft">
+          {confirm
+            ? `This rewrites ${drafts} draft${drafts > 1 ? 's' : ''} from today on with fresh lines. Ready and posted posts stay as they are.`
+            : `Not happy with this week's drafts? Write them again from today on. Ready and posted posts are kept.`}
+        </p>
+        {confirm ? (
+          <div className="flex gap-2">
+            <Button className="flex-1" onClick={() => setConfirm(false)}>Cancel</Button>
+            <Button variant="primary" className="flex-1" disabled={batch.running} onClick={() => { setConfirm(false); void runBatch(redoJobs, settings, posts); }}>
+              <RefreshCw size={16} aria-hidden="true" />
+              Rewrite {drafts}
+            </Button>
+          </div>
+        ) : (
+          <Button disabled={batch.running} onClick={() => setConfirm(true)}>
+            <RefreshCw size={16} aria-hidden="true" />
+            Replan the week
+          </Button>
+        )}
+      </Card>
+    );
+  }
   const reels = jobs.filter((j) => j.format === 'reel').length;
   const images = jobs.filter((j) => j.format === 'image').length;
   const carousels = jobs.filter((j) => j.format === 'carousel').length;
@@ -222,6 +252,12 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
         <Sparkles size={16} aria-hidden="true" />
         {batch.running ? 'Another week is being planned…' : `Write ${jobs.length} draft${jobs.length > 1 ? 's' : ''}`}
       </Button>
+      {drafts > 0 && !batch.running && (
+        <Button variant="quiet" onClick={() => void runBatch(redoJobs, settings, posts)}>
+          <RefreshCw size={16} aria-hidden="true" />
+          Or replan everything: also rewrite the {drafts} draft{drafts > 1 ? 's' : ''} not Ready yet
+        </Button>
+      )}
     </Card>
   );
 }

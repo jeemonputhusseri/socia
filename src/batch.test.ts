@@ -79,3 +79,21 @@ describe('Plan my week: which slots get drafts', () => {
     expect(story.idea).toBe('Poll sticker: Coffee or tea this morning? ☕🍵');
   });
 });
+
+describe('replan the week', () => {
+  it('rewrites drafts not Ready yet, keeps Ready and posted ones, and keeps a remake its line', () => {
+    const reelPkg = { kind: 'reel' } as unknown as CreateResponse;
+    const posts = [
+      post({ date: '2026-12-14', status: 'posted' }),
+      post({ date: '2026-12-16', status: 'idea', pkg: reelPkg, remakeOf: 'Everything that is out of your control…' }), // Wed remake draft
+      post({ date: '2026-12-18', status: 'ready' }),
+      post({ date: '2026-12-19', status: 'idea', pkg: reelPkg }),
+    ];
+    const week = buildWeek('2026-12-14', defaultSettings, posts);
+    const plain = batchJobs(week, '2026-12-14', 'send').filter((j) => j.format !== 'story');
+    const redo = batchJobs(week, '2026-12-14', 'send', false, ['next remake'], [], 2, true).filter((j) => j.format !== 'story');
+    expect(plain.map((j) => j.date.slice(5))).toEqual(['12-17', '12-20']); // only the open slots
+    expect(redo.map((j) => j.date.slice(5))).toEqual(['12-16', '12-17', '12-19', '12-20']); // plus the two drafts
+    expect(redo.find((j) => j.date === '2026-12-16')).toMatchObject({ remakeOf: 'Everything that is out of your control…', existingId: 'id-2026-12-16-reel' });
+  });
+});
