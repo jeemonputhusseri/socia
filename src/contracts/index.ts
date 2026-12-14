@@ -47,6 +47,10 @@ export const CreateRequest = z.object({
   searchWords: z.array(z.string()).max(20).optional(),
   /** What this post says (rotates through ~20 life messages so the page doesn't repeat itself). */
   angle: z.string().max(200).optional(),
+  /** An everyday thing for the caption body, rotating (creative.ts DETAILS). */
+  detail: z.string().max(160).optional(),
+  /** The hook formula hooks[0] must use (a FORMULAS name), rotating so first lines differ in shape. */
+  formula: z.string().max(60).optional(),
   /** Words recent captions used a lot: not in this post. */
   restWords: z.array(z.string().max(40)).max(20).optional(),
 });

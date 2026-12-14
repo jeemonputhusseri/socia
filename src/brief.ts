@@ -6,7 +6,8 @@ import { winningInsights } from './analytics';
 import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './week';
 import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
-import { angleFor, dayWish, overusedWords } from './fresh';
+import { angleFor, dayWish, overusedWords, searchWordFor } from './fresh';
+import { FORMULAS } from './hooks';
 import { creativeFor, sendToAsk, type LineType } from './creative';
 import { lineOf } from './screenText';
 
@@ -102,7 +103,8 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
   const slot = planSlot(date, settings);
   const fest = festivalOn(date);
   // What went out: the words on the picture when known (what people saw), and the caption's first line.
-  const recent = posts.filter((p) => !p.deleted_at && p.firstLine).flatMap((p) => (p.screenText && lineOf(p) !== p.firstLine ? [lineOf(p)!, p.firstLine!] : [p.firstLine!]));
+  // Newest first: the list sent is the last 30, and posts come from the database in id order.
+  const recent = [...posts].filter((p) => !p.deleted_at && p.firstLine).sort((a, b) => a.date.localeCompare(b.date)).flatMap((p) => (p.screenText && lineOf(p) !== p.firstLine ? [lineOf(p)!, p.firstLine!] : [p.firstLine!]));
   const time = slot?.time ?? '07:00';
   const c = creativeFor(date, { ask, morning: time < '12:00', format });
   return {
@@ -134,7 +136,13 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     insights: winningInsights(posts, todayIST()),
     promptTemplate: settings.promptTemplate,
     negativePrompt: settings.negativePrompt,
-    searchWords: settings.searchWords,
+    // One search word per post, the least used lately (it used to offer the same three every time).
+    searchWords: (() => {
+      const w = searchWordFor(date, posts, settings.searchWords);
+      return w ? [w] : settings.searchWords;
+    })(),
+    detail: format === 'story' || fest ? undefined : c.detail,
+    formula: format === 'story' || remakeOf ? undefined : FORMULAS[c.formula % FORMULAS.length].name,
     // Fresh content: one message from a long rotation (your idea, a remake or a festival leads
     // instead), and the words recent captions lean on, rested for this post.
     angle: idea || remakeOf || fest ? undefined : angleFor(date),

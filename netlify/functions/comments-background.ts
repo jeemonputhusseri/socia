@@ -17,6 +17,10 @@ export default (req: Request): Promise<void> =>
       return { drafts: await draftReplies(key, draft.data.voice, draft.data.items, draft.data.recent ?? [], 150000) };
     }
     const engage = Engage.safeParse(body);
-    if (engage.success) return { comment: await draftEngage(key, engage.data.voice, engage.data.page, engage.data.caption, 60000) };
+    if (engage.success) {
+      if (process.env.MOCK_AI === '1') return { comment: 'This one stayed with me all morning 🌸', options: ['This one stayed with me all morning 🌸', 'Saving this for the days I forget it 🤍', 'Needed these words before the day began ☀️'] };
+      const options = await draftEngage(key, engage.data.voice, engage.data.page, engage.data.caption, 60000, engage.data.image);
+      return { comment: options[0], options };
+    }
     throw new Error('Bad request.');
   });

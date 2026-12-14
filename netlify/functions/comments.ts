@@ -20,7 +20,14 @@ export const Draft = z.object({
   /** Your latest replies, so drafts don't repeat them. */
   recent: z.array(z.string().max(300)).max(30).optional(),
 });
-export const Engage = z.object({ action: z.literal('engage'), page: z.string().regex(/^[\w.]{1,30}$/), caption: z.string().max(2200).optional(), voice: z.string().max(12000) });
+export const Engage = z.object({
+  action: z.literal('engage'),
+  page: z.string().regex(/^[\w.]{1,30}$/),
+  caption: z.string().max(2200).optional(),
+  /** A screenshot of their post, so the comment can fit it (Socia can't read other pages' posts). */
+  image: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(4_000_000).optional(),
+  voice: z.string().max(12000),
+});
 const Reply = z.object({ action: z.literal('reply'), commentId: z.string().regex(/^\d+$/), message: z.string().trim().min(1).max(2200) });
 
 export default async (req: Request): Promise<Response> => {
@@ -53,7 +60,8 @@ export default async (req: Request): Promise<Response> => {
     const k = process.env.GEMINI_API_KEY;
     if (!k) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
     try {
-      return json({ comment: await draftEngage(k, engage.data.voice, engage.data.page, engage.data.caption) });
+      const options = await draftEngage(k, engage.data.voice, engage.data.page, engage.data.caption, 24000, engage.data.image);
+      return json({ comment: options[0], options });
     } catch (e) {
       return fail('Comments', (e as Error).message);
     }

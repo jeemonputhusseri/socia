@@ -133,7 +133,7 @@ export const CRAFT = [
   'CRAFT (the bar: a reader stops, screenshots it, or sends it to one person):',
   '- The first line is a quote, not a scene: a truth about life or a wish, said to "you" or as something everyone knows is true. Never the writer\'s own moment ("I watched…", "The house was asleep"). Those got the fewest sends.',
   '- Positive and hopeful: it leaves the reader lighter than it found them. It can name something hard, but it ends on hope.',
-  '- One concrete thing the reader can see in their own life (the second cup of chai, a phone face down, the 8:40 bus, laundry still in the basket) beats any abstract word (happiness, positivity, blessings, peace of mind). It belongs in the caption body; the first line may carry one only if it still reads as a quote.',
+  '- One concrete thing the reader can see in their own life beats any abstract word (happiness, positivity, blessings, peace of mind). Use the EVERYDAY DETAIL given below, not a cup of tea, coffee or morning light unless the theme asks for it. It belongs in the caption body; the first line may carry one only if it still reads as a quote.',
   '- A small turn: the second half of the line reframes or surprises the first. "You don\'t need a perfect morning. You need a kind one." Not two halves that say the same thing.',
   '- Real adult life, tired and tender: work, kids, parents, sleep, the commute, money worries, being the strong one. Not motivational-poster talk.',
   '- Read it aloud: it should land on its last word. Cut every word that does not earn its place. Plain words a 40-year-old would text a friend.',
@@ -166,6 +166,8 @@ const STOCK_RULE =
 export function writingRules(b: CreateRequest): string[] {
   return [
     ...(b.angle ? [`MESSAGE for this post (within the theme): ${b.angle}. Say it in a fresh, specific way; it must not echo the recent first lines.`] : []),
+    ...(b.detail ? [`EVERYDAY DETAIL for the caption body (it rotates so captions don't all lean on tea and morning light): ${b.detail}. Let it carry the feeling; don't explain it.`] : []),
+    ...(b.formula ? [`FIRST HOOK SHAPE: hooks[0] uses the "${b.formula}" formula (it rotates so first lines don't all have the same shape); the other two hooks use two other formulas.`] : []),
     ...(b.restWords?.length ? [`WORDS TO REST: recent posts used these a lot, so do not use them anywhere in this post (hooks, cards, caption): ${b.restWords.join(', ')}.`] : []),
     `SOFT WORDS: use at most one of these in the whole post, and only if it truly fits: ${SOFT_WORDS.join(', ')}. Prefer concrete, everyday words and images.`,
     ...(b.lineType === 'thought'
@@ -196,7 +198,7 @@ export function systemPrompt(b: CreateRequest): string {
     ...CRAFT,
     '',
     'CAPTION RULES THE APP CHECKS (a caption that misses one cannot be saved as Ready):',
-    ...(b.searchWords?.length ? [`- Use one of these words naturally in the caption body, because people search them: ${b.searchWords.join(', ')}.`] : []),
+    ...(b.searchWords?.length ? [`- Use ${b.searchWords.length === 1 ? 'this word' : 'one of these words'} naturally in the caption body, because people search it: ${b.searchWords.join(', ')}. Only once.`] : []),
     '- Vary sentence length on purpose: put one very short sentence (3 to 5 words) next to a longer one (12 to 20 words).',
     '- The first line is 40 to 80 characters and starts with a word, not an emoji.',
     '- Exactly one closing line, the one given. No second question or call to action, and never tell people to send, share, tag or comment anywhere (Instagram does not recommend posts that ask for shares or tags).',
@@ -207,7 +209,7 @@ export function systemPrompt(b: CreateRequest): string {
 export function reelPrompt(b: CreateRequest): string {
   return [
     `Write one reel package for ${b.weekday} ${b.date} at ${b.time} IST.`,
-    `Theme: ${b.theme}.`,
+    `Theme: ${b.theme} (the day's mood, a light touch: the message, the detail and the visual must still differ from last week's post on this day).`,
     'No greeting on any card ("Good morning", "Happy Sunday"): the app adds the greeting as its own text layer under the hook, chosen separately.',
     b.idea ? `The creator's idea: ${b.idea}` : '',
     b.remakeOf ? `Remake this past winner: same message, fresh words and a fresh visual: "${b.remakeOf}"` : '',
@@ -250,7 +252,7 @@ export function reelPrompt(b: CreateRequest): string {
 /** Caption, hook and history rules shared by the image and carousel packages. */
 function captionRules(b: CreateRequest): string[] {
   return [
-    `Theme: ${b.theme}.`,
+    `Theme: ${b.theme} (the day's mood, a light touch: the message, the detail and the visual must still differ from last week's post on this day).`,
     b.idea ? `The creator's idea: ${b.idea}` : '',
     b.remakeOf ? `Remake this past winner: same message, fresh words and a fresh visual: "${b.remakeOf}"` : '',
     `Greeting to use in the caption: "${b.greeting}".`,

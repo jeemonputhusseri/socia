@@ -127,12 +127,16 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
   emit({ running: true, items: jobs.map((job) => ({ job, status: 'waiting' })) });
   const written: string[] = [];
   const scenes: string[] = [];
+  // Drafts written earlier in this run count as recent posts for the next ones (their words,
+  // search word and lines), so a week written in one go doesn't repeat itself.
+  let seen = posts;
+  const remember = (p: Post) => (seen = [...seen.filter((x) => x.id !== p.id), p]);
 
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
     const slot = planSlot(job.date, settings);
     setItem(i, 'writing');
-    const req = buildRequest({ format: job.format, date: job.date, settings, posts, ask: job.ask ?? 'send', idea: job.idea, remakeOf: job.remakeOf, extraFirstLines: written, extraScenes: scenes });
+    const req = buildRequest({ format: job.format, date: job.date, settings, posts: seen, ask: job.ask ?? 'send', idea: job.idea, remakeOf: job.remakeOf, extraFirstLines: written, extraScenes: scenes });
     if (req.scene) scenes.push(req.scene);
     try {
       let out;
@@ -147,13 +151,13 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
         const caption = composeCaption(out.caption, settings, req.hashtags, yearOf(job.date));
         const firstLine = caption.split('\n').find((l) => l.trim())?.trim();
         if (firstLine) written.push(firstLine);
-        await upsertPost({
+        const draft = {
           id: job.existingId ?? newId(),
           date: job.date,
           time: slot?.time ?? '07:00',
           format: out.kind,
           theme: slot?.theme ?? 'Feed post',
-          status: 'idea', // a draft: you review it in Create and save it as Ready
+          status: 'idea' as const, // a draft: you review it in Create and save it as Ready
           idea: job.idea,
           firstLine,
           caption,
@@ -161,7 +165,9 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
           remakeOf: job.remakeOf,
           hashtags: req.hashtags,
           pkg: out,
-        });
+        };
+        await upsertPost(draft);
+        remember({ ...draft, created_at: '', updated_at: '', deleted_at: null });
         if (job.ideaId) await markUsed(job.ideaId, job.date);
       } else {
         await upsertPost({

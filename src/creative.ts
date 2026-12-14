@@ -36,8 +36,43 @@ export function lineTypeFor(date: string): LineType {
 
 export const LINE_TYPES: Record<LineType, string> = { thought: 'Life thought', wish: 'Morning wish' };
 
+/**
+ * One everyday thing for the caption body, rotating so captions stop leaning on the same cup of tea
+ * and morning light (14 Dec: "peace", "gentle" and "morning light" were in almost every caption).
+ * 23 of them, so a week never repeats one and the cycle doesn't line up with the other rotations.
+ */
+export const DETAILS = [
+  'keys in your hand at the door',
+  'a voice note from your mother',
+  'the first bus of the day',
+  'shoes lined up by the door',
+  'a windowsill plant that finally flowered',
+  'an alarm snoozed once',
+  'a half-read book by the bed',
+  'clothes drying on the balcony',
+  'a message you have not replied to yet',
+  "a child's drawing on the fridge",
+  'rain on the window',
+  'the walk to the corner shop',
+  'an old photo that came up on your phone',
+  'your father\'s reading glasses on the table',
+  'a to-do list with one thing ticked',
+  "a friend's name lighting up your screen",
+  'the pressure cooker whistle',
+  'a streetlight switching off at dawn',
+  "your grandmother's recipe",
+  'a sticky note on the mirror',
+  'birds on the electric wire',
+  'a lunchbox packed for someone',
+  'the last page of a notebook',
+];
+
 export interface Creative {
   lineType: LineType;
+  /** The everyday thing the caption body is built around (see DETAILS). */
+  detail: string;
+  /** Index into FORMULAS (hooks.ts): the shape the first hook takes, rotating day by day. */
+  formula: number;
   sendTo?: string;
   captionStyle: 'standard' | 'micro-story';
   lightMood: string;
@@ -48,6 +83,8 @@ export function creativeFor(date: string, opts: { ask: 'send' | 'save'; morning:
   const n = dayIndex(date);
   return {
     lineType: lineTypeFor(date),
+    detail: DETAILS[(n * 5) % DETAILS.length],
+    formula: n % 8,
     sendTo: opts.ask === 'send' && opts.format !== 'story' && n % 3 === 0 ? SEND_TO[Math.floor(n / 3) % SEND_TO.length] : undefined,
     captionStyle: opts.format !== 'story' && n % 5 === 2 ? 'micro-story' : 'standard',
     lightMood: LIGHT_MOODS[n % LIGHT_MOODS.length],

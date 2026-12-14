@@ -196,12 +196,13 @@ export function readDrafts(text: string, items: DraftItem[]): { id: string; repl
 }
 
 /**
- * A warm comment for another page's post (outbound engagement): specific to what they posted,
+ * Three warm comments for another page's post (outbound engagement), each a different kind, so you
+ * pick the one that sounds like you: specific to what they posted (their caption or a screenshot),
  * never self-promotion. The best model with full thinking, like reply drafts.
  */
-export async function draftEngage(key: string, voice: string, page: string, caption?: string, budgetMs = 24000): Promise<string> {
+export async function draftEngage(key: string, voice: string, page: string, caption?: string, budgetMs = 24000, image?: string): Promise<string[]> {
   const system = [
-    "You write one comment that @life.is.beautiful_._ (a faceless good-morning quote page) leaves on a bigger page's post.",
+    "You write three different comments that @life.is.beautiful_._ (a faceless good-morning quote page) could leave on a bigger page's post.",
     'VOICE RULES:',
     voice,
     '',
@@ -210,18 +211,28 @@ export async function draftEngage(key: string, voice: string, page: string, capt
     '- 8 to 20 words. One sentence, two at most. At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️.',
     '- Never mention our page, never say "check out", "follow", "DM" or "collab", never ask a question.',
     '- No generic praise like "Great post!" or "So true!" on its own; add one thought of our own.',
-    '- If no caption is given, write a warm comment that fits a good-morning or gentle-quote post.',
-    'Return only JSON: {"comment":"..."}',
+    '- If a screenshot is given, read the words on it: that is their post. Comment on what it says.',
+    '- If neither caption nor screenshot is given, write warm comments that fit a good-morning or gentle-quote post.',
+    '- The three must differ: 1) what the words made you feel or remember, 2) a small thought that adds to theirs, 3) a short warm one (under 10 words). Never the same opening word twice.',
+    'Return only JSON: {"comments":["...","...","..."]}',
   ].join('\n');
-  const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}`;
-  const text = await geminiJson(key, system, user, { temperature: 1, budgetMs });
-  let comment = '';
+  const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}${image ? '\nA screenshot of their post is attached.' : ''}`;
+  const pic = image ? /^data:(image\/[a-z]+);base64,(.*)$/s.exec(image) : null;
+  const text = await geminiJson(key, system, user, { temperature: 1, budgetMs, image: pic ? { mime: pic[1], data: pic[2] } : undefined });
+  const options = parseEngage(text);
+  if (!options.length) throw new Error('The AI comments came back empty. Try again.');
+  return options;
+}
+
+/** Pure: the comments in the model's answer, questions dropped, empty and repeated ones left out. */
+export function parseEngage(text: string): string[] {
+  let list: unknown[] = [];
   try {
-    const v = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { comment?: string } | string;
-    comment = typeof v === 'string' ? v : (v.comment ?? '');
+    const v = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { comments?: unknown[]; comment?: string } | string;
+    list = typeof v === 'string' ? [v] : Array.isArray(v.comments) ? v.comments : v.comment ? [v.comment] : [];
   } catch {
-    comment = '';
+    list = [];
   }
-  if (!comment.trim()) throw new Error('The AI comment came back empty. Try again.');
-  return dropQuestions(comment.trim());
+  const out = list.map((c) => (typeof c === 'string' ? dropQuestions(c.trim()) : '')).filter(Boolean);
+  return [...new Set(out)].slice(0, 3);
 }

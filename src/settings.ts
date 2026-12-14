@@ -140,7 +140,8 @@ export const defaultSettings: Settings = {
   },
   askPhrases: ['send this to', 'save this for', 'save this', 'share this with', 'tag someone'],
   greetings: ['good morning', 'good evening', 'happy monday', 'happy tuesday', 'happy wednesday', 'happy thursday', 'happy friday', 'happy saturday', 'happy sunday', 'this morning'],
-  searchWords: ['calm', 'peace', 'joy'],
+  // One per post, the least used lately (brief.ts), so "peace" isn't in every caption.
+  searchWords: ['calm', 'peace', 'joy', 'hope', 'kindness', 'gratitude', 'smile', 'happiness'],
   bannedEmoji: ['✨', '🔥', '🚀', '💡', '🎯'],
   stockPhrases: ['delve', 'tapestry', 'embark', 'testament to', 'in today\'s fast-paced', 'unlock', 'elevate', 'game-changer', 'real ones', 'hits different', 'navigate the'],
   promptTemplate:

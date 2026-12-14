@@ -20,6 +20,8 @@ import { Toasts } from './toast';
 import { Welcome } from './components/Welcome';
 import { Logo } from './components/Logo';
 import { AskSheet } from './components/AskSheet';
+import { famousQuoteIdeas, SEARCH_WORDS, TOP_ENGAGE_PAGES } from './quoteBank';
+import { mergeIdeas } from './ideas';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -80,12 +82,18 @@ export default function App() {
   // 3: the three-line sign-off becomes one line (only if it was never edited).
   // 4: the video template stops saying "golden sunlight", so the light can rotate.
   // 5: the Thursday image goes from every other week to every week (15 Dec 2026).
+  // 6: more search words to rotate, the 5 pages to comment on daily, and the famous-quotes pack.
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 5) return;
-    const next = { ...settings, settingsVersion: 5 };
+    if (!settings || v >= 6) return;
+    const next = { ...settings, settingsVersion: 6 };
     next.promptTemplate = next.promptTemplate.replace('Soft golden sunlight {light detail}.', 'Soft morning light: {light and colour for this post}.');
     if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
+    if (v < 6) {
+      next.searchWords = [...new Set([...next.searchWords, ...SEARCH_WORDS])];
+      next.engagePages = [...new Set([...TOP_ENGAGE_PAGES, ...(next.engagePages ?? [])])];
+      next.ideas = mergeIdeas(next.ideas ?? [], famousQuoteIdeas());
+    }
     if (v < 5 && next.imageThursday.everyWeeks === 2) next.imageThursday = { ...next.imageThursday, everyWeeks: 1 };
     if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
     void saveSettings(next);

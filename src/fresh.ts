@@ -33,6 +33,21 @@ export const ANGLES = [
   'faith that things can turn out well',
 ];
 
+/**
+ * The one search word this post uses: the least used of the page's search words in the last 14
+ * days of captions (ties go by date), so the same word is not in every caption. Pure.
+ */
+export function searchWordFor(date: string, posts: Post[], pool: string[]): string | undefined {
+  if (!pool.length) return undefined;
+  const text = posts
+    .filter((p) => !p.deleted_at && p.format !== 'story' && Math.abs(daysBetween(p.date, date)) <= 14)
+    .map((p) => (p.postedCaption ?? p.caption ?? '').toLowerCase())
+    .join('\n');
+  const used = (w: string) => (text.match(new RegExp(`\\b${w.toLowerCase()}\\b`, 'g')) ?? []).length;
+  const n = Math.abs(daysBetween('2026-01-01', date));
+  return [...pool].map((w, i) => ({ w, uses: used(w), turn: (i - n + pool.length * 1000) % pool.length })).sort((a, b) => a.uses - b.uses || a.turn - b.turn)[0].w;
+}
+
 /** The message for a date: walks the list one step per day, so a week never repeats one. */
 export function angleFor(date: string): string {
   const n = Math.abs(daysBetween('2026-01-01', date));

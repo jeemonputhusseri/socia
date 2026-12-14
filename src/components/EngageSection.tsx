@@ -1,11 +1,23 @@
 import { useState } from 'react';
-import { Copy, ExternalLink, Sparkles } from 'lucide-react';
+import { Copy, ExternalLink, ImagePlus, Sparkles, X } from 'lucide-react';
 import type { Settings } from '../settings';
 import { Button, Card, CardHeader } from '../ui';
 import { daysBetween, todayIST } from '../dates';
 import { draftEngageComment } from '../comments';
+import { shrinkImage } from '../ideas';
 
 const DONE_KEY = 'socia.engageDone';
+const DRAFTS_KEY = 'socia.engageDrafts';
+
+/** Today's drafted options, kept on this device for the day so they survive closing the app. */
+function draftsToday(today: string): Record<string, string[]> {
+  try {
+    const v = JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? 'null') as { day: string; drafts: Record<string, string[]> } | null;
+    return v?.day === today ? v.drafts : {};
+  } catch {
+    return {};
+  }
+}
 
 /** Today's 5 pages, rotating through the list so each gets a turn. Pure. */
 export function pagesForToday(pages: string[], today: string, n = 5): string[] {
@@ -34,7 +46,18 @@ export function EngageSection({ settings }: { settings: Settings }) {
   const pages = pagesForToday(settings.engagePages ?? [], today);
   const [done, setDone] = useState<string[]>(() => doneToday(today));
   const [captions, setCaptions] = useState<Record<string, string>>({});
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDraftsState] = useState<Record<string, string[]>>(() => draftsToday(today));
+  const [shots, setShots] = useState<Record<string, string>>({});
+  const setDrafts = (fn: (d: Record<string, string[]>) => Record<string, string[]>) =>
+    setDraftsState((d) => {
+      const next = fn(d);
+      try {
+        localStorage.setItem(DRAFTS_KEY, JSON.stringify({ day: today, drafts: next }));
+      } catch {
+        /* kept in memory only */
+      }
+      return next;
+    });
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState<string | null>(null);
@@ -49,27 +72,48 @@ export function EngageSection({ settings }: { settings: Settings }) {
     }
   };
 
-  async function draft(page: string) {
-    setBusy(page);
+  async function draftOne(page: string) {
     setErrors((e) => ({ ...e, [page]: '' }));
     try {
-      const c = await draftEngageComment(page, captions[page] ?? '', settings.voice);
-      setDrafts((d) => ({ ...d, [page]: c }));
+      const options = await draftEngageComment(page, captions[page] ?? '', settings.voice, shots[page]);
+      setDrafts((d) => ({ ...d, [page]: options }));
     } catch (e) {
       setErrors((x) => ({ ...x, [page]: (e as Error).message }));
-    } finally {
-      setBusy(null);
     }
   }
 
-  async function copy(page: string) {
-    const text = (drafts[page] ?? '').trim();
+  async function draft(page: string) {
+    setBusy(page);
+    await draftOne(page);
+    setBusy(null);
+  }
+
+  /** Options for every page not done yet, one after another. */
+  async function draftAll() {
+    for (const page of pages.filter((p) => !done.includes(p))) {
+      setBusy(page);
+      await draftOne(page);
+    }
+    setBusy(null);
+  }
+
+  async function addShot(page: string, file: File | undefined) {
+    if (!file) return;
     try {
-      await navigator.clipboard.writeText(text);
+      const url = await shrinkImage(file, 1080, 0.8);
+      setShots((x) => ({ ...x, [page]: url }));
+    } catch {
+      setErrors((x) => ({ ...x, [page]: "That picture couldn't be read. Try a screenshot." }));
+    }
+  }
+
+  async function copy(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text.trim());
     } catch {
       /* the text is still visible to copy by hand */
     }
-    setCopied(page);
+    setCopied(key);
     setTimeout(() => setCopied(null), 1500);
   }
 
@@ -89,6 +133,13 @@ export function EngageSection({ settings }: { settings: Settings }) {
         ) : (
           <>
             <CardHeader title={`Today's pages · ${done.filter((p) => pages.includes(p)).length} of ${pages.length} done`} />
+            <p className="m-0 text-xs text-muted">
+              Instagram doesn't let Socia read other pages' posts. Open each page, screenshot their latest post (or copy its caption), add it here, and Socia drafts 3 comments that fit it.
+            </p>
+            <Button variant="primary" disabled={busy !== null} onClick={() => void draftAll()}>
+              <Sparkles size={16} aria-hidden="true" />
+              {busy ? `Drafting for @${busy}…` : 'Draft comments for all pages'}
+            </Button>
             {pages.map((page) => (
               <div key={page} className={`rounded-xl border border-line p-3 flex flex-col gap-2 ${done.includes(page) ? 'opacity-60' : ''}`}>
                 <div className="flex items-center gap-2">
@@ -112,33 +163,35 @@ export function EngageSection({ settings }: { settings: Settings }) {
                 <textarea
                   id={`cap-${page}`}
                   rows={2}
-                  placeholder="Optional: paste their latest caption for a specific comment"
+                  placeholder="Or paste their latest caption"
                   value={captions[page] ?? ''}
                   onChange={(e) => setCaptions({ ...captions, [page]: e.target.value })}
                   className="w-full rounded-xl border border-line bg-ground p-2.5 text-[13px]"
                 />
-                {drafts[page] && (
-                  <textarea
-                    aria-label={`Comment for @${page}`}
-                    rows={2}
-                    value={drafts[page]}
-                    onChange={(e) => setDrafts({ ...drafts, [page]: e.target.value })}
-                    className="w-full rounded-xl border border-accent-line bg-accent-ground p-2.5 text-[13px]"
-                  />
-                )}
-                {errors[page] && <p className="m-0 text-xs text-bad">{errors[page]}</p>}
-                <div className="flex gap-2">
-                  <Button className="flex-1 min-h-9 text-xs" disabled={busy !== null} onClick={() => void draft(page)}>
-                    <Sparkles size={14} aria-hidden="true" />
-                    {busy === page ? 'Drafting…' : drafts[page] ? 'Draft again' : 'Draft comment'}
-                  </Button>
-                  {drafts[page] && (
-                    <Button variant="primary" className="flex-1 min-h-9 text-xs" onClick={() => void copy(page)}>
-                      <Copy size={14} aria-hidden="true" />
-                      {copied === page ? 'Copied' : 'Copy'}
-                    </Button>
+                <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
+                  <ImagePlus size={14} aria-hidden="true" />
+                  {shots[page] ? 'Screenshot added' : 'Add a screenshot of their latest post'}
+                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => void addShot(page, e.target.files?.[0])} />
+                  {shots[page] && (
+                    <button type="button" aria-label="Remove screenshot" className="text-muted" onClick={(e) => { e.preventDefault(); setShots((x) => { const { [page]: _, ...rest } = x; return rest; }); }}>
+                      <X size={14} aria-hidden="true" />
+                    </button>
                   )}
-                </div>
+                </label>
+                {(drafts[page] ?? []).map((option, i) => (
+                  <div key={i} className="flex items-start gap-2 rounded-xl border border-accent-line bg-accent-ground p-2.5">
+                    <span className="flex-1 text-[13px]">{option}</span>
+                    <Button variant="quiet" className="min-h-8 px-2 text-xs shrink-0" onClick={() => void copy(`${page}-${i}`, option)}>
+                      <Copy size={14} aria-hidden="true" />
+                      {copied === `${page}-${i}` ? 'Copied' : 'Copy'}
+                    </Button>
+                  </div>
+                ))}
+                {errors[page] && <p className="m-0 text-xs text-bad">{errors[page]}</p>}
+                <Button className="min-h-9 text-xs" disabled={busy !== null} onClick={() => void draft(page)}>
+                  <Sparkles size={14} aria-hidden="true" />
+                  {busy === page ? 'Drafting…' : drafts[page]?.length ? 'Draft 3 more' : 'Draft 3 comments'}
+                </Button>
               </div>
             ))}
           </>
