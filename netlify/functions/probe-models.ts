@@ -4,6 +4,11 @@ import { json } from '../lib/http';
 /** TEMPORARY (15 Dec 2026): which Gemini text models this key can call, and what answers. No user data. Remove after use. */
 export default async (req: Request): Promise<Response> => {
   const only = new URL(req.url).searchParams.get('m');
+  const info = new URL(req.url).searchParams.get('info');
+  if (info && process.env.GEMINI_API_KEY) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(info)}`, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY } });
+    return json(await r.json());
+  }
   const key = process.env.GEMINI_API_KEY;
   if (!key) return json({ error: 'no key' }, 500);
   const names = (await listModels(key)).filter((n) => /^gemini-/.test(n) && !/image|tts|audio|live|embedding|nano/i.test(n));
