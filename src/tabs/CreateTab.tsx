@@ -13,6 +13,7 @@ import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
 import { PostPreview } from '../components/PostPreview';
 import { greetingOptions, splitCover } from '../greetings';
+import { LINE_TYPES, lineTypeFor, type LineType } from '../creative';
 import { IdeaBank } from '../components/IdeaBank';
 import { markUsed } from '../ideas';
 import { toast } from '../toast';
@@ -58,6 +59,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [format, setFormat] = useState<Format>(planSlot(initialDate, settings)?.format ?? 'reel');
   const [date, setDate] = useState(initialDate);
   const [idea, setIdea] = useState('');
+  const [lineType, setLineType] = useState<LineType | null>(null); // null: the day's rotation
   const [fromIdea, setFromIdea] = useState<string | null>(null); // idea-bank id the post is written from
   const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? defaultRemake(initialDate));
   const [busy, setBusy] = useState(false);
@@ -147,7 +149,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     setBusy(true);
     setRetrying(false);
     setError('');
-    const req = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf });
+    const req = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined });
     setDraftId(null); // a rewrite is no longer the saved draft
     try {
       let out = await createPackage(req, { retry: true, onRetry: () => setRetrying(true) });
@@ -172,7 +174,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     setReviewing(true);
     setReviewError('');
     try {
-      const request = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf });
+      const request = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined });
       setReview(await reviewPackage({ request, pkg, caption: hasCaption(format) ? caption : '' }));
       setApplied(new Set());
     } catch (e) {
@@ -270,6 +272,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
                     // Story stays story; otherwise follow the day's plan (image Thursdays default to Image).
                     setFormat((f) => (f === 'story' ? f : u.format));
                     setRemakeOf(defaultRemake(u.date));
+                    setLineType(null);
                     setDraftAsk(null);
                     setDraftId(null);
                   }}
@@ -285,6 +288,25 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             })}
           </div>
 
+          {format !== 'story' && !festivalOn(date) && (
+            <div role="group" aria-label="First line" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
+              {(['thought', 'wish'] as LineType[]).map((t) => {
+                const on = (lineType ?? lineTypeFor(date)) === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setLineType(t)}
+                    className={`min-h-10 rounded-lg text-sm ${on ? 'bg-raised text-ink font-semibold border border-accent' : 'text-muted'}`}
+                  >
+                    {LINE_TYPES[t]}
+                    {!lineType && on ? <span className="font-normal text-muted"> · today</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="text-xs text-muted">
             {slot ? `${slot.time} · ` : ''}ask: {askKey === 'send' ? 'Send this to…' : 'Save this for…'}
           </div>
@@ -368,6 +390,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-accent truncate">
                 {format} · {shortLabel(date).slice(0, 6)}
+                {format !== 'story' ? ` · ${festivalOn(date) ? 'wish' : (lineType ?? lineTypeFor(date))}` : ''}
               </div>
               <div className="text-sm font-medium line-clamp-2">
                 {slot ? `${slot.time} · ` : ''}

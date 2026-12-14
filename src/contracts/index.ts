@@ -29,6 +29,8 @@ export const CreateRequest = z.object({
   recentLooks: z.array(z.string().max(200)).max(20).optional(),
   /** Written for the reader to send to this person ("your mom"). */
   sendTo: z.string().max(80).optional(),
+  /** What the first line is: a positive life thought (any day) or a wish for the reader's day. */
+  lineType: z.enum(['thought', 'wish']).optional(),
   /** Now and then a two-line moment instead of an explanation. */
   captionStyle: z.enum(['standard', 'micro-story']).optional(),
   /** The light and colour for this post (rotates; the rest of the house look stays). */

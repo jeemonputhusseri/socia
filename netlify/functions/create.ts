@@ -130,7 +130,9 @@ export function writtenText(p: CreateResponse): string {
  */
 export const CRAFT = [
   'CRAFT (the bar: a reader stops, screenshots it, or sends it to one person):',
-  '- One concrete thing the reader can see in their own life (the second cup of chai, a phone face down, the 8:40 bus, laundry still in the basket, a window with the curtain half open) beats any abstract word (happiness, positivity, blessings, peace of mind).',
+  '- The first line is a quote, not a scene: a truth about life or a wish, said to "you" or as something everyone knows is true. Never the writer\'s own moment ("I watched…", "The house was asleep"). Those got the fewest sends.',
+  '- Positive and hopeful: it leaves the reader lighter than it found them. It can name something hard, but it ends on hope.',
+  '- One concrete thing the reader can see in their own life (the second cup of chai, a phone face down, the 8:40 bus, laundry still in the basket) beats any abstract word (happiness, positivity, blessings, peace of mind). It belongs in the caption body; the first line may carry one only if it still reads as a quote.',
   '- A small turn: the second half of the line reframes or surprises the first. "You don\'t need a perfect morning. You need a kind one." Not two halves that say the same thing.',
   '- Real adult life, tired and tender: work, kids, parents, sleep, the commute, money worries, being the strong one. Not motivational-poster talk.',
   '- Read it aloud: it should land on its last word. Cut every word that does not earn its place. Plain words a 40-year-old would text a friend.',
@@ -165,6 +167,13 @@ export function writingRules(b: CreateRequest): string[] {
     ...(b.angle ? [`MESSAGE for this post (within the theme): ${b.angle}. Say it in a fresh, specific way; it must not echo the recent first lines.`] : []),
     ...(b.restWords?.length ? [`WORDS TO REST: recent posts used these a lot, so do not use them anywhere in this post (hooks, cards, caption): ${b.restWords.join(', ')}.`] : []),
     `SOFT WORDS: use at most one of these in the whole post, and only if it truly fits: ${SOFT_WORDS.join(', ')}. Prefer concrete, everyday words and images.`,
+    ...(b.lineType === 'thought'
+      ? [
+          'FIRST LINE TYPE: a positive life thought. A short, quotable truth about life that most adults have felt but never put into words, the kind people screenshot and keep. It must make sense on any day of the year, so no "today", "this morning" or weekday in it. Examples of the shape (do not copy): "If it\'s out of your control, let it be out of your mind." / "Everyone is dealing with something you can\'t see." The morning greeting stays in the caption\'s greeting line.',
+        ]
+      : b.lineType === 'wish'
+        ? ['FIRST LINE TYPE: a morning wish. A warm wish or encouragement for the reader\'s day, said to "you". Example of the shape (do not copy): "Today is a fresh start to trust yourself over your doubts."']
+        : []),
     ...(b.sendTo ? [`WRITE IT FOR SOMEONE: this post is one the reader sends to ${b.sendTo}. The quote should feel meant for that person, warm and specific, without naming them in the first line.`] : []),
     ...(b.captionStyle === 'micro-story'
       ? ['CAPTION STYLE: instead of explaining the quote, the 1-2 sentences after it tell a tiny real-feeling moment in two short lines (for example: the tea went cold while I watched the light change). Still in the page voice.']
@@ -175,7 +184,7 @@ export function writingRules(b: CreateRequest): string[] {
 
 export function systemPrompt(b: CreateRequest): string {
   return [
-    'You write Instagram content for @life.is.beautiful_._, a faceless good-morning quote page.',
+    'You write Instagram content for @life.is.beautiful_._, a faceless quote page: positive life thoughts and good-morning wishes.',
     'Follow the page voice exactly. Write like a warm person, not a brand. Plain words, varied sentence length.',
     '',
     'VOICE RULES:',

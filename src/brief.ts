@@ -7,7 +7,7 @@ import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './w
 import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
 import { angleFor, dayWish, overusedWords } from './fresh';
-import { creativeFor, sendToAsk } from './creative';
+import { creativeFor, sendToAsk, type LineType } from './creative';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
 
@@ -92,9 +92,11 @@ export interface BriefInput {
   extraFirstLines?: string[];
   /** Subjects already picked earlier in the same Plan my week run. */
   extraScenes?: string[];
+  /** Thought or wish, when the creator picks one (else the day's rotation). */
+  lineType?: LineType;
 }
 
-export function buildRequest({ format, date, settings, posts, ask, idea, remakeOf, extraFirstLines = [], extraScenes = [] }: BriefInput): CreateRequest {
+export function buildRequest({ format, date, settings, posts, ask, idea, remakeOf, extraFirstLines = [], extraScenes = [], lineType }: BriefInput): CreateRequest {
   const looks = recentLooks(posts, date);
   const slot = planSlot(date, settings);
   const fest = festivalOn(date);
@@ -114,6 +116,8 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     remakeOf: remakeOf || undefined,
     ask: c.sendTo ? sendToAsk(c.sendTo) : askLine(settings, ask, date),
     sendTo: c.sendTo,
+    // Festivals are always a wish; stories have no quote line.
+    lineType: format === 'story' ? undefined : fest ? 'wish' : (lineType ?? c.lineType),
     captionStyle: c.captionStyle,
     lightMood: c.lightMood,
     coverGreeting: c.coverGreeting,

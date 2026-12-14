@@ -24,7 +24,20 @@ export const LIGHT_MOODS = [
  *  now offers scored options (greetings.ts); this is only the brief's default. */
 const GREETINGS = ['Good morning!', 'Good morning ☀️', 'Good morning!', 'Hello, new day', 'Good morning!', 'Morning, sunshine'];
 
+export type LineType = 'thought' | 'wish';
+
+/**
+ * What the first line is, four days in seven a positive life thought, three a wish for the day.
+ * Life thoughts reached the most people (13.5K and 5.7K on the top two), wishes got the most sends.
+ */
+export function lineTypeFor(date: string): LineType {
+  return [1, 4, 6].includes(dayIndex(date) % 7) ? 'wish' : 'thought';
+}
+
+export const LINE_TYPES: Record<LineType, string> = { thought: 'Life thought', wish: 'Morning wish' };
+
 export interface Creative {
+  lineType: LineType;
   sendTo?: string;
   captionStyle: 'standard' | 'micro-story';
   lightMood: string;
@@ -34,6 +47,7 @@ export interface Creative {
 export function creativeFor(date: string, opts: { ask: 'send' | 'save'; morning: boolean; format: string }): Creative {
   const n = dayIndex(date);
   return {
+    lineType: lineTypeFor(date),
     sendTo: opts.ask === 'send' && opts.format !== 'story' && n % 3 === 0 ? SEND_TO[Math.floor(n / 3) % SEND_TO.length] : undefined,
     captionStyle: opts.format !== 'story' && n % 5 === 2 ? 'micro-story' : 'standard',
     lightMood: LIGHT_MOODS[n % LIGHT_MOODS.length],
