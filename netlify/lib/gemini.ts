@@ -8,14 +8,15 @@ const API = 'https://generativelanguage.googleapis.com/v1beta';
 let resolved: string | null = null;
 
 /**
- * The model to call first (from 15 Dec 2026): 3.6 Flash, a full model one version behind the
- * newest. 3.8 Flash was too slow to answer even a one-word test on 14 Dec, so it is the backup
- * now (a different model with its own capacity). Always a full model with full thinking: never a
- * Lite model, never thinking turned down, even as a backup.
+ * The model to call first (from 15 Dec 2026): Gemini 4 Carbon, the newest generation this key
+ * can call, and the one Google names as the replacement for Gemini 4 Argon. In a side-by-side
+ * test on 15 Dec it wrote the best lines in 10s, while 3.6 and 3.8 Flash timed out at 26s and
+ * 3.1 Pro answered "high demand". Backups: Gemini 4 Hydrogen, then the 3.x Flash models.
+ * Always a full model with full thinking: never a Lite model, never thinking turned down.
  */
-export const DEFAULT_MODEL = 'gemini-3.6-flash';
+export const DEFAULT_MODEL = 'gemini-4-carbon';
 /** After a 404 or a busy answer: the next full models, first choice first; then the ranked rest. */
-const PREFERRED = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+const PREFERRED = ['gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 
 /**
  * Names Google answers with another model (Dec 2026). Calling the alias of a busy model reaches
@@ -29,6 +30,8 @@ const ROUTED: Record<string, string> = {
   // "latest" is a moving name for the newest Flash, so it is 3.8 itself: as a backup it hit the
   // same slow model (seen on 14 Dec: both "slow" on a one-word test). The backup is 3.6 instead.
   'gemini-flash-latest': 'gemini-3.8-flash',
+  // Google answers Argon with a 404 that names Carbon as its replacement (15 Dec 2026).
+  'gemini-4-argon': 'gemini-4-carbon',
 };
 export const realModel = (m: string) => ROUTED[m] ?? m;
 const preferredFirst = (names: string[]) =>
@@ -119,7 +122,7 @@ export async function busyFallbacks(key: string, tried: string[], ms = 2500): Pr
   try {
     names = await modelsFast(key, ms);
   } catch {
-    names = ['gemini-3.6-flash', 'gemini-3.8-flash']; // couldn't list in time: common names
+    names = ['gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.8-flash']; // couldn't list in time: common names
   }
   const done = new Set(tried.map(realModel));
   const fresh = (list: string[]) => list.filter((m) => !done.has(realModel(m))).sort((a, b) => Number(isCooling(a)) - Number(isCooling(b)));
