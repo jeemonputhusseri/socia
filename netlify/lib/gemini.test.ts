@@ -108,7 +108,7 @@ describe('busy fallbacks (Dec 2026 routing)', () => {
     ) as typeof fetch;
     try {
       const got = await busyFallbacks('k', ['gemini-3.6-flash']);
-      expect(got).toEqual(['gemini-3.8-flash', 'gemini-flash-latest']);
+      expect(got).toEqual(['gemini-3.8-flash']); // flash-latest is 3.8 itself
       expect(got.some((m) => m.includes('lite'))).toBe(false);
       expect(got).not.toContain('gemini-3.5-flash'); // Google answers it with 3.6-flash, the busy one
     } finally {
@@ -141,5 +141,23 @@ describe('thinkingFor', () => {
     expect(thinkingFor('gemini-flash-latest', { fast: true })).toEqual({ thinkingLevel: 'minimal' });
     expect(thinkingFor('gemini-2.0-flash', { fast: true })).toEqual({ thinkingBudget: 0 });
     expect(thinkingFor('gemini-3.6-flash', {})).toBeUndefined();
+  });
+});
+
+describe('flash-latest is the newest Flash itself', () => {
+  it('never uses it as the backup when 3.8 is slow: 3.6 is the different model', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { busyFallbacks, realModel } = await import('./gemini');
+    expect(realModel('gemini-flash-latest')).toBe('gemini-3.8-flash');
+    const real = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ models: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.6-flash'].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 }),
+    ) as typeof fetch;
+    try {
+      expect(await busyFallbacks('k', ['gemini-3.8-flash'])).toEqual(['gemini-3.6-flash']);
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });

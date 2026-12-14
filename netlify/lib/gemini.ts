@@ -25,6 +25,9 @@ const ROUTED: Record<string, string> = {
   'gemini-3.7-flash': 'gemini-3.8-flash',
   'gemini-2.5-flash': 'gemini-3.5-flash-lite',
   'gemini-2.5-pro': 'gemini-3.8-flash',
+  // "latest" is a moving name for the newest Flash, so it is 3.8 itself: as a backup it hit the
+  // same slow model (seen on 14 Dec: both "slow" on a one-word test). The backup is 3.6 instead.
+  'gemini-flash-latest': 'gemini-3.8-flash',
 };
 export const realModel = (m: string) => ROUTED[m] ?? m;
 const preferredFirst = (names: string[]) =>
