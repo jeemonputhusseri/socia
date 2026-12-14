@@ -25,7 +25,9 @@ describe('planSlot', () => {
   it('knows reel days, image Thursdays and rest days', () => {
     expect(planSlot('2026-11-30', defaultSettings)?.format).toBe('reel'); // Monday
     expect(planSlot('2026-12-10', defaultSettings)).toMatchObject({ format: 'image', theme: IMAGE_THEME }); // image Thursday
-    expect(planSlot('2026-12-03', defaultSettings)).toBeUndefined(); // the other Thursday
+    expect(planSlot('2026-12-17', defaultSettings)?.format).toBe('image'); // every Thursday now
+    expect(planSlot('2026-12-17', { ...defaultSettings, imageThursday: { ...defaultSettings.imageThursday, everyWeeks: 2 } })).toBeUndefined(); // every other week: the other Thursday
+    expect(planSlot('2026-12-03', defaultSettings)).toBeUndefined(); // before the first image Thursday
     expect(planSlot('2026-12-01', defaultSettings)).toBeUndefined(); // Tuesday rest
   });
 

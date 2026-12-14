@@ -79,12 +79,14 @@ export default function App() {
   // One-time updates for older saved settings. 2: Send becomes the default ask.
   // 3: the three-line sign-off becomes one line (only if it was never edited).
   // 4: the video template stops saying "golden sunlight", so the light can rotate.
+  // 5: the Thursday image goes from every other week to every week (15 Dec 2026).
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 4) return;
-    const next = { ...settings, settingsVersion: 4 };
+    if (!settings || v >= 5) return;
+    const next = { ...settings, settingsVersion: 5 };
     next.promptTemplate = next.promptTemplate.replace('Soft golden sunlight {light detail}.', 'Soft morning light: {light and colour for this post}.');
     if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
+    if (v < 5 && next.imageThursday.everyWeeks === 2) next.imageThursday = { ...next.imageThursday, everyWeeks: 1 };
     if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
     void saveSettings(next);
   }, [settings]);

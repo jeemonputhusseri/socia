@@ -114,7 +114,7 @@ export const defaultSettings: Settings = {
     { weekday: 6, time: '07:00', theme: 'Calm slow morning', set: 'sat' },
     { weekday: 0, time: '07:00', theme: 'Smile and flowers', set: 'sun' },
   ],
-  imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 2 },
+  imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 1 }, // every Thursday (from 15 Dec 2026)
   monthlyCarousel: { enabled: true, weekday: 6 },
   pageName: 'life.is.beautiful_._',
   sceneBank: SCENE_BANK,
