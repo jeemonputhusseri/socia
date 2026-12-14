@@ -95,5 +95,8 @@ describe('replan the week', () => {
     expect(plain.map((j) => j.date.slice(5))).toEqual(['12-17', '12-20']); // only the open slots
     expect(redo.map((j) => j.date.slice(5))).toEqual(['12-16', '12-17', '12-19', '12-20']); // plus the two drafts
     expect(redo.find((j) => j.date === '2026-12-16')).toMatchObject({ remakeOf: 'Everything that is out of your control…', existingId: 'id-2026-12-16-reel' });
+    // Ticking "also rewrite Ready" adds Friday's Ready post; the posted Monday is never touched.
+    const withReady = batchJobs(week, '2026-12-14', 'send', false, ['next remake'], [], 2, 'ready').filter((j) => j.format !== 'story');
+    expect(withReady.map((j) => j.date.slice(5))).toEqual(['12-16', '12-17', '12-18', '12-19', '12-20']);
   });
 });

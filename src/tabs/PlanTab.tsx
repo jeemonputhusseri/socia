@@ -162,8 +162,17 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   const remakes = nextRemakes(posts, settings).map((r) => r.line);
   const ideas = [...unusedIdeas(settings.ideas)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((i) => ({ id: i.id, text: [i.text, i.note].filter(Boolean).join(' · ').slice(0, 500) }));
   const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas);
-  const redoJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 2, true);
-  const drafts = redoJobs.length - jobs.length;
+  const [withReady, setWithReady] = useState(false);
+  const draftJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 2, true);
+  const allJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 2, 'ready');
+  const drafts = draftJobs.length - jobs.length;
+  const readyOnes = allJobs.length - draftJobs.length;
+  const redoJobs = withReady ? allJobs : draftJobs;
+  const rewriting = redoJobs.length - jobs.length;
+  // Days Replan leaves alone, so it is clear why one is missing (posted, or Ready unless ticked).
+  const kept = week
+    .filter((d) => d.date >= today && d.slot && d.post && (d.post.status === 'posted' || (d.post.status === 'ready' && !withReady) || !!d.post.igId))
+    .map((d) => `${shortLabel(d.date).slice(0, 6)} (${d.post!.status === 'ready' && !d.post!.igId ? 'Ready' : 'posted'})`);
   const [confirm, setConfirm] = useState(false);
   const inThisWeek = batch.items.length > 0 && week.some((d) => d.date === batch.items[0].job.date);
 
@@ -208,26 +217,45 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
     );
   }
 
-  if (jobs.length === 0 && drafts === 0) return null;
+  const confirmBlock = (
+    <>
+      <p className="m-0 text-sm text-ink-soft">
+        {rewriting
+          ? `Rewrites ${rewriting} post${rewriting > 1 ? 's' : ''} from today on with fresh lines${jobs.length ? `, and fills ${jobs.length} open slot${jobs.length > 1 ? 's' : ''}` : ''}.`
+          : 'Nothing to rewrite yet.'}
+        {kept.length ? ` Kept as they are: ${kept.join(', ')}.` : ''}
+      </p>
+      {readyOnes > 0 && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={withReady} onChange={(e) => setWithReady(e.target.checked)} />
+          <span>
+            Also rewrite the {readyOnes} Ready post{readyOnes > 1 ? 's' : ''}
+            <span className="block text-xs text-muted">Only if you haven't scheduled {readyOnes > 1 ? 'them' : 'it'} in Instagram yet. {readyOnes > 1 ? 'They go' : 'It goes'} back to draft.</span>
+          </span>
+        </label>
+      )}
+      <div className="flex gap-2">
+        <Button className="flex-1" onClick={() => { setConfirm(false); setWithReady(false); }}>Cancel</Button>
+        <Button variant="primary" className="flex-1" disabled={batch.running || redoJobs.length === 0} onClick={() => { setConfirm(false); setWithReady(false); void runBatch(redoJobs, settings, posts); }}>
+          <RefreshCw size={16} aria-hidden="true" />
+          Rewrite {redoJobs.length}
+        </Button>
+      </div>
+    </>
+  );
+
+  if (jobs.length === 0 && drafts === 0 && readyOnes === 0) return null;
   if (jobs.length === 0) {
-    // Everything open is drafted: offer to write the drafts again (Ready and posted stay).
+    // Everything open is written: offer to write it again (posted stays; Ready only if ticked).
     return (
       <Card>
         <CardHeader title="Replan the week" />
-        <p className="m-0 text-sm text-ink-soft">
-          {confirm
-            ? `This rewrites ${drafts} draft${drafts > 1 ? 's' : ''} from today on with fresh lines. Ready and posted posts stay as they are.`
-            : `Not happy with this week's drafts? Write them again from today on. Ready and posted posts are kept.`}
-        </p>
         {confirm ? (
-          <div className="flex gap-2">
-            <Button className="flex-1" onClick={() => setConfirm(false)}>Cancel</Button>
-            <Button variant="primary" className="flex-1" disabled={batch.running} onClick={() => { setConfirm(false); void runBatch(redoJobs, settings, posts); }}>
-              <RefreshCw size={16} aria-hidden="true" />
-              Rewrite {drafts}
-            </Button>
-          </div>
+          confirmBlock
         ) : (
+          <p className="m-0 text-sm text-ink-soft">Not happy with this week's posts? Write them again from today on. Posted ones are always kept; Ready ones only if you choose.</p>
+        )}
+        {confirm ? null : (
           <Button disabled={batch.running} onClick={() => setConfirm(true)}>
             <RefreshCw size={16} aria-hidden="true" />
             Replan the week
@@ -252,12 +280,12 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
         <Sparkles size={16} aria-hidden="true" />
         {batch.running ? 'Another week is being planned…' : `Write ${jobs.length} draft${jobs.length > 1 ? 's' : ''}`}
       </Button>
-      {drafts > 0 && !batch.running && (
-        <Button variant="quiet" onClick={() => void runBatch(redoJobs, settings, posts)}>
+      {(drafts > 0 || readyOnes > 0) && !batch.running && (confirm ? confirmBlock : (
+        <Button variant="quiet" onClick={() => setConfirm(true)}>
           <RefreshCw size={16} aria-hidden="true" />
-          Or replan everything: also rewrite the {drafts} draft{drafts > 1 ? 's' : ''} not Ready yet
+          Or replan everything, including what's already written
         </Button>
-      )}
+      ))}
     </Card>
   );
 }
