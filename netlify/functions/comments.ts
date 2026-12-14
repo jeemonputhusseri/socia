@@ -4,6 +4,7 @@ import { authError, json } from '../lib/http';
 import { loadComments, loadSkips, postReply } from '../lib/comments';
 import { draftEngage, draftReplies } from '../lib/drafts';
 import { isPermissionError } from '../lib/instagram';
+import { fail } from '../lib/problems';
 
 /**
  * /api/comments (signed in, or passcode):
@@ -43,7 +44,7 @@ export default async (req: Request): Promise<Response> => {
       return json({ ok: true, id });
     } catch (e) {
       const msg = (e as Error).message;
-      return json({ error: isPermissionError(msg) ? 'Your Instagram token needs the comments permission to reply.' : msg }, 502);
+      return fail('Comments: reply', isPermissionError(msg) ? 'Your Instagram token needs the comments permission to reply.' : msg);
     }
   }
 
@@ -54,7 +55,7 @@ export default async (req: Request): Promise<Response> => {
     try {
       return json({ comment: await draftEngage(k, engage.data.voice, engage.data.page, engage.data.caption) });
     } catch (e) {
-      return json({ error: (e as Error).message }, 502);
+      return fail('Comments', (e as Error).message);
     }
   }
 
@@ -71,7 +72,7 @@ export default async (req: Request): Promise<Response> => {
   } catch (e) {
     const message = (e as Error).message;
     await logDraftError(db, message, draft.data.items.length).catch(() => {});
-    return json({ error: message }, 502);
+    return fail('Comments: load', message);
   }
 };
 

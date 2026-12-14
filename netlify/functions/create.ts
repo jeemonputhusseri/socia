@@ -8,6 +8,7 @@ import { geminiJson } from '../lib/gemini';
 import { HOUSE_LOOK } from '../../src/scenes';
 import { SOFT_WORDS } from '../../src/fresh';
 import { CLICHES, clichesIn } from '../../src/cliches';
+import { fail } from '../lib/problems';
 
 /**
  * POST /api/create: writes one package within Netlify's 30-second limit (quick, low thinking).
@@ -33,7 +34,7 @@ export default async (req: Request): Promise<Response> => {
     // 27 leaves room for a cold start and the reply.
     return json(await writePackage(key, brief, { budgetMs: 27000 }));
   } catch (e) {
-    return json({ error: (e as Error).message }, 502);
+    return fail('Create', (e as Error).message);
   }
 };
 

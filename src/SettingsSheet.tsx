@@ -12,6 +12,7 @@ import { toast } from './toast';
 import type { DayKey, Settings } from './settings';
 import { WEEKDAYS } from './dates';
 import { compact, pullNow, syncStats, type StatsResponse } from './stats';
+import { ProblemsCard } from './components/ProblemsCard';
 
 const when = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '–';
@@ -450,6 +451,10 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
       <Section title="Notifications and look" hint="Reminders, light or dark">
         <NotificationsCard draft={draft} setDraft={setDraft} />
         <AppearanceCard />
+      </Section>
+
+      <Section title="Recent problems" hint="What failed lately and why, to copy and send">
+        <ProblemsCard />
       </Section>
 
       <Section title="Account and Instagram" hint="Sign-in, sync, the Instagram connection, backup">

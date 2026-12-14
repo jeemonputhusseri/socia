@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { authError, json } from '../lib/http';
 import { geminiJson } from '../lib/gemini';
+import { fail } from '../lib/problems';
 
 /**
  * POST /api/ask {question, context, history?}: Jamzy answers a question about your page from the
@@ -45,7 +46,7 @@ export default async (req: Request): Promise<Response> => {
     if (!out.success) return json({ error: 'Jamzy’s answer came back garbled. Ask again.' }, 502);
     return json({ answer: out.data.answer.replace(/[—–]/g, ', '), followUps: out.data.followUps.slice(0, 3) });
   } catch (e) {
-    return json({ error: (e as Error).message }, 502);
+    return fail('Ask', (e as Error).message);
   }
 };
 

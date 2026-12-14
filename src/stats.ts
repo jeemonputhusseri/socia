@@ -3,6 +3,7 @@ import { db, type Post, type PostStats } from './db';
 import { daysBetween } from './dates';
 import { saveStories } from './stories';
 import { fillScreenText } from './screenText';
+import { saveServerProblems, type Problem } from './problems';
 
 /** What /api/stats returns. */
 export interface IgMediaRow {
@@ -40,6 +41,8 @@ export interface StatsResponse {
   media: IgMediaRow[];
   /** Stories, sent apart from posts (older servers sent them inside media). */
   stories?: IgMediaRow[];
+  /** What failed on the server lately. */
+  problems?: Problem[];
 }
 
 export interface PullResult {
@@ -241,6 +244,7 @@ export async function checkInstagram(): Promise<void> {
 /** Fetches what the server has stored and merges it into the device's posts. */
 export async function syncStats(): Promise<StatsResponse> {
   const stats = await fetchStats();
+  saveServerProblems(stats.problems);
   // Stories come apart from posts; from an older server, pick them out of media.
   const storyRows = stats.stories ?? stats.media.filter((m) => m.product_type === 'STORY');
   saveStories(storyRows);

@@ -1,5 +1,6 @@
 import { authError } from './http';
 import { serverDb } from './db';
+import { logProblem } from './problems';
 
 /** A job id the app made: a UUID. */
 export const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,5 +32,7 @@ export async function runJob(req: Request, work: (body: unknown) => Promise<unkn
     await save({ status: 'done', result: await work(body?.payload ?? body?.request) });
   } catch (e) {
     await save({ status: 'error', error: (e as Error).message });
+    const fn = new URL(req.url).pathname.split('/').pop() ?? 'job';
+    await logProblem(fn.replace(/-background$/, '') + ' (background)', (e as Error).message);
   }
 }

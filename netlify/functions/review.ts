@@ -3,6 +3,7 @@ import { serverDb } from '../lib/db';
 import { reviewPosted } from '../lib/postedReview';
 import { authError, json } from '../lib/http';
 import { reviewPackage } from '../lib/packageReview';
+import { fail } from '../lib/problems';
 
 /**
  * POST /api/review: the quick fallback for Review again (within the 30-second limit, low thinking),
@@ -21,7 +22,7 @@ export default async (req: Request): Promise<Response> => {
     try {
       return json(await reviewPosted(key, db, posted.data, 26000));
     } catch (e) {
-      return json({ error: (e as Error).message }, 502);
+      return fail('Review', (e as Error).message);
     }
   }
   const parsed = ReviewRequest.safeParse(body);
@@ -32,7 +33,7 @@ export default async (req: Request): Promise<Response> => {
   try {
     return json(await reviewPackage(key, parsed.data, { budgetMs: 27000 }));
   } catch (e) {
-    return json({ error: (e as Error).message }, 502);
+    return fail('Review', (e as Error).message);
   }
 };
 

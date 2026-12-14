@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { authError, json } from '../lib/http';
 import { geminiJson } from '../lib/gemini';
 import { fetchPreview, isMetaSite } from '../lib/linkPreview';
+import { fail } from '../lib/problems';
 
 /**
  * POST /api/idea, for the idea bank. Gemini says what is in it: any quote word for word, the
@@ -57,7 +58,7 @@ export default async (req: Request): Promise<Response> => {
     const out = await ask(key, [`Post caption: ${p.caption || p.description || p.title}`, `Title: ${p.title}`, noteLine].join('\n'), p.image);
     return json({ ...out, readable: true, thumb: p.image ? `data:${p.image.mime};base64,${p.image.data}` : undefined });
   } catch (e) {
-    return json({ error: (e as Error).message }, 502);
+    return fail('Idea', (e as Error).message);
   }
 };
 
