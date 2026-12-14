@@ -16,6 +16,7 @@ import { standout } from '../why';
 import { StandoutCard } from '../components/WhyPanel';
 import { replyRate, useComments } from '../comments';
 import { storySummary, useStoryDays, type StoryDay } from '../stories';
+import { lineOf } from '../screenText';
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -130,7 +131,7 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
 
       <Card>
         <CardHeader title="Views per post" />
-        <ViewsBars data={items.map((m) => ({ date: m.post.date, views: m.views, firstLine: m.post.firstLine }))} usual={usual} />
+        <ViewsBars data={items.map((m) => ({ date: m.post.date, views: m.views, firstLine: lineOf(m.post) }))} usual={usual} />
         <p className="m-0 text-xs text-muted">The line is your usual: the median views of the posts in this period.</p>
       </Card>
 
@@ -264,7 +265,7 @@ function PostList({ title, items, usual, onRemake }: { title: string; items: Mea
               </span>
               {usual ? <span className="tabular-nums">{(m.views / usual).toFixed(1)}× usual</span> : null}
             </div>
-            <div className="text-sm leading-snug">{m.post.firstLine ?? '(no first line)'}</div>
+            <div className="text-sm leading-snug">{lineOf(m.post) ?? '(no first line)'}</div>
             <div className="flex items-center gap-3 text-xs text-muted">
               <span>
                 <strong className="text-ink font-semibold">{compact(m.views)}</strong> views
@@ -275,8 +276,8 @@ function PostList({ title, items, usual, onRemake }: { title: string; items: Mea
               <span>
                 <strong className="text-ink font-semibold">{compact(m.saves)}</strong> saves
               </span>
-              {onRemake && m.post.firstLine && (
-                <Button className="ml-auto min-h-8 px-3 text-xs" onClick={() => onRemake(m.post.firstLine!)}>
+              {onRemake && lineOf(m.post) && (
+                <Button className="ml-auto min-h-8 px-3 text-xs" onClick={() => onRemake(lineOf(m.post)!)}>
                   Remake
                 </Button>
               )}

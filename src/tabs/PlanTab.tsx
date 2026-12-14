@@ -27,6 +27,7 @@ import { canCallServer } from '../api';
 import { loadThumbs } from '../thumbs';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
+import { lineOf } from '../screenText';
 
 const statusTone = { empty: 'neutral', idea: 'info', ready: 'good', posted: 'good' } as const;
 const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Ready', posted: 'Posted' } as const;
@@ -97,7 +98,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
           <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} />
         ) : (
           <Card>
-            <p className="m-0 text-sm text-ink-soft">{open.firstLine ?? 'No package saved for this post.'}</p>
+            <p className="m-0 text-sm text-ink-soft">{lineOf(open) ?? 'No package saved for this post.'}</p>
           </Card>
         )}
       </div>
@@ -312,7 +313,7 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
     <Card tone={allDone ? 'good' : 'hero'}>
       <CardHeader
         eyebrow={`Today · ${shortLabel(day.date).slice(0, 6)}`}
-        title={allDone ? 'All done for today' : slot ? (day.post?.firstLine ?? slot.theme) : 'Rest day'}
+        title={allDone ? 'All done for today' : slot ? (lineOf(day.post) ?? slot.theme) : 'Rest day'}
         right={slot && <span className="text-xs text-muted whitespace-nowrap">{[postDone, storyDone, repliesDone].filter(Boolean).length} of 3</span>}
       />
       <ul className="m-0 p-0 list-none flex flex-col divide-y divide-line">
@@ -495,7 +496,7 @@ function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; i
         </div>
         <Thumb igId={day.post?.igId} format={format} size={36} />
         <div className="flex-1 min-w-0">
-          <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{day.post?.firstLine ?? theme}</div>
+          <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{lineOf(day.post) ?? theme}</div>
           <div className="text-[11px] text-muted truncate">
             {isToday ? 'Today · ' : ''}
             {time} · {format === 'reel' && day.post?.remakeOf ? 'Trial reel' : (FORMAT[format]?.label ?? format)}
@@ -530,7 +531,7 @@ function DaySheet({ day, onClose, onCreate, onOpen }: { day: DayPlan; onClose: (
               {isToday ? 'Today · ' : ''}
               {shortLabel(day.date)} · {day.post?.time ?? day.slot?.time}
             </div>
-            <div className="font-display text-[15px] font-semibold leading-snug break-words">{day.post?.firstLine ?? day.post?.theme ?? day.slot?.theme}</div>
+            <div className="font-display text-[15px] font-semibold leading-snug break-words">{lineOf(day.post) ?? day.post?.theme ?? day.slot?.theme}</div>
             <div className="mt-1">
               <FormatTag format={format} trial={!!day.post?.remakeOf} />
             </div>

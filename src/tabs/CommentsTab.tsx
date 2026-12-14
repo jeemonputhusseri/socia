@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import { lineOf } from '../screenText';
 import { Copy, ExternalLink, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import type { Settings } from '../settings';
@@ -53,6 +56,9 @@ const only = (posts: PostComments[], keep: (c: WaitingComment) => boolean) =>
  */
 export function CommentsTab({ settings }: { settings: Settings }) {
   const { loading, data, error } = useComments();
+  // Name each post by the words on its picture when Socia has read them (else the caption's first line).
+  const shown = useLiveQuery(async () => new Map((await db.posts.toArray()).filter((p) => p.igId && p.screenText).map((p) => [p.igId!, lineOf(p)!])), [], new Map<string, string>());
+  const titleOf = (p: { mediaId: string; firstLine: string | null }) => shown.get(p.mediaId) ?? p.firstLine;
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [drafting, setDrafting] = useState<string | null>(null); // 'all' or a comment id
   const [draftError, setDraftError] = useState('');
@@ -83,7 +89,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
     setDraftError('');
     setItemError((x) => ({ ...x, [key]: '' }));
     try {
-      const items = posts.flatMap((p) => p.waiting.filter((c) => !drafts[c.id]).map((c) => ({ id: c.id, text: isMediaOnly(c) ? MEDIA_ONLY : c.text, username: c.username, post: p.firstLine ?? undefined })));
+      const items = posts.flatMap((p) => p.waiting.filter((c) => !drafts[c.id]).map((c) => ({ id: c.id, text: isMediaOnly(c) ? MEDIA_ONLY : c.text, username: c.username, post: titleOf(p) ?? undefined })));
       if (items.length) {
         const out = await draftReplies(items.slice(0, 30), settings.voice);
         setDrafts((d) => ({ ...d, ...out }));
@@ -181,7 +187,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   const postHeader = (p: PostComments) => (
     <div className="flex items-start gap-2">
       <Thumb igId={p.mediaId} size={40} />
-      <span className="flex-1 min-w-0 text-sm font-medium leading-snug">{p.firstLine ?? 'Post'}</span>
+      <span className="flex-1 min-w-0 text-sm font-medium leading-snug">{titleOf(p) ?? 'Post'}</span>
       {p.permalink?.startsWith('https://') && (
         <a href={p.permalink} target="_blank" rel="noreferrer" aria-label="Open the post on Instagram" className="text-muted shrink-0 p-1">
           <ExternalLink size={16} aria-hidden="true" />

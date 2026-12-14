@@ -9,6 +9,7 @@ import { usualViews } from './stats';
 import { standout, explainPost } from './why';
 import { unusedIdeas } from './ideas';
 import { loadStories, storyDays, storySummary } from './stories';
+import { lineOf } from './screenText';
 
 /**
  * Everything Jamzy may know, as compact plain text: built on the phone from your own data. Never
@@ -37,7 +38,7 @@ export function askContext(
     const week = buildWeek(monday, settings, live).filter((d) => d.slot || d.post);
     lines.push(
       `${label}: ${week
-        .map((d) => `${d.date.slice(5)} ${d.post?.format ?? d.slot?.format} ${d.post?.status ?? 'not written'}${storySeen.has(d.date) ? ', story on Instagram' : ''} "${short(d.post?.firstLine ?? d.slot?.theme, 60)}"`)
+        .map((d) => `${d.date.slice(5)} ${d.post?.format ?? d.slot?.format} ${d.post?.status ?? 'not written'}${storySeen.has(d.date) ? ', story on Instagram' : ''} "${short(lineOf(d.post) ?? d.slot?.theme, 60)}"`)
         .join(' | ')}`,
     );
   }
@@ -54,12 +55,12 @@ export function askContext(
     const nums = s
       ? `${s.views ?? '–'} views, ${s.reach ?? '–'} reach, ${s.shares ?? '–'} shares, ${s.saves ?? '–'} saves, ${s.likes ?? '–'} likes, ${s.watchMs != null ? (s.watchMs / 1000).toFixed(1) : '–'}s watch, ${s.follows ?? '–'} follows${usual && s.views != null ? `, ${(s.views / usual).toFixed(1)}× usual` : ''}`
       : 'no numbers yet';
-    lines.push(`- ${p.date} ${WEEKDAYS[weekdayOf(p.date)].slice(0, 3)} ${p.time} ${p.format}${p.remakeOf ? ' (remake)' : ''} ${p.status}; theme "${short(p.theme, 40)}"; ask ${p.ask ?? '–'}; "${short(p.firstLine)}"; ${nums}`);
+    lines.push(`- ${p.date} ${WEEKDAYS[weekdayOf(p.date)].slice(0, 3)} ${p.time} ${p.format}${p.remakeOf ? ' (remake)' : ''} ${p.status}; theme "${short(p.theme, 40)}"; ask ${p.ask ?? '–'}; "${short(lineOf(p))}"; ${nums}`);
   }
 
   // Standout and why
   const best = standout(live, today, 30);
-  if (best) lines.push(`STANDOUT (30 days): "${short(best.firstLine)}": ${explainPost(best, live).summary}`);
+  if (best) lines.push(`STANDOUT (30 days): "${short(lineOf(best))}": ${explainPost(best, live).summary}`);
 
   // Targets
   const targets = playbookTargets(live, opts.account ?? [], today, undefined);

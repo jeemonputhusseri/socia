@@ -9,6 +9,7 @@ import { Thumb } from '../components/Thumb';
 import { useThumbs } from '../thumbs';
 import { useStoryDays, type StoryDay } from '../stories';
 import { StoryDayCard } from '../components/StoryDayCard';
+import { lineOf } from '../screenText';
 
 type View = 'list' | 'calendar' | 'stories';
 const VIEW_KEY = 'socia.logView';
@@ -229,7 +230,7 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
             </span>
             <Badge tone={untagged ? 'neutral' : p.status === 'posted' || p.status === 'ready' ? 'good' : 'info'}>{untagged ? 'untagged' : p.status}</Badge>
           </div>
-          <div className="text-sm font-medium leading-snug">{p.firstLine ?? '(no first line)'}</div>
+          <div className="text-sm font-medium leading-snug">{lineOf(p) ?? '(no first line)'}</div>
         </div>
       </div>
       {!untagged && (
@@ -278,8 +279,8 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
             {why ? 'Hide why' : vsUsual != null && vsUsual < 0.8 ? 'Why so low?' : 'Why?'}
           </Button>
         )}
-        {p.status === 'posted' && p.firstLine && (
-          <Button className="min-h-9 px-3 text-xs" onClick={() => onRemake(p.firstLine!)}>
+        {p.status === 'posted' && lineOf(p) && (
+          <Button className="min-h-9 px-3 text-xs" onClick={() => onRemake(lineOf(p)!)}>
             Remake this
           </Button>
         )}

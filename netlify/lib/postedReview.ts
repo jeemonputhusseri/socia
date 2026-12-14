@@ -30,7 +30,7 @@ async function livePost(ig: Ig, mediaId: string): Promise<LivePost> {
 }
 
 /** The cover picture as base64 for Gemini to look at (skipped when it can't be read in time). */
-async function picture(url: string | null): Promise<{ mime: string; data: string } | undefined> {
+export async function picture(url: string | null): Promise<{ mime: string; data: string } | undefined> {
   if (!url?.startsWith('https://')) return undefined;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });

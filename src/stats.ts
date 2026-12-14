@@ -2,6 +2,7 @@ import { authHeaders } from './api';
 import { db, type Post, type PostStats } from './db';
 import { daysBetween } from './dates';
 import { saveStories } from './stories';
+import { fillScreenText } from './screenText';
 
 /** What /api/stats returns. */
 export interface IgMediaRow {
@@ -256,6 +257,8 @@ export async function syncStats(): Promise<StatsResponse> {
       changes.map((c) => ({ deleted_at: null, ...byId.get(c.id), ...c, created_at: byId.get(c.id)?.created_at ?? now, updated_at: now }) as Post),
     );
   }
+  // The words on new posts' covers, read in the background (what people see, not the caption).
+  void fillScreenText();
   return stats;
 }
 

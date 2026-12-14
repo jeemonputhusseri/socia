@@ -8,6 +8,7 @@ import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
 import { angleFor, dayWish, overusedWords } from './fresh';
 import { creativeFor, sendToAsk, type LineType } from './creative';
+import { lineOf } from './screenText';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
 
@@ -100,7 +101,8 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
   const looks = recentLooks(posts, date);
   const slot = planSlot(date, settings);
   const fest = festivalOn(date);
-  const recent = posts.filter((p) => !p.deleted_at && p.firstLine).map((p) => p.firstLine!);
+  // What went out: the words on the picture when known (what people saw), and the caption's first line.
+  const recent = posts.filter((p) => !p.deleted_at && p.firstLine).flatMap((p) => (p.screenText && lineOf(p) !== p.firstLine ? [lineOf(p)!, p.firstLine!] : [p.firstLine!]));
   const time = slot?.time ?? '07:00';
   const c = creativeFor(date, { ask, morning: time < '12:00', format });
   return {

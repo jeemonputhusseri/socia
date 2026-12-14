@@ -3,6 +3,7 @@ import { daysBetween, WEEKDAYS, weekdayOf } from './dates';
 import { median } from './analytics';
 import { festivalOn } from './festivals';
 import { scoreHook } from './hooks';
+import { lineOf } from './screenText';
 
 /**
  * Why did a post do well (or not)? Compares it with your usual: other posts of the same kind
@@ -100,11 +101,12 @@ function traitsOf(post: Post, others: Post[]): string[] {
   const share = (f: (p: Post) => boolean) => others.filter(f).length;
 
   // Hook
-  if (post.firstLine) {
-    const words = post.firstLine.split(/\s+/).filter(Boolean).length;
-    const score = scoreHook(post.firstLine).score;
-    const usualScore = median(others.filter((p) => p.firstLine).map((p) => scoreHook(p.firstLine!).score));
-    out.push(`Hook: ${words} words, scored ${score}${usualScore != null ? ` (your usual ${Math.round(usualScore)})` : ''}. "${post.firstLine}"`);
+  const hook = lineOf(post);
+  if (hook) {
+    const words = hook.split(/\s+/).filter(Boolean).length;
+    const score = scoreHook(hook).score;
+    const usualScore = median(others.filter((p) => lineOf(p)).map((p) => scoreHook(lineOf(p)!).score));
+    out.push(`Hook: ${words} words, scored ${score}${usualScore != null ? ` (your usual ${Math.round(usualScore)})` : ''}. "${hook}"`);
   }
   // Time
   const usualTimes = others.map((p) => p.time.slice(0, 2));

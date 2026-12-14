@@ -5,6 +5,7 @@ import type { Settings } from '../settings';
 import { Card, CardHeader } from '../ui';
 import { compact } from '../stats';
 import { Thumb } from './Thumb';
+import { lineOf } from '../screenText';
 
 /**
  * One-time profile jobs that help new visitors follow: pin the 3 best reels, and a story highlight
@@ -33,7 +34,7 @@ export function ProfileSetupCard({ posts, settings }: { posts: Post[]; settings:
               <li key={p.id} className="flex items-center gap-2 text-xs text-muted min-w-0">
                 <Thumb igId={p.igId} format={p.format} size={28} />
                 <span className="min-w-0 flex-1 truncate">
-                  {compact(p.stats!.views)} views · {p.firstLine ?? p.theme}
+                  {compact(p.stats!.views)} views · {lineOf(p) ?? p.theme}
                 </span>
                 {p.permalink?.startsWith('https://') && (
                   <a href={p.permalink} target="_blank" rel="noreferrer" aria-label="Open on Instagram" className="shrink-0 p-1 text-muted">

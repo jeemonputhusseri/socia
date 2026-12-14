@@ -2,6 +2,7 @@ import type { Post } from './db';
 import type { Settings } from './settings';
 import { addDays, daysBetween, WEEKDAYS } from './dates';
 import { comparisons, measured, median, per100, plannedSlots, topAndBottom, type Group } from './analytics';
+import { lineOf } from './screenText';
 
 /**
  * The 2-week review: on alternate Sundays, a summary of the fortnight and up to three changes
@@ -169,7 +170,7 @@ export function fortnightReview(posts: Post[], settings: Settings, end: string):
     prevMedianViews: median(prev.map((m) => m.views)),
     sharesPer100: shares(cur),
     prevSharesPer100: shares(prev),
-    best: top ? { firstLine: top.post.firstLine, views: top.views, date: top.post.date } : null,
+    best: top ? { firstLine: lineOf(top.post), views: top.views, date: top.post.date } : null,
     suggestions: suggestions.slice(0, 3),
   };
 }
@@ -215,6 +216,6 @@ export function weeklyRecap(posts: Post[], settings: Settings, end: string): Wee
     prevMedianViews: median(prev.map((m) => m.views)),
     sharesPer1000: median(per1k),
     watchSeconds: watch.length ? median(watch)! / 1000 : null,
-    best: top ? { firstLine: top.post.firstLine, views: top.views } : null,
+    best: top ? { firstLine: lineOf(top.post), views: top.views } : null,
   };
 }
