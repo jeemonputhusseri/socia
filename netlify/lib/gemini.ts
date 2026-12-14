@@ -191,6 +191,34 @@ async function callModel(key: string, model: string, system: string, user: strin
  */
 export async function geminiJson(key: string, system: string, user: string, opts: GeminiOptions | number = {}): Promise<string> {
   const o: GeminiOptions = typeof opts === 'number' ? { temperature: opts } : opts;
+  const total = o.budgetMs ?? 8500;
+  // Quick (30-second) calls get one round. Background jobs have minutes: when Google is busy or
+  // slow, wait and go round again instead of failing, as long as a full round still fits.
+  if (total < 60_000) return geminiRound(key, system, user, o);
+  const start = Date.now();
+  for (const wait of [...PATIENCE_MS, null]) {
+    const left = total - (Date.now() - start);
+    try {
+      return await geminiRound(key, system, user, { ...o, budgetMs: Math.min(left, ROUND_MS) });
+    } catch (e) {
+      const retry = /busy|too long|free limit is used up for the moment/i.test((e as Error).message);
+      if (!retry || wait == null || total - (Date.now() - start) - wait < MIN_ROUND_MS) throw e;
+      console.log(`gemini: ${(e as Error).message} Waiting ${wait / 1000}s, then another round.`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+  throw new Error('Gemini did not answer.');
+}
+
+/** Waits between rounds in background jobs (Google's overloads usually pass within a minute). */
+export const PATIENCE_MS = [8_000, 20_000, 40_000];
+/** The most one round may take, so a slow first round still leaves time for another. */
+const ROUND_MS = 100_000;
+/** A round needs at least this long to be worth starting (full thinking takes a while). */
+const MIN_ROUND_MS = 45_000;
+
+/** One round: the first model, then other full models while time remains. */
+async function geminiRound(key: string, system: string, user: string, o: GeminiOptions): Promise<string> {
   const start = Date.now();
   const left = () => (o.budgetMs ?? 8500) - (Date.now() - start);
   // A model that was busy a moment ago goes after the others (it usually still is).

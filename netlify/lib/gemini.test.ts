@@ -62,6 +62,38 @@ describe('geminiJson when Gemini is busy', () => {
   });
 });
 
+describe('patient background calls', () => {
+  const ok = (text: string) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200 });
+  const busy = () => new Response(JSON.stringify({ error: { message: 'The model is overloaded.' } }), { status: 503 });
+  const models = () =>
+    new Response(JSON.stringify({ models: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.6-flash'].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 });
+  it('waits and goes round again when every model is busy, instead of failing', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { geminiJson, PATIENCE_MS } = await import('./gemini');
+    const real = globalThis.fetch;
+    const realTimeout = globalThis.setTimeout;
+    // The waits between rounds pass at once in the test.
+    globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, PATIENCE_MS.includes(ms ?? -1) ? 0 : ms)) as typeof setTimeout;
+    let generate = 0;
+    globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+      if (!String(url).includes(':generateContent')) return models();
+      generate++;
+      return generate <= 4 ? busy() : ok('{"a":2}');
+    }) as typeof fetch;
+    try {
+      expect(await geminiJson('k', 's', 'u', { budgetMs: 200_000 })).toBe('{"a":2}');
+      expect(generate).toBeGreaterThan(4);
+      // A quick call still gets one round and says so.
+      generate = 0;
+      await expect(geminiJson('k', 's', 'u', { budgetMs: 20_000 })).rejects.toThrow(/busy/);
+    } finally {
+      globalThis.fetch = real;
+      globalThis.setTimeout = realTimeout;
+    }
+  });
+});
+
 describe('busy fallbacks (Dec 2026 routing)', () => {
   const list = (names: string[]) =>
     new Response(JSON.stringify({ models: names.map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 });
