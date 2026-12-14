@@ -51,11 +51,11 @@ describe('geminiJson when Gemini is busy', () => {
     try {
       const got = await geminiJson('k', 's', 'u').catch((e) => `ERR ${(e as Error).message} ${JSON.stringify(calls)}`);
       expect(got).toBe('{"a":1}');
-      expect(calls).toEqual(['gemini-3.8-flash', '', 'gemini-3-flash']);
+      expect(calls).toEqual(['gemini-3.6-flash', '', 'gemini-3-flash']);
       expect(calls.some((c) => c.includes('lite'))).toBe(false);
 
       globalThis.fetch = vi.fn(async (url: string | URL | Request) => (String(url).includes(':generateContent') ? busy() : models())) as typeof fetch;
-      await expect(geminiJson('k', 's', 'u')).rejects.toThrow(/Gemini is busy right now .*tried \d models?: 3\.8-flash 503, .*Try again in a minute/);
+      await expect(geminiJson('k', 's', 'u')).rejects.toThrow(/Gemini is busy right now .*tried \d models?: 3\.6-flash 503, .*Try again in a minute/);
     } finally {
       globalThis.fetch = real;
     }

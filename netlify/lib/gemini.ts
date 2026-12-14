@@ -8,13 +8,14 @@ const API = 'https://generativelanguage.googleapis.com/v1beta';
 let resolved: string | null = null;
 
 /**
- * The best model this key can use (Dec 2026): the newest full Flash. "gemini-2.5-pro" on this key
- * is routed to it (see ROUTED), so there is no stronger model to call. Always a full model with
- * full thinking: never a Lite model, never thinking turned down, even as a backup.
+ * The model to call first (from 15 Dec 2026): 3.6 Flash, a full model one version behind the
+ * newest. 3.8 Flash was too slow to answer even a one-word test on 14 Dec, so it is the backup
+ * now (a different model with its own capacity). Always a full model with full thinking: never a
+ * Lite model, never thinking turned down, even as a backup.
  */
-export const DEFAULT_MODEL = 'gemini-3.8-flash';
-/** After a 404 or a busy answer: the next full models, best first; then the ranked rest. */
-const PREFERRED = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.6-flash'];
+export const DEFAULT_MODEL = 'gemini-3.6-flash';
+/** After a 404 or a busy answer: the next full models, first choice first; then the ranked rest. */
+const PREFERRED = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
 
 /**
  * Names Google answers with another model (Dec 2026). Calling the alias of a busy model reaches
@@ -118,7 +119,7 @@ export async function busyFallbacks(key: string, tried: string[], ms = 2500): Pr
   try {
     names = await modelsFast(key, ms);
   } catch {
-    names = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.6-flash']; // couldn't list in time: common names
+    names = ['gemini-3.6-flash', 'gemini-3.8-flash']; // couldn't list in time: common names
   }
   const done = new Set(tried.map(realModel));
   const fresh = (list: string[]) => list.filter((m) => !done.has(realModel(m))).sort((a, b) => Number(isCooling(a)) - Number(isCooling(b)));
