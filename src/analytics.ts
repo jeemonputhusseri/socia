@@ -154,7 +154,7 @@ export function comparisons(items: Measured[]): Comparison[] {
   const tagged = items.filter((m) => m.post.theme !== 'Untagged');
   return [
     compareBy(tagged, 'Theme', 'Posts made in Socia', (m) => m.post.theme),
-    compareBy(tagged, 'Ask', 'Posts made in Socia', (m) => (m.post.ask === 'send' ? 'Send this to…' : m.post.ask === 'save' ? 'Save this for…' : null), ['Send this to…', 'Save this for…']),
+    compareBy(tagged, 'Ask', 'Posts made in Socia', (m) => (m.post.ask === 'send' ? 'For someone…' : m.post.ask === 'save' ? 'Save this for…' : null), ['For someone…', 'Save this for…']),
     compareBy(items, 'Posting time', 'All posts, India time', (m) => slotOf(m.post.time), ['Morning', 'Afternoon', 'Evening']),
     compareBy(items, 'First line', 'All posts', (m) => lineLengthOf(m.post.firstLine), ['Under 40 characters', '40 to 80 characters', 'Over 80 characters']),
   ];

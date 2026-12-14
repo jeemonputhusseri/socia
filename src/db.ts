@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { CreateResponse } from './contracts';
-import { defaultSettings, type Settings } from './settings';
+import { defaultSettings, withoutShareAsks, type Settings } from './settings';
 
 export type PostStatus = 'empty' | 'idea' | 'ready' | 'posted';
 
@@ -114,7 +114,7 @@ export function newId(): string {
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.settings.get('main');
-  return { ...defaultSettings, ...(row?.value ?? {}) };
+  return withoutShareAsks({ ...defaultSettings, ...(row?.value ?? {}) });
 }
 
 export async function saveSettings(value: Settings): Promise<void> {

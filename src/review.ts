@@ -72,7 +72,7 @@ export function fortnightReview(posts: Post[], settings: Settings, end: string):
     const ratio = median(sendRate)! / median(saveRate)!;
     const key = ratio >= 1.25 ? 'send' : ratio <= 0.8 ? 'save' : null;
     if (key && settings.askMode !== key) {
-      const [win, lose] = key === 'send' ? ['Send this to…', 'Save this for…'] : ['Save this for…', 'Send this to…'];
+      const [win, lose] = key === 'send' ? ['For someone…', 'Save this for…'] : ['Save this for…', 'For someone…'];
       const r = key === 'send' ? ratio : 1 / ratio;
       suggestions.push({
         id: 'ask',

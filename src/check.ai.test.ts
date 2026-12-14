@@ -3,7 +3,7 @@ import { aiTells, checkCaption, replaceTerms } from './check';
 import { defaultSettings } from './settings';
 
 const ctx = { morning: true, hashtagSet: defaultSettings.hashtagSets.sat, hardDay: false, year: 2026 };
-const caption = (body: string, ask = 'Send this to someone who needs a softer start today 🤍') =>
+const caption = (body: string, ask = 'For anyone who needs a softer start today 🤍') =>
   [body, '', 'Good morning. Wishing you a gentle Saturday ☀️', '', ask, '', ...defaultSettings.signOff.map((s) => s.replace('{year}', '2026')), '', defaultSettings.hashtagSets.sat.join(' ')].join('\n');
 
 describe('AI-sounding words', () => {

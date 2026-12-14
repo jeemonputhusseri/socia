@@ -117,8 +117,8 @@ function traitsOf(post: Post, others: Post[]): string[] {
     out.push(same ? `Theme "${post.theme}" (${same} other post${same > 1 ? 's' : ''} with it).` : `Theme "${post.theme}", which none of your other recent posts used.`);
   }
   // Ask
-  if (post.caption && /send this to your\b/i.test(post.caption)) out.push('Written for someone ("Send this to your …"): made to be forwarded.');
-  else if (post.ask) out.push(`Ask: ${post.ask === 'send' ? 'Send this to…' : post.ask === 'save' ? 'Save this for…' : 'other'}.`);
+  if (post.caption && /(send this to your|^for your)\b/im.test(post.caption)) out.push('Written for someone ("For your …"): made to be forwarded.');
+  else if (post.ask) out.push(`Ask: ${post.ask === 'send' ? 'For someone…' : post.ask === 'save' ? 'Save this for…' : 'other'}.`);
   // Remake, festival, format
   if (post.remakeOf) out.push('A remake of a past winner.');
   const fest = festivalOn(post.date);

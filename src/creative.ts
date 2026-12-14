@@ -55,5 +55,5 @@ export function creativeFor(date: string, opts: { ask: 'send' | 'save'; morning:
   };
 }
 
-/** The ask line for a post written for someone: "Send this to your mom 🤍". */
-export const sendToAsk = (who: string) => `Send this to ${who} 🤍`;
+/** The closing line for a post written for someone: "For your mom 🤍" (a dedication, never "send this"). */
+export const sendToAsk = (who: string) => `For ${who} 🤍`;

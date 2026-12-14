@@ -14,7 +14,7 @@ Make a warm cup, open the window, and let this Saturday move as slowly as it wan
 
 Good morning. Wishing you a calm, unhurried Saturday ☕
 
-Send this to someone you want to say good morning to 🤍
+For anyone who needs a gentle start today 🌸
 
 Find beauty in the little things 🌸
 @life.is.beautiful_._
@@ -32,7 +32,7 @@ describe('checkCaption', () => {
     expect(summarise(results)).toEqual({ fails: 0, warns: 0 });
   });
 
-  it('counts "Send this to" as the one ask', () => {
+  it('counts a "For …" dedication as the one closing line', () => {
     expect(byId(saturday)['one-ask'].status).toBe('pass');
   });
 
@@ -75,7 +75,7 @@ describe('checkCaption', () => {
   });
 
   it('warns on two asks', () => {
-    const t = saturday.replace('Send this to someone you want to say good morning to 🤍', 'Send this to someone you love. Save this for later 🤍');
+    const t = saturday.replace('For anyone who needs a gentle start today 🌸', 'For anyone who needs a gentle start today 🌸\nSave this for later 🤍');
     expect(byId(t)['one-ask'].status).toBe('warn');
   });
 

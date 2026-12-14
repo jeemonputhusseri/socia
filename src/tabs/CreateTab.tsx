@@ -308,7 +308,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             </div>
           )}
           <div className="text-xs text-muted">
-            {slot ? `${slot.time} · ` : ''}ask: {askKey === 'send' ? 'Send this to…' : 'Save this for…'}
+            {slot ? `${slot.time} · ` : ''}ends: {askKey === 'send' ? 'For someone…' : 'Save this for…'}
           </div>
           <label className="sr-only" htmlFor="idea">
             Idea (optional)
@@ -370,7 +370,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
                   You already have a carousel this month ({shortLabel(others[0].date)}). Carousels did 0.28x your usual; the playbook says one test a month at most.
                 </p>
               ) : (
-                <p className="m-0 text-xs text-muted">Your monthly carousel test: a sendable list (like "7 good morning wishes to send this week"), not quote slides.</p>
+                <p className="m-0 text-xs text-muted">Your monthly carousel test: a sendable list (like "7 good morning wishes for the people you love"), not quote slides.</p>
               );
             })()}
           {existing && existing.status !== 'empty' && !(pkg && draftId === existing.id) && (

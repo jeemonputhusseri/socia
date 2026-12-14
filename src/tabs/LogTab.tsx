@@ -234,7 +234,7 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
       </div>
       {!untagged && (
         <div className="text-xs text-muted">
-          {p.ask ? `Ask: ${p.ask === 'send' ? 'Send this to…' : p.ask === 'save' ? 'Save this for…' : 'other'}` : 'Ask: none'}
+          {p.ask ? `Ask: ${p.ask === 'send' ? 'For someone…' : p.ask === 'save' ? 'Save this for…' : 'other'}` : 'Ask: none'}
           {p.hashtags?.length ? ` · ${p.hashtags.join(' ')}` : ''}
         </div>
       )}

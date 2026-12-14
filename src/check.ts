@@ -1,3 +1,4 @@
+import { isAskLine } from './settings';
 import type { Settings } from './settings';
 import { SLOP_STRUCTURES, SLOP_TERMS } from './slop';
 import { clichesIn } from './cliches';
@@ -136,7 +137,7 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
   // Only lines that are not the ask or hashtags count ("say good morning to" in the ask is not a greeting)
   const greetingLines = nonEmpty
     .map((l) => l.toLowerCase())
-    .filter((l) => !l.startsWith('#') && !settings.askPhrases.some((p) => l.includes(p)));
+    .filter((l) => !l.startsWith('#') && !isAskLine(l, settings));
   const hasGreeting = settings.greetings.some((g) => greetingLines.some((l) => l.includes(g)));
   r.push({
     id: 'greeting',
@@ -146,15 +147,14 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
   });
 
   // One ask
-  const askHits = settings.askPhrases.filter((p) => lower.includes(p));
-  const uniqueAsks = askHits.filter((p) => !askHits.some((q) => q !== p && q.includes(p)));
+  const askLines = nonEmpty.filter((l) => !l.startsWith('#') && isAskLine(l, settings)).length;
   const questions = nonEmpty.slice(1).filter((l) => l.endsWith('?')).length;
-  const asks = uniqueAsks.length + questions;
+  const asks = askLines + questions;
   r.push({
     id: 'one-ask',
     label: 'One ask',
     status: asks === 1 ? 'pass' : 'warn',
-    detail: asks === 0 ? 'No ask. Add "Send this to…" or "Save this for…".' : asks === 1 ? 'One ask.' : `${asks} asks; keep one.`,
+    detail: asks === 0 ? 'No closing line. Add "For anyone who…" or "Save this for…".' : asks === 1 ? 'One ask.' : `${asks} asks; keep one.`,
   });
 
   // Search words
@@ -260,7 +260,7 @@ function bodyText(text: string, settings: Settings): string {
   return lines(text)
     .filter((l) => {
       const low = l.toLowerCase();
-      return l && !l.startsWith('#') && !settings.askPhrases.some((p) => low.includes(p)) && !signOff.some((s) => s && low.startsWith(s.slice(0, 12)));
+      return l && !l.startsWith('#') && !isAskLine(l, settings) && !signOff.some((s) => s && low.startsWith(s.slice(0, 12)));
     })
     .join('\n');
 }

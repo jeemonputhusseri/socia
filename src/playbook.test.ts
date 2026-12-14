@@ -119,7 +119,7 @@ describe('asks', () => {
     expect(nextAsk([], '2026-12-01', 'send', 'carousel')).toBe('save');
     const lines = ['2026-12-01', '2026-12-02', '2026-12-03'].map((d) => askLine(defaultSettings, 'send', d));
     expect(new Set(lines).size).toBe(3);
-    expect(lines.every((l) => /^(send|share) this (to|with)/i.test(l))).toBe(true);
+    expect(lines.every((l) => /^For /.test(l))).toBe(true);
   });
   it('the alternate test ignores missed days and stale drafts', async () => {
     const { nextAsk } = await import('./brief');
@@ -217,7 +217,7 @@ describe('creative rotation', () => {
     const dates = Array.from({ length: 6 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
     const reqs = dates.map((date) => buildRequest({ format: 'reel', date, settings: defaultSettings, posts: [], ask: 'send' }));
     const personal = reqs.find((r) => r.sendTo)!;
-    expect(personal.ask).toBe(`Send this to ${personal.sendTo} 🤍`);
+    expect(personal.ask).toBe(`For ${personal.sendTo} 🤍`);
     expect(reqs.every((r) => CreateRequest.safeParse(r).success)).toBe(true);
     expect(buildRequest({ format: 'reel', date: '2026-12-25', settings: defaultSettings, posts: [], ask: 'send' }).hindiLine).toBe(true);
   });

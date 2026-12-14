@@ -48,7 +48,7 @@ export const sampleImage: ImagePackage = {
   negativePrompt: NEGATIVE,
   pexels: ['tea rainy window', 'cosy morning window rain', 'cup windowsill rain'],
   caption:
-    "Slow mornings are a quiet kind of luck. Keep yours.\n\nRain on the glass, a warm cup, nowhere to be for ten more minutes. That kind of calm counts as something good 🌿\n\nGood morning. Wishing you a gentle Thursday ☀️\n\nSend this to someone who needs a slower start today 🤍",
+    "Slow mornings are a quiet kind of luck. Keep yours.\n\nRain on the glass, a warm cup, nowhere to be for ten more minutes. That kind of calm counts as something good 🌿\n\nGood morning. Wishing you a gentle Thursday ☀️\n\nFor anyone who needs a slower start today 🤍",
 };
 
 export const sampleCarousel: CarouselPackage = {
@@ -64,12 +64,12 @@ export const sampleCarousel: CarouselPackage = {
     { n: 3, imageType: 'Two cups side by side', text: 'For a friend: good morning. I am glad you are in my life.', prompt: 'Portrait 4:5 photo. Two coffee cups side by side on a sunny table, calm. Upper third plain for text. No people, no hands, no text.' },
     { n: 4, imageType: 'Rain on a window', text: 'For someone having a hard week: today only asks for one small step.', prompt: 'Portrait 4:5 photo. Gentle rain on a window, soft grey light, a small plant on the sill. Upper third plain for text. No people, no hands, no text.' },
     { n: 5, imageType: 'Soft flowers in a jar', text: 'For yourself: you are allowed to start this day gently.', prompt: 'Portrait 4:5 photo. Soft pink flowers in a glass jar, morning light, calm. Upper third plain for text. No people, no hands, no text.' },
-    { n: 6, imageType: 'Golden morning light on a path', text: 'Send this to the one who came to mind first 🤍', prompt: 'Portrait 4:5 photo. A quiet path in golden morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 6, imageType: 'Golden morning light on a path', text: 'For the one who came to mind first 🤍', prompt: 'Portrait 4:5 photo. A quiet path in golden morning light, calm. Upper third plain for text. No people, no hands, no text.' },
   ],
   negativePrompt: NEGATIVE,
   pexels: ['morning window light', 'tea steam morning', 'flowers jar windowsill'],
   caption:
-    'Six good morning wishes to send to someone you love this week.\n\nPick the one that made you think of someone. That person is the reason to send it today, and a little joy travels with it 🌸\n\nGood morning. Wishing you a calm, gentle Saturday ☀️\n\nSend this to the one who came to mind first 🤍',
+    'Six good morning wishes to send to someone you love this week.\n\nPick the one that made you think of someone. That person is the reason to send it today, and a little joy travels with it 🌸\n\nGood morning. Wishing you a calm, gentle Saturday ☀️\n\nFor the one who came to mind first 🤍',
 };
 
 export const sampleStory: StoryPackage = {

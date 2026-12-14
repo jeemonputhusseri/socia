@@ -507,7 +507,7 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
       <label className="flex flex-col gap-1 text-xs text-muted">
         Ask on reels and images (carousels always ask for a Save)
         <select className={select} value={draft.askMode} onChange={(e) => setDraft({ ...draft, askMode: e.target.value as Settings['askMode'] })}>
-          <option value="send">Send this to… on every post (recommended)</option>
+          <option value="send">For someone… on every post (recommended)</option>
           <option value="save">Save this for… on every post</option>
           <option value="alternate">Alternate Send and Save (a test)</option>
         </select>

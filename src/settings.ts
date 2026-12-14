@@ -119,17 +119,17 @@ export const defaultSettings: Settings = {
   pageName: 'life.is.beautiful_._',
   sceneBank: SCENE_BANK,
   asks: {
-    send: 'Send this to someone you want to say good morning to 🤍',
+    send: 'For anyone who needs a gentle start today 🌸',
     save: 'Save this for a morning you need it 🤍',
   },
   askVariants: {
     send: [
-      'Send this to someone you want to say good morning to 🤍',
-      'Send this to someone who needs a gentle start today 🌸',
-      'Share this with someone who makes your mornings brighter ☀️',
-      'Send this to the friend you share your first coffee with ☕',
-      'Send this to someone you are thinking of this morning 🤍',
-      'Share this with someone who needs to hear it today 🌿',
+      'For anyone who needs a gentle start today 🌸',
+      'For the friend you share your first coffee with ☕',
+      'For someone you are thinking of this morning 🤍',
+      'For the one who makes your mornings brighter ☀️',
+      'For anyone who needs to hear it today 🌿',
+      'For the person who came to mind first 🤍',
     ],
     save: [
       'Save this for a morning you need it 🤍',
@@ -169,4 +169,28 @@ export const defaultSettings: Settings = {
 export function setForDay(settings: Settings, weekday: number): string[] {
   const slot = settings.slots.find((s) => s.weekday === weekday);
   return settings.hashtagSets[slot?.set ?? 'sat'];
+}
+
+/**
+ * Instagram says it won't recommend posts to non-followers when they explicitly ask for shares or
+ * tags, so the "send" ask is a soft dedication ("For anyone who needs…"), not an instruction. Saved
+ * settings (and synced ones) that still hold "Send this to…" lines get the new ones when read.
+ */
+const SHARE_ASK = /\b(send this|share this|tag (someone|a friend))\b/i;
+
+export function withoutShareAsks(s: Settings): Settings {
+  const send = s.askVariants?.send?.filter((l) => !SHARE_ASK.test(l)) ?? [];
+  const changed = SHARE_ASK.test(s.asks?.send ?? '') || send.length !== (s.askVariants?.send?.length ?? 0);
+  if (!changed) return s;
+  return {
+    ...s,
+    asks: { ...s.asks, send: SHARE_ASK.test(s.asks.send) ? defaultSettings.asks.send : s.asks.send },
+    askVariants: { ...s.askVariants, send: send.length ? send : defaultSettings.askVariants!.send } as Settings['askVariants'],
+  };
+}
+
+/** Pure: whether a caption line is its ask (an instruction like "Save this for…", or a "For …" dedication). */
+export function isAskLine(line: string, s: Settings): boolean {
+  const low = line.trim().toLowerCase();
+  return s.askPhrases.some((p) => low.includes(p)) || (/^for (anyone|someone|everyone|the |your |a )/.test(low) && low.length <= 90);
 }
