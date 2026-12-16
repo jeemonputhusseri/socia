@@ -9,6 +9,7 @@ import { HOUSE_LOOK } from '../../src/scenes';
 import { SOFT_WORDS } from '../../src/fresh';
 import { CLICHES, clichesIn } from '../../src/cliches';
 import { fail } from '../lib/problems';
+import { SIMPLE_ENGLISH } from '../../src/simple';
 
 /**
  * POST /api/create: writes one package within Netlify's 30-second limit (quick, low thinking).
@@ -136,7 +137,7 @@ export const CRAFT = [
   '- One concrete thing the reader can see in their own life beats any abstract word (happiness, positivity, blessings, peace of mind). Use the EVERYDAY DETAIL given below, not a cup of tea, coffee or morning light unless the theme asks for it. It belongs in the caption body; the first line may carry one only if it still reads as a quote.',
   '- A small turn: the second half of the line reframes or surprises the first. "You don\'t need a perfect morning. You need a kind one." Not two halves that say the same thing.',
   '- Real adult life, tired and tender: work, kids, parents, sleep, the commute, money worries, being the strong one. Not motivational-poster talk.',
-  '- Read it aloud: it should land on its last word. Cut every word that does not earn its place. Plain words a 40-year-old would text a friend.',
+  '- Read it aloud: it should land on its last word. Cut every word that does not earn its place. Simple words anyone can read in one go.',
   '- Say it the way nobody has said it yet. If the line could sit on a thousand other quote pages, it is not good enough.',
   `- Never these clichés: ${CLICHES.join(', ')}.`,
   '- No exclamation marks in the quote, no rhetorical questions, no stacked abstract nouns.',
@@ -197,9 +198,11 @@ export function systemPrompt(b: CreateRequest): string {
     '',
     ...CRAFT,
     '',
+    ...SIMPLE_ENGLISH,
+    '',
     'CAPTION RULES THE APP CHECKS (a caption that misses one cannot be saved as Ready):',
     ...(b.searchWords?.length ? [`- Use ${b.searchWords.length === 1 ? 'this word' : 'one of these words'} naturally in the caption body, because people search it: ${b.searchWords.join(', ')}. Only once.`] : []),
-    '- Vary sentence length on purpose: put one very short sentence (3 to 5 words) next to a longer one (12 to 20 words).',
+    '- Vary sentence length on purpose: put one very short sentence (3 to 5 words) next to a longer one (10 to 15 words). Never over 18 words.',
     '- The first line is 40 to 80 characters and starts with a word, not an emoji.',
     '- Exactly one closing line, the one given. No second question or call to action, and never tell people to send, share, tag or comment anywhere (Instagram does not recommend posts that ask for shares or tags).',
     'Return only one JSON object, no markdown.',

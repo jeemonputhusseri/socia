@@ -66,3 +66,18 @@ describe('comments for other pages', () => {
     expect(parseEngage('not json')).toEqual([]);
   });
 });
+
+describe('simple English', () => {
+  it('flags hard words and long sentences, and passes plain captions', async () => {
+    const { hardWordsIn, longSentences } = await import('./simple');
+    expect(hardWordsIn('Find solace in the serene morning.')).toEqual(['solace', 'serene']);
+    expect(hardWordsIn('Find a little calm this morning.')).toEqual([]);
+    expect(longSentences(['One two three.', 'This sentence keeps going and going with far too many words for a reader who is new to English.'])).toHaveLength(1);
+  });
+
+  it('keeps no hard words in the famous quotes pack', async () => {
+    const { hardWordsIn } = await import('./simple');
+    expect(famousQuoteIdeas().flatMap((i) => hardWordsIn(i.text))).toEqual([]);
+    expect(famousQuoteIdeas().map((i) => i.id)).not.toContain('famous-05');
+  });
+});

@@ -41,11 +41,17 @@ const QUOTES: [string, string][] = [
   ['Arise, awake, and stop not till the goal is reached.', 'Swami Vivekananda'],
 ];
 
-const NOTE = 'Famous quote. Post it with the name on screen, or say the same truth in a fresh line of your own.';
+const NOTE = 'Famous quote. Post it with the name on screen, or say the same truth in simple everyday words of your own.';
+
+/**
+ * Taken out on 16 Dec 2026 for hard or old-fashioned words (simple English rule). Kept in the list
+ * above so every other quote keeps its id; App removes them from banks that already had them.
+ */
+export const RETIRED_QUOTES = ['famous-05', 'famous-07', 'famous-22', 'famous-29', 'famous-30'];
 
 /** The pack as idea-bank ideas, with fixed ids so adding it on two devices never makes doubles. */
 export function famousQuoteIdeas(at = '2026-12-15T00:00:00.000Z'): Idea[] {
-  return QUOTES.map(([q, who], i) => ({
+  return QUOTES.flatMap(([q, who], i) => (RETIRED_QUOTES.includes(`famous-${String(i + 1).padStart(2, '0')}`) ? [] : [{
     id: `famous-${String(i + 1).padStart(2, '0')}`,
     text: `"${q}" (${who})`,
     note: NOTE,
@@ -53,10 +59,10 @@ export function famousQuoteIdeas(at = '2026-12-15T00:00:00.000Z'): Idea[] {
     // A second apart, oldest first in the list's order, so Plan my week takes them in this order.
     createdAt: new Date(Date.parse(at) + i * 1000).toISOString(),
     updatedAt: at,
-  }));
+  }]));
 }
 
-export const QUOTE_COUNT = QUOTES.length;
+export const QUOTE_COUNT = QUOTES.length - RETIRED_QUOTES.length;
 
 /** Pages in the niche to comment on every day (15 Dec 2026): big, active quote pages, mostly Indian audiences. */
 export const TOP_ENGAGE_PAGES = ['thegoodquote', 'the.success.club', 'motivation_line', 'thewritersaying', 'zindagi_lessons'];

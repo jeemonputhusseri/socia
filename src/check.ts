@@ -2,6 +2,7 @@ import { isAskLine } from './settings';
 import type { Settings } from './settings';
 import { SLOP_STRUCTURES, SLOP_TERMS } from './slop';
 import { clichesIn } from './cliches';
+import { hardWordsIn, longSentences } from './simple';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail';
 
@@ -190,6 +191,19 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
   // Old line
   const old = lower.includes(settings.oldLine.toLowerCase());
   r.push({ id: 'old-line', label: 'Old line', status: old ? 'fail' : 'pass', detail: old ? 'Remove the old "we remind you…" line.' : 'Gone.' });
+
+  // Simple English: hard words and long sentences lose readers who speak English as a second language
+  const hard = hardWordsIn(text);
+  const long = longSentences(bodySentences(text, settings));
+  r.push({
+    id: 'simple-words',
+    label: 'Simple words',
+    status: hard.length || long.length ? 'warn' : 'pass',
+    detail: [
+      hard.length ? `Use a plainer word for: ${hard.join(', ')}.` : '',
+      long.length ? `${long.length} sentence${long.length > 1 ? 's are' : ' is'} over 18 words: split ${long.length > 1 ? 'them' : 'it'}.` : '',
+    ].filter(Boolean).join(' ') || 'Easy to read.',
+  });
 
   // Sentence variety
   const variation = sentenceVariation(text, settings);

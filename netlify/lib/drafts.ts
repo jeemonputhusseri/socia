@@ -1,4 +1,5 @@
 import { geminiJson } from './gemini';
+import { SIMPLE_ENGLISH } from '../../src/simple';
 
 export interface DraftItem {
   id: string;
@@ -53,6 +54,8 @@ function systemPrompt(voice: string, recent: string[]): string {
     'You reply to comments for @life.is.beautiful_._, a small good-morning quote page, as the person who runs it.',
     'VOICE RULES:',
     voice,
+    '',
+    ...SIMPLE_ENGLISH,
     '',
     'How the replies should sound:',
     '- Like a real person answering on their phone between other things: casual, warm, a little personal. Not a brand, not customer support, not a greeting card.',
@@ -205,6 +208,8 @@ export async function draftEngage(key: string, voice: string, page: string, capt
     "You write three different comments that @life.is.beautiful_._ (a faceless good-morning quote page) could leave on a bigger page's post.",
     'VOICE RULES:',
     voice,
+    '',
+    ...SIMPLE_ENGLISH,
     '',
     'Comment rules:',
     '- Warm, genuine and specific to what the post says; it should read like a person who felt it, not a brand.',

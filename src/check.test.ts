@@ -10,7 +10,7 @@ const saturday = `If it's out of your control, let it be out of your mind too.
 
 Some things were never yours to carry. Put them down.
 
-Make a warm cup, open the window, and let this Saturday move as slowly as it wants to, with nowhere to rush and nothing you have to fix before lunch. You've done enough this week 🍃
+Make a warm cup and open the window. Let this Saturday move as slowly as it wants, with nothing to fix before lunch. You've done enough this week 🍃
 
 Good morning. Wishing you a calm, unhurried Saturday ☕
 
