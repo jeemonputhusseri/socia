@@ -88,10 +88,11 @@ export default function App() {
   // 7: famous quotes with hard or old words leave the idea bank (simple English), unless used.
   // 8: 200 ideas on themes that keep going viral, each with a video idea and hashtags to try.
   // 9: two happy Friday lines picked in chat (17 Dec).
+  // 10: 17 more happy, fun lines for every posting day (17 Dec).
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 9) return;
-    const next = { ...settings, settingsVersion: 9 };
+    if (!settings || v >= 10) return;
+    const next = { ...settings, settingsVersion: 10 };
     next.promptTemplate = next.promptTemplate.replace('Soft golden sunlight {light detail}.', 'Soft morning light: {light and colour for this post}.');
     if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
     if (v < 6) {
@@ -104,7 +105,7 @@ export default function App() {
       next.ideas = (next.ideas ?? []).map((i) => (RETIRED_QUOTES.includes(i.id) && !i.usedAt && !i.deletedAt ? { ...i, deletedAt: at, updatedAt: at } : i));
     }
     if (v < 8) next.ideas = mergeIdeas(next.ideas ?? [], viralThemeIdeas());
-    if (v < 9) next.ideas = mergeIdeas(next.ideas ?? [], myIdeas());
+    if (v < 10) next.ideas = mergeIdeas(next.ideas ?? [], myIdeas());
     if (v < 5 && next.imageThursday.everyWeeks === 2) next.imageThursday = { ...next.imageThursday, everyWeeks: 1 };
     if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
     void saveSettings(next);
