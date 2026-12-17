@@ -261,7 +261,7 @@ describe('idea bank', () => {
     expect(m.find((i) => i.id === 'b')?.deletedAt).toBeTruthy();
     expect(mergeIdeas(phone, laptop, Date.parse('2027-02-01T00:00:00Z')).map((i) => i.id).sort()).toEqual(['a', 'c']);
   });
-  it('Plan my week takes up to 2 ideas for open slots, never for remakes or carousels', async () => {
+  it('Plan my week takes up to 3 ideas for open slots, never for remakes or carousels', async () => {
     const { buildWeek } = await import('./week');
     const { batchJobs } = await import('./batch');
     const { defaultSettings } = await import('./settings');
@@ -270,9 +270,10 @@ describe('idea bank', () => {
       { id: 'i1', text: 'rain on the window' },
       { id: 'i2', text: 'mom humming in the kitchen' },
       { id: 'i3', text: 'third idea' },
+      { id: 'i4', text: 'fourth idea' },
     ]);
     const used = jobs.filter((j) => j.ideaId);
-    expect(used.map((j) => j.ideaId)).toEqual(['i1', 'i2']);
+    expect(used.map((j) => j.ideaId)).toEqual(['i1', 'i2', 'i3']);
     expect(used.every((j) => !j.remakeOf && j.format !== 'carousel')).toBe(true);
     expect(jobs.find((j) => j.date === '2026-12-02')?.remakeOf).toBe('A remake line');
   });

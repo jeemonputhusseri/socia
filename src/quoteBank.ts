@@ -3,7 +3,7 @@ import type { Idea } from './ideas';
 /**
  * Famous quotes that keep doing well on Instagram life and morning pages, added to the idea bank
  * once (15 Dec 2026). Old, attributed lines (mostly public domain): never another page's own
- * original line, which would be reposting their work. Plan my week uses up to 2 ideas a week;
+ * original line, which would be reposting their work. Plan my week uses up to 3 ideas a week;
  * each can be posted with the author on screen, or said again in a fresh line of the page's own.
  */
 const QUOTES: [string, string][] = [

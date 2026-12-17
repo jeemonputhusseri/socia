@@ -163,8 +163,8 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   const ideas = [...unusedIdeas(settings.ideas)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((i) => ({ id: i.id, text: [i.text, i.note].filter(Boolean).join(' · ').slice(0, 500) }));
   const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas);
   const [withReady, setWithReady] = useState(false);
-  const draftJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 2, true);
-  const allJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 2, 'ready');
+  const draftJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 3, true);
+  const allJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 3, 'ready');
   const drafts = draftJobs.length - jobs.length;
   const readyOnes = allJobs.length - draftJobs.length;
   const redoJobs = withReady ? allJobs : draftJobs;

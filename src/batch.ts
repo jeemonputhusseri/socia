@@ -42,7 +42,7 @@ export function batchJobs(
   remakes: string[] = [],
   /** Unused idea-bank ideas, oldest first; up to `maxIdeas` go to slots with no idea of their own. */
   ideas: { id: string; text: string }[] = [],
-  maxIdeas = 2,
+  maxIdeas = 3,
   /** Replan: true rewrites drafts not Ready yet; 'ready' also rewrites Ready posts not posted. Posted ones never. */
   redo: boolean | 'ready' = false,
 ): BatchJob[] {
