@@ -50,7 +50,14 @@ export function foldReplies(list: IgComment[]): IgComment[] {
       orphans.push(c);
       continue;
     }
-    if (!home.replies.some((r) => r.id === c.id)) home.replies.push({ id: c.id, text: c.text, username: c.username, timestamp: c.timestamp });
+    const known = home.replies.find((r) => r.id === c.id);
+    // The copy inside the thread often has no name while the top-level copy does (your own replies
+    // always come named): fill the gaps, or your reply looks like someone else's and the thread waits.
+    if (known) {
+      known.username ||= c.username;
+      known.text ||= c.text;
+      known.timestamp ||= c.timestamp;
+    } else home.replies.push({ id: c.id, text: c.text, username: c.username, timestamp: c.timestamp });
   }
   return [...threads, ...orphans];
 }
@@ -148,13 +155,30 @@ export class Ig {
     return body;
   }
 
-  /** Top-level comments on a post, each with its replies (needs instagram_business_manage_comments). */
+  /** Name look-ups left for this load: Instagram hides most commenters' names, and asking for each one ran into its request limit. */
+  private lookups = 20;
+
+  /**
+   * Top-level comments on a post, each with its replies (needs instagram_business_manage_comments).
+   * Instagram lists every reply twice, inside its thread (usually nameless) and as its own entry
+   * with a parent_id (your own always named), so one call per post is enough to tell whose turn it
+   * is. Measured 17 Dec 2026: the old way made about three calls per comment, hit "Application
+   * request limit reached", and your replies came back nameless, so answered comments looked new.
+   */
   async comments(mediaId: string): Promise<IgComment[]> {
     const base = 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp}';
-    const body = await this.get(`${mediaId}/comments`, { fields: `${base},parent_id`, limit: 50 }).catch(() =>
-      this.get(`${mediaId}/comments`, { fields: base, limit: 50 }),
-    );
-    const out: IgComment[] = (body.data ?? []).map((c: any) => ({
+    let withParents = true;
+    let body = await this.get(`${mediaId}/comments`, { fields: `${base},parent_id`, limit: 50 }).catch(() => {
+      withParents = false;
+      return this.get(`${mediaId}/comments`, { fields: base, limit: 50 });
+    });
+    const raw: any[] = [...(body.data ?? [])];
+    // A busy post: a couple more pages at most.
+    for (let page = 0; page < 2 && body.paging?.next; page++) {
+      body = await this.get(body.paging.next).catch(() => ({}));
+      raw.push(...(body.data ?? []));
+    }
+    const out: IgComment[] = raw.map((c: any) => ({
       id: c.id,
       text: c.text ?? '',
       username: c.username ?? '',
@@ -163,33 +187,44 @@ export class Ig {
       replies: (c.replies?.data ?? []).map((r: any) => ({ id: r.id, text: r.text ?? '', username: r.username ?? '', timestamp: r.timestamp ?? c.timestamp })),
       parentId: c.parent_id || undefined,
     }));
-    // Instagram often leaves the username off replies read this way, which would make your own
-    // replies look like someone else's. Read those threads' replies directly, which names them.
-    // The same happens to some top-level comments: ask for each nameless one's author directly.
+    if (!withParents) {
+      // Without parent ids, the old way: ask each nameless entry who wrote it and what it answers.
+      await Promise.all(
+        out
+          .filter((c) => !c.username)
+          .map(async (c) => {
+            const one = (await this.get(c.id, { fields: 'username,from,parent_id' }).catch(() => ({}))) as { username?: string; from?: { username?: string }; parent_id?: string };
+            c.username = one.username || one.from?.username || '';
+            c.parentId ||= one.parent_id || undefined;
+          }),
+      );
+    }
+    const threads = foldReplies(out);
+    if (!withParents) {
+      await Promise.all(
+        threads
+          .filter((c) => c.replies.some((r) => !r.username))
+          .map(async (c) => {
+            try {
+              c.replies = await this.replies(c.id);
+            } catch {
+              /* keep what we have */
+            }
+          }),
+      );
+    }
+    // Names only for display, and only a few: a new comment nobody has answered yet.
     await Promise.all(
-      out
-        .filter((c) => !c.username)
+      threads
+        .filter((c) => !c.username && !c.replies.length)
+        .slice(0, Math.max(0, this.lookups))
         .map(async (c) => {
-          const one = (await this.get(c.id, { fields: 'username,from,parent_id' }).catch(() =>
-            this.get(c.id, { fields: 'username,from' }).catch(() => ({})),
-          )) as { username?: string; from?: { username?: string }; parent_id?: string };
+          this.lookups--;
+          const one = (await this.get(c.id, { fields: 'username,from' }).catch(() => ({}))) as { username?: string; from?: { username?: string } };
           c.username = one.username || one.from?.username || '';
-          c.parentId ||= one.parent_id || undefined;
         }),
     );
-    // In parallel: one at a time, a busy post took longer than Netlify allows.
-    await Promise.all(
-      out
-        .filter((c) => c.replies.some((r) => !r.username))
-        .map(async (c) => {
-          try {
-            c.replies = await this.replies(c.id);
-          } catch {
-            /* keep what we have */
-          }
-        }),
-    );
-    return foldReplies(out);
+    return threads;
   }
 
   /** The replies under one comment, each with its author's username. */

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { waitingFrom } from './comments';
 import { foldReplies, isPermissionError, type IgComment } from './instagram';
 
@@ -132,5 +132,41 @@ describe('reading comments in time', () => {
       { id: 'b', text: 'nice', username: 'ravi', timestamp: t(1), likeCount: 0, replies: [{ id: 'b1', text: 'Same here 🤍', username: me, timestamp: t(3) }, { id: 'b2', text: 'Morning to you too ☕', username: 'Life.Is.Beautiful_._', timestamp: t(4) }] },
     ];
     expect(myReplies(list, me)).toEqual(['Morning to you too ☕', 'Same here 🤍']);
+  });
+});
+
+describe('comments as Instagram really sends them (17 Dec 2026)', () => {
+  const me = 'life.is.beautiful_._';
+  // Every reply comes twice: nameless inside its thread, and as its own entry with a parent_id (yours named).
+  const raw = [
+    { id: 'r1', text: '❤️❤️❤️', username: me, timestamp: '2026-12-14T03:00:00+0000', parent_id: 't1' },
+    { id: 't1', text: '☕️❤️', timestamp: '2026-12-14T02:00:00+0000', replies: { data: [{ id: 'r1', text: '❤️❤️❤️', timestamp: '2026-12-14T03:00:00+0000' }] } },
+    { id: 't2', text: 'So true', timestamp: '2026-12-14T04:00:00+0000' },
+  ];
+
+  it('folds your named reply into its thread, so an answered comment no longer waits', () => {
+    const list: IgComment[] = raw.map((c: any) => ({ id: c.id, text: c.text, username: c.username ?? '', timestamp: c.timestamp, likeCount: 0, replies: (c.replies?.data ?? []).map((r: any) => ({ ...r, username: r.username ?? '' })), parentId: c.parent_id }));
+    const threads = foldReplies(list);
+    expect(threads.map((t) => t.id)).toEqual(['t1', 't2']);
+    expect(threads[0].replies[0].username).toBe(me);
+    const w = waitingFrom(threads, me, new Set());
+    expect(w.waiting.map((x) => x.id)).toEqual(['t2']);
+    expect(w.replied).toBe(1);
+  });
+
+  it('reads a post in one call, plus a name look-up only for a new unanswered comment', async () => {
+    const { Ig } = await import('./instagram');
+    const calls: string[] = [];
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      calls.push(String(url));
+      const body = String(url).includes('/comments') ? { data: raw } : { username: 'meera_k' };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    const ig = await Ig.connect('IGtest');
+    const threads = await ig.comments('m1');
+    spy.mockRestore();
+    expect(calls).toHaveLength(2); // the list, and one name for t2
+    expect(threads.find((t) => t.id === 't2')?.username).toBe('meera_k');
+    expect(waitingFrom(threads, me, new Set()).waiting.map((x) => x.id)).toEqual(['t2']);
   });
 });
