@@ -104,3 +104,22 @@ describe('viral themes pack', () => {
     expect(ideas[0].createdAt > famousQuoteIdeas().at(-1)!.createdAt).toBe(true);
   });
 });
+
+describe('lines picked in chat', () => {
+  it('are simple, cliché-free, unique and new to the bank', async () => {
+    const { myIdeas } = await import('./myIdeas');
+    const { viralThemeIdeas } = await import('./viralBank');
+    const { hardWordsIn } = await import('./simple');
+    const { clichesIn } = await import('./cliches');
+    const mine = myIdeas();
+    const others = new Set([...famousQuoteIdeas(), ...viralThemeIdeas()].flatMap((i) => [i.id, i.text]));
+    expect(new Set(mine.map((i) => i.id)).size).toBe(mine.length);
+    for (const i of mine) {
+      expect(others.has(i.id) || others.has(i.text)).toBe(false);
+      expect(hardWordsIn(i.text)).toEqual([]);
+      expect(clichesIn(i.text)).toEqual([]);
+      expect(i.text).not.toContain('—');
+      expect(`${i.text} · ${i.note}`.length).toBeLessThanOrEqual(500);
+    }
+  });
+});
