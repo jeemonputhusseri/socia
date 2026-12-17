@@ -81,3 +81,26 @@ describe('simple English', () => {
     expect(famousQuoteIdeas().map((i) => i.id)).not.toContain('famous-05');
   });
 });
+
+describe('viral themes pack', () => {
+  it('has 200 simple, fresh ideas with video and hashtags, themes interleaved', async () => {
+    const { viralThemeIdeas } = await import('./viralBank');
+    const { hardWordsIn, longSentences } = await import('./simple');
+    const { clichesIn } = await import('./cliches');
+    const ideas = viralThemeIdeas();
+    expect(ideas).toHaveLength(200);
+    expect(new Set(ideas.map((i) => i.id)).size).toBe(200);
+    expect(new Set(ideas.map((i) => i.text.toLowerCase())).size).toBe(200);
+    for (const i of ideas) {
+      expect(hardWordsIn(i.text), i.text).toEqual([]);
+      expect(clichesIn(i.text), i.text).toEqual([]);
+      expect(longSentences([i.text], 15), i.text).toEqual([]);
+      expect(i.text).not.toMatch(/[—–]/);
+      expect(i.note).toMatch(/Video: .+Hashtags to try: #\w+ #\w+/);
+      expect(`${i.text} · ${i.note}`.length).toBeLessThanOrEqual(500);
+    }
+    const theme = (i: { note?: string }) => i.note?.split('. Video')[0];
+    for (let k = 1; k < ideas.length; k++) expect(theme(ideas[k])).not.toBe(theme(ideas[k - 1]));
+    expect(ideas[0].createdAt > famousQuoteIdeas().at(-1)!.createdAt).toBe(true);
+  });
+});

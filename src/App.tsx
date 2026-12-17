@@ -22,6 +22,7 @@ import { Logo } from './components/Logo';
 import { AskSheet } from './components/AskSheet';
 import { famousQuoteIdeas, RETIRED_QUOTES, SEARCH_WORDS, TOP_ENGAGE_PAGES } from './quoteBank';
 import { mergeIdeas } from './ideas';
+import { viralThemeIdeas } from './viralBank';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -84,10 +85,11 @@ export default function App() {
   // 5: the Thursday image goes from every other week to every week (15 Dec 2026).
   // 6: more search words to rotate, the 5 pages to comment on daily, and the famous-quotes pack.
   // 7: famous quotes with hard or old words leave the idea bank (simple English), unless used.
+  // 8: 200 ideas on themes that keep going viral, each with a video idea and hashtags to try.
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 7) return;
-    const next = { ...settings, settingsVersion: 7 };
+    if (!settings || v >= 8) return;
+    const next = { ...settings, settingsVersion: 8 };
     next.promptTemplate = next.promptTemplate.replace('Soft golden sunlight {light detail}.', 'Soft morning light: {light and colour for this post}.');
     if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
     if (v < 6) {
@@ -99,6 +101,7 @@ export default function App() {
       const at = new Date().toISOString();
       next.ideas = (next.ideas ?? []).map((i) => (RETIRED_QUOTES.includes(i.id) && !i.usedAt && !i.deletedAt ? { ...i, deletedAt: at, updatedAt: at } : i));
     }
+    if (v < 8) next.ideas = mergeIdeas(next.ideas ?? [], viralThemeIdeas());
     if (v < 5 && next.imageThursday.everyWeeks === 2) next.imageThursday = { ...next.imageThursday, everyWeeks: 1 };
     if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
     void saveSettings(next);
