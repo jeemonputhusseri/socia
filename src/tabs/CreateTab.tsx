@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CreateResponse, ReviewResult } from '../contracts';
 import { PenLine, RefreshCw, Sparkles } from 'lucide-react';
 import { Button, Card, CardHeader } from '../ui';
-import { createPackage, reviewPackage } from '../api';
+import { createPackage, rateQuoteWithGemini, reviewPackage } from '../api';
+import { QuoteBox } from '../components/QuoteBox';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { applyFix } from '../reviewApply';
 import { buildRequest, hasCaption, hashtagsFor, isRemakeTheme, nextAsk, nextRemakes, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
@@ -59,6 +60,10 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [format, setFormat] = useState<Format>(planSlot(initialDate, settings)?.format ?? 'reel');
   const [date, setDate] = useState(initialDate);
   const [idea, setIdea] = useState('');
+  // My quote: the creator types the line; it is rated, then the post is written around it word for word.
+  const [mode, setMode] = useState<'socia' | 'quote'>('socia');
+  const [quote, setQuote] = useState('');
+  const [quoteBy, setQuoteBy] = useState('');
   const [lineType, setLineType] = useState<LineType | null>(null); // null: the day's rotation
   const [fromIdea, setFromIdea] = useState<string | null>(null); // idea-bank id the post is written from
   const [remakeOf, setRemakeOf] = useState(target?.remakeOf ?? defaultRemake(initialDate));
@@ -130,6 +135,9 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   }, [target]);
 
   const slot = upcoming.find((u) => u.date === date);
+  const quoteOn = mode === 'quote' && (format === 'reel' || format === 'image');
+  const myQuote = quoteOn ? { quote, quoteBy } : {};
+  const recentLines = useMemo(() => [...live].filter((p) => p.firstLine && p.status !== 'empty').sort((a, b) => a.date.localeCompare(b.date)).map((p) => p.firstLine!).slice(-30), [live]);
   const hashtags = hashtagsFor(date, settings);
   // One feed post a day: a carousel or image on a reel day replaces the reel. Story frames are separate.
   const existing = hasCaption(format) ? feedPost(date) : live.find((p) => p.date === date && p.format === 'story');
@@ -149,7 +157,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     setBusy(true);
     setRetrying(false);
     setError('');
-    const req = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined });
+    const req = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined, ...myQuote });
     setDraftId(null); // a rewrite is no longer the saved draft
     try {
       let out = await createPackage(req, { retry: true, onRetry: () => setRetrying(true) });
@@ -174,7 +182,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     setReviewing(true);
     setReviewError('');
     try {
-      const request = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined });
+      const request = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined, ...myQuote });
       setReview(await reviewPackage({ request, pkg, caption: hasCaption(format) ? caption : '' }));
       setApplied(new Set());
     } catch (e) {
@@ -200,12 +208,12 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       format,
       theme: slot?.theme ?? (feed ? 'Feed post' : 'Story'),
       status: feed && fails ? 'idea' : 'ready',
-      idea: idea || undefined,
+      idea: (quoteOn ? quote.trim() : idea) || undefined,
       firstLine,
       caption: feed ? caption : undefined,
       ask: feed ? askKey : undefined,
       hashtags: feed ? hashtags : undefined,
-      remakeOf: feed && remakeOf ? remakeOf : undefined,
+      remakeOf: feed && remakeOf && !quoteOn ? remakeOf : undefined,
       pkg,
     });
     if (fromIdea) await markUsed(fromIdea, date);
@@ -216,6 +224,9 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     setPkg(null);
     setCaption('');
     setIdea('');
+    setQuote('');
+    setQuoteBy('');
+    setMode('socia');
     setRemakeOf('');
     setDraftAsk(null);
     setDraftId(null);
@@ -257,6 +268,30 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             ))}
           </div>
 
+          {(format === 'reel' || format === 'image') && (
+            <div role="group" aria-label="Who writes the line" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
+              {(
+                [
+                  ['socia', 'Socia writes the line'],
+                  ['quote', 'My quote'],
+                ] as const
+              ).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  onClick={() => {
+                    setMode(m);
+                    setPkg(null);
+                  }}
+                  className={`min-h-10 rounded-lg text-sm ${mode === m ? 'bg-raised text-ink font-semibold border border-accent' : 'text-muted'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
             {upcoming.slice(0, 7).map((u) => {
               const p = feedPost(u.date);
@@ -288,7 +323,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             })}
           </div>
 
-          {format !== 'story' && !festivalOn(date) && (
+          {format !== 'story' && !festivalOn(date) && !quoteOn && (
             <div role="group" aria-label="First line" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
               {(['thought', 'wish'] as LineType[]).map((t) => {
                 const on = (lineType ?? lineTypeFor(date)) === t;
@@ -310,6 +345,17 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           <div className="text-xs text-muted">
             {slot ? `${slot.time} · ` : ''}ends: {askKey === 'send' ? 'For someone…' : 'Save this for…'}
           </div>
+          {quoteOn ? (
+            <QuoteBox
+              quote={quote}
+              onQuote={setQuote}
+              by={quoteBy}
+              onBy={setQuoteBy}
+              recentLines={recentLines}
+              askGemini={() => rateQuoteWithGemini({ request: buildRequest({ format, date, settings, posts: live, ask: askKey, ...myQuote }), quote: quote.trim(), quoteBy: quoteBy.trim() || undefined })}
+            />
+          ) : (
+            <>
           <label className="sr-only" htmlFor="idea">
             Idea (optional)
           </label>
@@ -327,7 +373,9 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             }
             className="rounded-xl border border-line bg-ground px-3 py-2.5 text-sm leading-snug"
           />
-          {hasCaption(format) && (
+            </>
+          )}
+          {hasCaption(format) && !quoteOn && (
             <>
               <label className="text-xs text-muted" htmlFor="remake">
                 Remake of a past post (optional)
@@ -378,9 +426,9 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
               This day already has {existing.status === 'idea' ? (existing.pkg ? 'a draft' : 'an idea') : `a ${existing.status}`} {existing.format}; saving replaces it.
             </p>
           )}
-          <Button variant="primary" onClick={write} disabled={busy}>
+          <Button variant="primary" onClick={write} disabled={busy || (quoteOn && !quote.trim())}>
             <Sparkles size={16} aria-hidden="true" />
-            {busy ? (retrying ? 'Gemini is busy, trying again…' : `Writing… ${secs}s`) : pkg ? 'Write again' : 'Write'}
+            {busy ? (retrying ? 'Gemini is busy, trying again…' : `Writing… ${secs}s`) : pkg ? 'Write again' : quoteOn ? 'Create the post from my quote' : 'Write'}
           </Button>
           {error && <p className="m-0 text-sm text-bad">{error}</p>}
         </Card>
@@ -395,7 +443,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
               <div className="text-sm font-medium line-clamp-2">
                 {slot ? `${slot.time} · ` : ''}
                 {slot?.theme ?? 'Post'}
-                {idea ? ` · ${idea}` : ''}
+                {quoteOn && quote.trim() ? ` · "${quote.trim()}"` : idea ? ` · ${idea}` : ''}
               </div>
             </div>
             <Button variant="quiet" className="px-2" onClick={() => setSetupOpen(true)}>
@@ -473,9 +521,18 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           <IdeaBank
             settings={settings}
             onUse={(i) => {
-              setIdea([i.text, i.note].filter(Boolean).join('\n').slice(0, 500));
               setFromIdea(i.id);
               setPkg(null);
+              if (quoteOn) {
+                // My quote: the idea's line becomes the quote (a famous one keeps its author); its note still guides the post.
+                const famous = /^"(.+)" \((.+)\)$/.exec(i.text.trim());
+                setQuote(famous ? famous[1] : i.text.trim());
+                setQuoteBy(famous ? famous[2] : '');
+                setIdea((i.note ?? '').slice(0, 500));
+                document.getElementById('my-quote')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+              }
+              setIdea([i.text, i.note].filter(Boolean).join('\n').slice(0, 500));
               document.getElementById('idea')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }}
           />

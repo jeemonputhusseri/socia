@@ -96,9 +96,15 @@ export interface BriefInput {
   extraScenes?: string[];
   /** Thought or wish, when the creator picks one (else the day's rotation). */
   lineType?: LineType;
+  /** My quote: the creator's own line, used word for word (reels and images). */
+  quote?: string;
+  quoteBy?: string;
 }
 
-export function buildRequest({ format, date, settings, posts, ask, idea, remakeOf, extraFirstLines = [], extraScenes = [], lineType }: BriefInput): CreateRequest {
+export function buildRequest({ format, date, settings, posts, ask, idea, remakeOf, extraFirstLines = [], extraScenes = [], lineType, quote, quoteBy }: BriefInput): CreateRequest {
+  // My quote applies to reels and single images; the quote leads, so no remake, angle or formula.
+  const q = (format === 'reel' || format === 'image') && quote?.trim() ? quote.trim() : undefined;
+  if (q) remakeOf = undefined;
   const looks = recentLooks(posts, date);
   const slot = planSlot(date, settings);
   const fest = festivalOn(date);
@@ -121,7 +127,7 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     ask: c.sendTo ? sendToAsk(c.sendTo) : askLine(settings, ask, date),
     sendTo: c.sendTo,
     // Festivals are always a wish; stories have no quote line.
-    lineType: format === 'story' ? undefined : fest ? 'wish' : (lineType ?? c.lineType),
+    lineType: format === 'story' || q ? undefined : fest ? 'wish' : (lineType ?? c.lineType),
     captionStyle: c.captionStyle,
     lightMood: c.lightMood,
     coverGreeting: c.coverGreeting,
@@ -142,10 +148,12 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
       return w ? [w] : settings.searchWords;
     })(),
     detail: format === 'story' || fest ? undefined : c.detail,
-    formula: format === 'story' || remakeOf ? undefined : FORMULAS[c.formula % FORMULAS.length].name,
+    formula: format === 'story' || remakeOf || q ? undefined : FORMULAS[c.formula % FORMULAS.length].name,
     // Fresh content: one message from a long rotation (your idea, a remake or a festival leads
     // instead), and the words recent captions lean on, rested for this post.
-    angle: idea || remakeOf || fest ? undefined : angleFor(date),
+    angle: idea || remakeOf || fest || q ? undefined : angleFor(date),
     restWords: overusedWords(posts, date, settings.searchWords, settings.signOff),
+    quote: q,
+    quoteBy: q && quoteBy?.trim() ? quoteBy.trim() : undefined,
   };
 }

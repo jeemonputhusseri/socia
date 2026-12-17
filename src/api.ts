@@ -1,4 +1,4 @@
-import { CreateResponse, PostedReviewResult, ReviewResult, type CreateRequest, type PostedReviewRequest, type ReviewRequest } from './contracts';
+import { CreateResponse, PostedReviewResult, QuoteReview, ReviewResult, type CreateRequest, type PostedReviewRequest, type QuoteReviewRequest, type ReviewRequest } from './contracts';
 import { currentSession } from './supabase';
 
 const PASSCODE_KEY = 'socia.passcode';
@@ -149,4 +149,12 @@ export function serverError(status: number): string {
   return status === 502 || status === 504
     ? 'The server took too long (usually Gemini being slow). Try again in a minute.'
     : `Server returned ${status}`;
+}
+
+/** My quote: Gemini's rating of a line before anything is written (quick, one call). */
+export async function rateQuoteWithGemini(payload: QuoteReviewRequest): Promise<QuoteReview> {
+  const res = await fetch('/api/quote', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => ({ error: serverError(res.status) }));
+  if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
+  return QuoteReview.parse(data);
 }

@@ -53,6 +53,10 @@ export const CreateRequest = z.object({
   formula: z.string().max(60).optional(),
   /** Words recent captions used a lot: not in this post. */
   restWords: z.array(z.string().max(40)).max(20).optional(),
+  /** "My quote": the creator's own line, used word for word as hook 1, the cover and the caption's first line. */
+  quote: z.string().max(300).optional(),
+  /** Who said it, when it is someone else's quote (shown under it). */
+  quoteBy: z.string().max(80).optional(),
 });
 export type CreateRequest = z.infer<typeof CreateRequest>;
 
@@ -172,6 +176,26 @@ export const ReviewResult = z.object({
   fixes: z.array(ReviewFix).max(6).default([]),
 });
 export type ReviewResult = z.infer<typeof ReviewResult>;
+
+/* ---------- Socia: rate a quote before writing (My quote) ---------- */
+
+export const QuoteReviewRequest = z.object({
+  /** The day's brief: voice, theme, recent lines and what has worked lately. */
+  request: CreateRequest,
+  quote: z.string().min(1).max(300),
+  quoteBy: z.string().max(80).optional(),
+});
+export type QuoteReviewRequest = z.infer<typeof QuoteReviewRequest>;
+
+export const QuoteReview = z.object({
+  score: z.coerce.number().transform((n) => Math.max(1, Math.min(10, Math.round(n)))),
+  verdict: z.string().max(400),
+  theme: z.string().max(120).default('none'),
+  good: z.array(z.string().max(240)).max(3).default([]),
+  watch: z.array(z.string().max(240)).max(3).default([]),
+  tweaks: z.array(z.object({ line: z.string().max(200), why: z.string().max(240) })).max(2).default([]),
+});
+export type QuoteReview = z.infer<typeof QuoteReview>;
 
 /* ---------- Socia: review a post as it is on Instagram ---------- */
 

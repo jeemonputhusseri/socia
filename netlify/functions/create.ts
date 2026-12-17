@@ -10,6 +10,7 @@ import { SOFT_WORDS } from '../../src/fresh';
 import { CLICHES, clichesIn } from '../../src/cliches';
 import { fail } from '../lib/problems';
 import { SIMPLE_ENGLISH } from '../../src/simple';
+import { lockQuote, withoutQuote } from '../../src/quoteMode';
 
 /**
  * POST /api/create: writes one package within Netlify's 30-second limit (quick, low thinking).
@@ -39,7 +40,10 @@ export default async (req: Request): Promise<Response> => {
   }
 };
 
-export const samplePackage = (b: CreateRequest): CreateResponse => ({ reel: sampleReel, image: sampleImage, carousel: sampleCarousel, story: sampleStory })[b.format];
+export const samplePackage = (b: CreateRequest): CreateResponse => {
+  const pkg = ({ reel: sampleReel, image: sampleImage, carousel: sampleCarousel, story: sampleStory })[b.format];
+  return b.quote ? lockQuote(pkg, b.quote, b.quoteBy) : pkg;
+};
 
 /** A background job's state, as the background function stored it. */
 async function jobStatus(job: string | null): Promise<Response> {
@@ -99,8 +103,9 @@ export async function writePackage(
     }
     const checked = schema.safeParse(candidate);
     if (checked.success) {
-      const pkg = checked.data satisfies CreateResponse;
-      const found = clichesIn(writtenText(pkg));
+      // My quote: the creator's line goes back in word for word, and only the rest is checked for clichés.
+      const pkg = brief.quote ? lockQuote(checked.data satisfies CreateResponse, brief.quote, brief.quoteBy) : (checked.data satisfies CreateResponse);
+      const found = clichesIn(withoutQuote(writtenText(pkg), brief.quote));
       // One rewrite of clichéd lines, when there is time for it (the background job has minutes).
       if (!found.length || kept || left() < 45000) return pkg;
       kept = pkg;
@@ -215,6 +220,7 @@ export function reelPrompt(b: CreateRequest): string {
     `Theme: ${b.theme} (the day's mood, a light touch: the message, the detail and the visual must still differ from last week's post on this day).`,
     'No greeting on any card ("Good morning", "Happy Sunday"): the app adds the greeting as its own text layer under the hook, chosen separately.',
     b.idea ? `The creator's idea: ${b.idea}` : '',
+    ...quoteRules(b),
     b.remakeOf ? `Remake this past winner: same message, fresh words and a fresh visual: "${b.remakeOf}"` : '',
     `Greeting to use in the caption: "${b.greeting}".`,
     `The caption's ask, used exactly once as its own line at the end: "${b.ask}"`,
@@ -257,6 +263,7 @@ function captionRules(b: CreateRequest): string[] {
   return [
     `Theme: ${b.theme} (the day's mood, a light touch: the message, the detail and the visual must still differ from last week's post on this day).`,
     b.idea ? `The creator's idea: ${b.idea}` : '',
+    ...(b.format === 'image' ? quoteRules(b) : []),
     b.remakeOf ? `Remake this past winner: same message, fresh words and a fresh visual: "${b.remakeOf}"` : '',
     `Greeting to use in the caption: "${b.greeting}".`,
     `The caption's ask, used exactly once as its own line at the end: "${b.ask}"`,
@@ -277,6 +284,17 @@ function captionRules(b: CreateRequest): string[] {
     'Images: the creator adds all text, so every image prompt must produce a text-free photo with no people and no hands,',
     'portrait 4:5 (1080x1350), with a calm, plain area where the text will go (say where in the prompt).',
     `Negative prompt to return: ${b.negativePrompt}`,
+  ];
+}
+
+/** My quote: the creator's own line leads the post, word for word (the app also puts it back afterwards). */
+export function quoteRules(b: CreateRequest): string[] {
+  if (!b.quote) return [];
+  return [
+    `THE CREATOR'S OWN QUOTE (locked: use it exactly as written, never change, shorten, fix or translate it): "${b.quote}"${b.quoteBy ? ` (a quote by ${b.quoteBy})` : ''}.`,
+    `hooks[0].line is exactly this quote, and it is the caption's first line and the cover${b.format === 'image' ? ' text on the photo' : ' card'}. The hook length and formula rules do not apply to it. hooks[1] and hooks[2] are spare lines in the page's own words.`,
+    ...(b.quoteBy ? [`Credit: the caption's second line is exactly "~ ${b.quoteBy}", and the cover shows the same credit under the quote.`] : []),
+    'Build everything else around this quote: the caption body opens up its meaning in the page voice (never explain it like a teacher), and the visual is something the reader can see that carries its feeling.',
   ];
 }
 
