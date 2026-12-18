@@ -5,6 +5,10 @@ import type { Idea } from './ideas';
 
 export type DayKey = 'mon' | 'wed' | 'fri' | 'sat' | 'sun';
 
+/** The caption template's body line. The old one ("add one picture or feeling") gave paragraphs that wandered off the quote. */
+export const OLD_CAPTION_BODY = '{1-2 short sentences that add one picture or feeling. Plain words. Vary sentence length.}';
+export const CAPTION_BODY = "{1-2 short sentences that carry on the quote's own thought: pick up its picture or feeling and take it one step further for the reader. Plain words. Vary sentence length.}";
+
 export interface Slot {
   weekday: number; // 0 = Sunday ... 6 = Saturday
   time: string; // HH:MM, IST
@@ -90,7 +94,7 @@ export const defaultSettings: Settings = {
   captionTemplate: [
     '{Quote line, 40-80 characters, lands whole before "... more". Starts with a word, not an emoji.}',
     '',
-    '{1-2 short sentences that add one picture or feeling. Plain words. Vary sentence length.}',
+    CAPTION_BODY,
     '',
     '{Day greeting, required on morning posts: "Good morning. Wishing you a gentle Monday ☕"}',
     '',

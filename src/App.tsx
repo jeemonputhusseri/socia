@@ -24,6 +24,7 @@ import { famousQuoteIdeas, RETIRED_QUOTES, SEARCH_WORDS, TOP_ENGAGE_PAGES } from
 import { mergeIdeas } from './ideas';
 import { viralThemeIdeas } from './viralBank';
 import { myIdeas } from './myIdeas';
+import { CAPTION_BODY, OLD_CAPTION_BODY } from './settings';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -89,10 +90,11 @@ export default function App() {
   // 8: 200 ideas on themes that keep going viral, each with a video idea and hashtags to try.
   // 9: two happy Friday lines picked in chat (17 Dec).
   // 10: 17 more happy, fun lines for every posting day (17 Dec).
+  // 11: the caption's second paragraph carries on the quote's thought (19 Dec).
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 10) return;
-    const next = { ...settings, settingsVersion: 10 };
+    if (!settings || v >= 11) return;
+    const next = { ...settings, settingsVersion: 11 };
     next.promptTemplate = next.promptTemplate.replace('Soft golden sunlight {light detail}.', 'Soft morning light: {light and colour for this post}.');
     if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
     if (v < 6) {
@@ -106,6 +108,7 @@ export default function App() {
     }
     if (v < 8) next.ideas = mergeIdeas(next.ideas ?? [], viralThemeIdeas());
     if (v < 10) next.ideas = mergeIdeas(next.ideas ?? [], myIdeas());
+    next.captionTemplate = next.captionTemplate.replace(OLD_CAPTION_BODY, CAPTION_BODY);
     if (v < 5 && next.imageThursday.everyWeeks === 2) next.imageThursday = { ...next.imageThursday, everyWeeks: 1 };
     if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
     void saveSettings(next);

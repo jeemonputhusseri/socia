@@ -139,7 +139,7 @@ export const CRAFT = [
   'CRAFT (the bar: a reader stops, screenshots it, or sends it to one person):',
   '- The first line is a quote, not a scene: a truth about life or a wish, said to "you" or as something everyone knows is true. Never the writer\'s own moment ("I watched…", "The house was asleep"). Those got the fewest sends.',
   '- Positive and hopeful: it leaves the reader lighter than it found them. It can name something hard, but it ends on hope.',
-  '- One concrete thing the reader can see in their own life beats any abstract word (happiness, positivity, blessings, peace of mind). Use the EVERYDAY DETAIL given below, not a cup of tea, coffee or morning light unless the theme asks for it. It belongs in the caption body; the first line may carry one only if it still reads as a quote.',
+  '- One concrete thing the reader can see in their own life beats any abstract word (happiness, positivity, blessings, peace of mind). Take it from the quote itself first; the EVERYDAY DETAIL given below is only an option, used when it fits the quote. Avoid tea, coffee or morning light unless the theme or the quote asks for it.',
   '- A small turn: the second half of the line reframes or surprises the first. "You don\'t need a perfect morning. You need a kind one." Not two halves that say the same thing.',
   '- Real adult life, tired and tender: work, kids, parents, sleep, the commute, money worries, being the strong one. Not motivational-poster talk.',
   '- Read it aloud: it should land on its last word. Cut every word that does not earn its place. Simple words anyone can read in one go.',
@@ -147,6 +147,7 @@ export const CRAFT = [
   `- Never these clichés: ${CLICHES.join(', ')}.`,
   '- No exclamation marks in the quote, no rhetorical questions, no stacked abstract nouns.',
   'PROCESS: before you answer, privately draft at least 8 different first lines from different formulas and angles, cut the generic ones, and keep the 3 that are most specific and most surprising. Then write the caption to deepen that line with one picture or moment, never to explain it.',
+  'CAPTION FLOW (the paragraph right after the quote): it carries on the quote\'s own thought, so it reads as the next breath of the same idea, not a new topic. Pick up a word, the picture or the feeling of the quote and take it one step further for the reader: what it looks like in their day, or why it is true. Speak to "you". Test: if that paragraph would also fit under a different quote, it is too loose; rewrite it. The greeting line after it may switch to the day, but it should still feel like the same caption.',
 ];
 
 
@@ -172,7 +173,7 @@ const STOCK_RULE =
 export function writingRules(b: CreateRequest): string[] {
   return [
     ...(b.angle ? [`MESSAGE for this post (within the theme): ${b.angle}. Say it in a fresh, specific way; it must not echo the recent first lines.`] : []),
-    ...(b.detail ? [`EVERYDAY DETAIL for the caption body (it rotates so captions don't all lean on tea and morning light): ${b.detail}. Let it carry the feeling; don't explain it.`] : []),
+    ...(b.detail ? [`EVERYDAY DETAIL you may use in the caption body (it rotates so captions don't all lean on tea and morning light): ${b.detail}. Use it only if it fits the quote's idea naturally; if it would feel random next to the quote, leave it out and take the picture from the quote itself. A caption that hangs together beats one that uses the detail.`] : []),
     ...(b.formula ? [`FIRST HOOK SHAPE: hooks[0] uses the "${b.formula}" formula (it rotates so first lines don't all have the same shape); the other two hooks use two other formulas.`] : []),
     ...(b.restWords?.length ? [`WORDS TO REST: recent posts used these a lot, so do not use them anywhere in this post (hooks, cards, caption): ${b.restWords.join(', ')}.`] : []),
     `SOFT WORDS: use at most one of these in the whole post, and only if it truly fits: ${SOFT_WORDS.join(', ')}. Prefer concrete, everyday words and images.`,
@@ -185,7 +186,7 @@ export function writingRules(b: CreateRequest): string[] {
         : []),
     ...(b.sendTo ? [`WRITE IT FOR SOMEONE: this post is one the reader sends to ${b.sendTo}. The quote should feel meant for that person, warm and specific, without naming them in the first line.`] : []),
     ...(b.captionStyle === 'micro-story'
-      ? ['CAPTION STYLE: instead of explaining the quote, the 1-2 sentences after it tell a tiny real-feeling moment in two short lines (for example: the tea went cold while I watched the light change). Still in the page voice.']
+      ? ['CAPTION STYLE: instead of explaining the quote, the 1-2 sentences after it show a tiny real-feeling moment where the quote comes true, in two short lines. The moment must clearly belong to the quote, not just sit next to it. Still in the page voice.']
       : []),
     ...(b.hindiLine ? ['HINDI LINE: add one short, simple line in Hindi (Devanagari) carrying the same wish, as its own paragraph right after the first line of the caption, and under the quote on the cover. Keep the first line in English.'] : []),
   ];
