@@ -44,6 +44,14 @@ describe('My quote: the line is kept word for word', () => {
     expect(out.caption.split('\n').slice(0, 2)).toEqual(['Nature does not hurry, yet everything is done.', '~ Lao Tzu']);
   });
 
+  it('caption test: keeps a lead line first and puts the quote right after it', () => {
+    const fromGemini = { ...sampleReel, hooks: [{ line: 'What is meant for you will never be chased.', why: 'x' }, ...sampleReel.hooks], caption: `For everyone who had a long week ☕\n\nWhat is meant for you will never be chased.\n\nBody line.` };
+    const out = lockQuote(fromGemini, Q, undefined, true);
+    expect(out.caption).toBe(`For everyone who had a long week ☕\n\n${Q}\n\nBody line.`);
+    // No lead line written: the quote leads as usual.
+    expect(lockQuote({ ...sampleReel, caption: `${Q}\n\nBody line.` }, Q, undefined, true).caption.split('\n')[0]).toBe(Q);
+  });
+
   it('leaves carousels alone and keeps the quote out of the cliché rewrite', () => {
     expect(lockQuote(sampleCarousel, Q)).toBe(sampleCarousel);
     expect(withoutQuote(`Keep going.\n${Q}`, 'Keep going.')).not.toContain('Keep going.');

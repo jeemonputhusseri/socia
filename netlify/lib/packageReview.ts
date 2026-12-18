@@ -20,7 +20,9 @@ export function reviewPrompt(r: ReviewRequest): string {
     '',
     'Check it against the VOICE RULES and CAPTION RULES above, and:',
     '- Hooks and the cover/first card: 40 to 80 characters, start with a word (not an emoji), open on the point (no filler like "So" or "This is"), speak to "you", ideally hold something the reader can see.',
-    '- The caption\'s first line equals the hook in use (usually hooks[0]).',
+    r.request.captionOpen === 'lead'
+      ? '- This post is in the caption test: the caption opens with a short lead line (15 to 50 characters), then the hook in use on its own line. Keep that order; never move the quote back to line 1.'
+      : '- The caption\'s first line equals the hook in use (usually hooks[0]).',
     '- On-screen cards and slide texts: short enough to read in the time given (about 3 words a second), one idea each.',
     '- Image and video prompts: produce text-free visuals with no people and no hands; something moves in the first second of a video.',
     '- Nothing repeats a word or idea twice in a row; no long dashes (— or –); none of the words to avoid.',

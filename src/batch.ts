@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { createPackage } from './api';
 import { buildRequest, isRemakeTheme, planSlot, type AskKey, type Format } from './brief';
+import { captionOpenOf } from './creative';
 import { festivalOn } from './festivals';
 import { composeCaption } from './check';
 import { newId, upsertPost, type Post } from './db';
@@ -164,6 +165,7 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
           ask: job.ask,
           remakeOf: job.remakeOf,
           hashtags: req.hashtags,
+          captionOpen: captionOpenOf(job.date, out.kind, caption, out.hooks.map((h) => h.line)),
           pkg: out,
         };
         await upsertPost(draft);

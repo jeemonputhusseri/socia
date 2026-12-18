@@ -19,6 +19,8 @@ export interface CheckContext {
   hashtagSet: string[];
   hardDay: boolean;
   year: number;
+  /** The caption test: the first line is a short lead line, the quote comes after it. */
+  lead?: boolean;
 }
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
@@ -59,6 +61,10 @@ export function sentenceVariation(text: string, settings: Settings): number | nu
   return mean ? sd / mean : null;
 }
 
+/** The caption test's lead line: short, so it shows whole under a reel before "… more". */
+export const LEAD_MIN = 15;
+export const LEAD_MAX = 50;
+
 export function checkCaption(raw: string, ctx: CheckContext, settings: Settings): CheckResult[] {
   const text = raw;
   const lower = text.toLowerCase();
@@ -71,11 +77,12 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
   // First line
   const startsWithEmoji = /^\p{Extended_Pictographic}/u.test(first);
   const len = [...first].length;
+  const [min, max] = ctx.lead ? [LEAD_MIN, LEAD_MAX] : [limits.firstLineMin, limits.firstLineMax];
   r.push({
     id: 'first-line',
-    label: 'First line',
-    status: startsWithEmoji || len > limits.firstLineMax ? 'fail' : len < limits.firstLineMin ? 'warn' : 'pass',
-    detail: startsWithEmoji ? 'Starts with an emoji; start with a word.' : `${len} characters (aim for ${limits.firstLineMin} to ${limits.firstLineMax}).`,
+    label: ctx.lead ? 'Lead line (caption test)' : 'First line',
+    status: startsWithEmoji || len > max ? 'fail' : len < min ? 'warn' : 'pass',
+    detail: startsWithEmoji ? 'Starts with an emoji; start with a word.' : `${len} characters (aim for ${min} to ${max}${ctx.lead ? '; the quote goes on the next line' : ''}).`,
   });
 
   // Hashtags: exactly 5, at the end, from the day's set

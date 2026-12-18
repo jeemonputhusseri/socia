@@ -64,9 +64,10 @@ const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').tri
 /**
  * Pure: puts the creator's quote back exactly as typed wherever the line shows (hook 1, the cover,
  * the text on the photo, the caption's first line), whatever Gemini did with it, and the credit
- * under it when it is someone else's quote. Other formats come back unchanged.
+ * under it when it is someone else's quote. With `lead` (the caption test) a lead line Gemini wrote
+ * stays first and the quote goes right after it. Other formats come back unchanged.
  */
-export function lockQuote<T extends CreateResponse>(pkg: T, quote: string, by?: string): T {
+export function lockQuote<T extends CreateResponse>(pkg: T, quote: string, by?: string, lead = false): T {
   if (pkg.kind !== 'reel' && pkg.kind !== 'image') return pkg;
   const q = quote.trim();
   if (!q) return pkg;
@@ -78,8 +79,17 @@ export function lockQuote<T extends CreateResponse>(pkg: T, quote: string, by?: 
   const lines = pkg.caption.split('\n');
   const first = lines.findIndex((l) => l.trim());
   // The quote leads; any other copy of it (or of the credit) later in the caption goes.
-  const rest = (first < 0 ? [] : lines.slice(first + 1)).filter((l) => norm(l) !== norm(q) && (!credit || norm(l) !== norm(credit)));
-  const caption = [...(first < 0 ? [] : lines.slice(0, first)), q, ...(credit ? [credit] : []), ...rest].join('\n');
+  const said = norm(pkg.hooks[0]?.line ?? q); // Gemini's version of the quote, if it changed it
+  const rest = (first < 0 ? [] : lines.slice(first + 1)).filter((l) => norm(l) !== norm(q) && norm(l) !== said && (!credit || norm(l) !== norm(credit)));
+  const before = first < 0 ? [] : lines.slice(0, first);
+  const leadLine = lead && first >= 0 && norm(lines[first]) !== norm(q) ? lines[first].trim() : '';
+  let caption: string;
+  if (leadLine) {
+    const body = rest.slice(rest.findIndex((l) => l.trim()) >= 0 ? rest.findIndex((l) => l.trim()) : rest.length);
+    caption = [...before, leadLine, '', q, ...(credit ? [credit] : []), ...(body.length ? ['', ...body] : [])].join('\n');
+  } else {
+    caption = [...before, q, ...(credit ? [credit] : []), ...rest].join('\n');
+  }
 
   if (pkg.kind === 'reel') {
     const [c0, ...more] = pkg.cards;

@@ -1,4 +1,4 @@
-import { daysBetween } from './dates';
+import { daysBetween, weekdayOf } from './dates';
 
 /**
  * The per-post creative choices that keep the feed from feeling the same, rotated by date so
@@ -90,6 +90,50 @@ export function creativeFor(date: string, opts: { ask: 'send' | 'save'; morning:
     lightMood: LIGHT_MOODS[n % LIGHT_MOODS.length],
     coverGreeting: opts.morning ? GREETINGS[n % GREETINGS.length] : undefined,
   };
+}
+
+/**
+ * Two-week caption test (asked for on 19 Dec 2026): viewers already read the quote on the video, so
+ * does a short lead line before it, with the quote moved to line 2, get reels sent more? Reels in the
+ * window alternate, five each way: week 1 Mon, Fri, Sun lead; week 2 Wed, Sat lead. Numbers compares
+ * shares per 100 reached once both sides have five posts.
+ */
+export const CAPTION_TEST = { from: '2026-12-21', to: '2027-01-03' };
+const REEL_DAYS = [1, 3, 5, 6, 0]; // Mon, Wed, Fri, Sat, Sun
+
+export type CaptionOpen = 'quote' | 'lead';
+export const CAPTION_OPENS: Record<CaptionOpen, string> = { quote: 'The quote', lead: 'A lead line' };
+
+/** Which way this reel's caption opens in the test window; undefined outside it (the quote leads). */
+export function captionOpenFor(date: string, format: string): CaptionOpen | undefined {
+  if (format !== 'reel' || date < CAPTION_TEST.from || date > CAPTION_TEST.to) return undefined;
+  const week = Math.floor(daysBetween(CAPTION_TEST.from, date) / 7);
+  const k = REEL_DAYS.indexOf(weekdayOf(date));
+  const n = (k >= 0 ? k : dayIndex(date)) + 5 * week;
+  return n % 2 === 0 ? 'lead' : 'quote';
+}
+
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Pure: does this caption open with a lead line (its first line is none of the hooks)? */
+export function opensWithLead(caption: string, hookLines: string[]): boolean {
+  const first = caption.split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+  return !!first && !hookLines.some((h) => plain(h) === plain(first));
+}
+
+/** Pure: how a caption in the test window opened, as it was saved; undefined outside the test. */
+export function captionOpenOf(date: string, format: string, caption: string, hookLines: string[]): CaptionOpen | undefined {
+  if (!captionOpenFor(date, format)) return undefined;
+  return opensWithLead(caption, hookLines) ? 'lead' : 'quote';
+}
+
+/** Pure: puts `line` where the quote sits (the line matching a hook, else the first line). */
+export function swapQuoteLine(caption: string, hookLines: string[], line: string): string {
+  const lines = caption.split('\n');
+  let i = lines.findIndex((l) => l.trim() && hookLines.some((h) => plain(h) === plain(l)));
+  if (i < 0) i = Math.max(0, lines.findIndex((l) => l.trim()));
+  lines[i] = line;
+  return lines.join('\n');
 }
 
 /** The closing line for a post written for someone: "For your mom 🤍" (a dedication, never "send this"). */

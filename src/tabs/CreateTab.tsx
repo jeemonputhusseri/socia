@@ -14,7 +14,7 @@ import { CheckPanel } from '../components/CheckPanel';
 import { PackageView } from '../components/PackageView';
 import { PostPreview } from '../components/PostPreview';
 import { greetingOptions, splitCover } from '../greetings';
-import { LINE_TYPES, lineTypeFor, type LineType } from '../creative';
+import { captionOpenOf, LINE_TYPES, lineTypeFor, swapQuoteLine, type LineType } from '../creative';
 import { IdeaBank } from '../components/IdeaBank';
 import { markUsed } from '../ideas';
 import { toast } from '../toast';
@@ -145,8 +145,9 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   // Alternate the ask: whichever was used less in the last 14 days (a reviewed draft keeps its own)
   const askKey: AskKey = draftAsk ?? nextAsk(live, today, settings.askMode, format);
 
+  const hookLines = pkg && 'hooks' in pkg ? pkg.hooks.map((h) => h.line) : [];
   const results = caption
-    ? checkCaption(caption, { morning: (slot?.time ?? '07:00') < '12:00', hashtagSet: hashtags, hardDay: /hard|heal/i.test(slot?.theme ?? ''), year: yearOf(date) }, settings)
+    ? checkCaption(caption, { morning: (slot?.time ?? '07:00') < '12:00', hashtagSet: hashtags, hardDay: /hard|heal/i.test(slot?.theme ?? ''), year: yearOf(date), lead: captionOpenOf(date, format, caption, hookLines) === 'lead' }, settings)
     : [];
   const { fails } = summarise(results);
   // Cover greetings for a reel, scored for this day (best first).
@@ -193,8 +194,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   }
 
   function pickHook(line: string) {
-    const [, ...rest] = caption.split('\n');
-    setCaption([line, ...rest].join('\n'));
+    // The quote line may be line 1 or, in the caption test, the line after the lead line.
+    setCaption(swapQuoteLine(caption, hookLines, line));
   }
 
   async function save() {
@@ -214,6 +215,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       ask: feed ? askKey : undefined,
       hashtags: feed ? hashtags : undefined,
       remakeOf: feed && remakeOf && !quoteOn ? remakeOf : undefined,
+      captionOpen: feed ? captionOpenOf(date, format, caption, hookLines) : undefined,
       pkg,
     });
     if (fromIdea) await markUsed(fromIdea, date);

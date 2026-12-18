@@ -31,6 +31,8 @@ export const CreateRequest = z.object({
   sendTo: z.string().max(80).optional(),
   /** What the first line is: a positive life thought (any day) or a wish for the reader's day. */
   lineType: z.enum(['thought', 'wish']).optional(),
+  /** The caption test: "lead" puts a short lead line first and the quote on line 2. */
+  captionOpen: z.enum(['quote', 'lead']).optional(),
   /** Now and then a two-line moment instead of an explanation. */
   captionStyle: z.enum(['standard', 'micro-story']).optional(),
   /** The light and colour for this post (rotates; the rest of the house look stays). */

@@ -1,6 +1,7 @@
 import type { Post } from './db';
 import type { Settings } from './settings';
-import { addDays, daysBetween, weekdayOf } from './dates';
+import { addDays, daysBetween, shortLabel, weekdayOf } from './dates';
+import { CAPTION_OPENS, CAPTION_TEST } from './creative';
 import { isImageThursday } from './week';
 
 /** The numbers behind the Numbers tab. Pure functions over the device's posts. */
@@ -156,7 +157,8 @@ export function comparisons(items: Measured[]): Comparison[] {
     compareBy(tagged, 'Theme', 'Posts made in Socia', (m) => m.post.theme),
     compareBy(tagged, 'Ask', 'Posts made in Socia', (m) => (m.post.ask === 'send' ? 'For someone…' : m.post.ask === 'save' ? 'Save this for…' : null), ['For someone…', 'Save this for…']),
     compareBy(items, 'Posting time', 'All posts, India time', (m) => slotOf(m.post.time), ['Morning', 'Afternoon', 'Evening']),
-    compareBy(items, 'First line', 'All posts', (m) => lineLengthOf(m.post.firstLine), ['Under 40 characters', '40 to 80 characters', 'Over 80 characters']),
+    compareBy(items, 'First line', 'All posts', (m) => (m.post.captionOpen === 'lead' ? null : lineLengthOf(m.post.firstLine)), ['Under 40 characters', '40 to 80 characters', 'Over 80 characters']),
+    compareBy(items, 'Caption opens with', `Two-week test, reels ${shortLabel(CAPTION_TEST.from)} to ${shortLabel(CAPTION_TEST.to)}`, (m) => (m.post.captionOpen ? CAPTION_OPENS[m.post.captionOpen] : null), [CAPTION_OPENS.quote, CAPTION_OPENS.lead]),
   ];
 }
 
@@ -173,6 +175,7 @@ const noun: Record<string, (label: string) => string> = {
   Ask: (l) => `Posts asking "${l}"`,
   'Posting time': (l) => `${l} posts`,
   'First line': (l) => `First lines of ${l.toLowerCase()}`,
+  'Caption opens with': (l) => `Captions opening with ${l.toLowerCase()}`,
 };
 
 /** Plain sentences for the groups that clearly beat or trail your usual, strongest first. */

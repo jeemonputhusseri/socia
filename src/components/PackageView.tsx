@@ -9,6 +9,9 @@ import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
 import type { GreetingOption } from '../greetings';
 
+/** Is this hook the caption's quote line (a line of its own, anywhere)? */
+const inCaption = (caption: string, line: string) => !!line.trim() && caption.split('\n').some((l) => l.trim() === line.trim());
+
 const verdictTone = { STRONG: 'good', OK: 'neutral', WEAK: 'warn' } as const;
 
 /** Text that becomes an edit box while editing. */
@@ -99,8 +102,8 @@ export function PackageView({
                   editing
                   label={`Hook ${i + 1}`}
                   onChange={(v) => {
-                    // The hook in use is also the caption's first line: keep the two together.
-                    if (caption?.startsWith(h.line)) onCaptionChange?.(v + caption.slice(h.line.length));
+                    // The hook in use is also the caption's quote line (line 1, or line 2 after a lead line): keep the two together.
+                    if (caption && inCaption(caption, h.line)) onCaptionChange?.(caption.split('\n').map((l) => (l.trim() === h.line.trim() ? v : l)).join('\n'));
                     edit((d) => (d.hooks[i].line = v));
                   }}
                 />
@@ -122,7 +125,7 @@ export function PackageView({
               type="button"
               onClick={() => onPickHook?.(h.line)}
               aria-label={`${h.line}. Hook score ${s.score}, ${s.verdict}`}
-              className={`text-left rounded-xl border px-3 py-2 min-h-11 flex flex-col gap-1 ${caption?.startsWith(h.line) ? 'border-accent bg-raised' : 'border-line bg-transparent'}`}
+              className={`text-left rounded-xl border px-3 py-2 min-h-11 flex flex-col gap-1 ${caption && inCaption(caption, h.line) ? 'border-accent bg-raised' : 'border-line bg-transparent'}`}
             >
               <div className="flex items-start gap-2">
                 <span className="flex-1 text-sm font-medium">{h.line}</span>

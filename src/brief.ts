@@ -8,7 +8,7 @@ import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
 import { angleFor, dayWish, overusedWords, searchWordFor } from './fresh';
 import { FORMULAS } from './hooks';
-import { creativeFor, sendToAsk, type LineType } from './creative';
+import { captionOpenFor, creativeFor, sendToAsk, type LineType } from './creative';
 import { lineOf } from './screenText';
 
 /** Builds the request Create sends to /api/create. Shared by Create and Plan my week. */
@@ -129,6 +129,7 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     // Festivals are always a wish; stories have no quote line.
     lineType: format === 'story' || q ? undefined : fest ? 'wish' : (lineType ?? c.lineType),
     captionStyle: c.captionStyle,
+    captionOpen: captionOpenFor(date, format),
     lightMood: c.lightMood,
     coverGreeting: c.coverGreeting,
     hindiLine: !!fest && format !== 'story',

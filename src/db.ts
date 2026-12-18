@@ -46,6 +46,8 @@ export interface Post {
   igId?: string;
   permalink?: string;
   stats?: PostStats;
+  /** The caption test (creative.ts CAPTION_TEST): did the caption open with the quote or a lead line? */
+  captionOpen?: 'quote' | 'lead';
   /** The past winner this post remakes (a remake-bank line), if any: post it as a Trial reel. */
   remakeOf?: string;
   // shared sync columns (see the Life Orbit blueprint)

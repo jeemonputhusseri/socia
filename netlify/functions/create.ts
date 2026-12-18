@@ -42,7 +42,7 @@ export default async (req: Request): Promise<Response> => {
 
 export const samplePackage = (b: CreateRequest): CreateResponse => {
   const pkg = ({ reel: sampleReel, image: sampleImage, carousel: sampleCarousel, story: sampleStory })[b.format];
-  return b.quote ? lockQuote(pkg, b.quote, b.quoteBy) : pkg;
+  return b.quote ? lockQuote(pkg, b.quote, b.quoteBy, b.captionOpen === 'lead') : pkg;
 };
 
 /** A background job's state, as the background function stored it. */
@@ -104,7 +104,7 @@ export async function writePackage(
     const checked = schema.safeParse(candidate);
     if (checked.success) {
       // My quote: the creator's line goes back in word for word, and only the rest is checked for clichés.
-      const pkg = brief.quote ? lockQuote(checked.data satisfies CreateResponse, brief.quote, brief.quoteBy) : (checked.data satisfies CreateResponse);
+      const pkg = brief.quote ? lockQuote(checked.data satisfies CreateResponse, brief.quote, brief.quoteBy, brief.captionOpen === 'lead') : (checked.data satisfies CreateResponse);
       const found = clichesIn(withoutQuote(writtenText(pkg), brief.quote));
       // One rewrite of clichéd lines, when there is time for it (the background job has minutes).
       if (!found.length || kept || left() < 45000) return pkg;
@@ -169,6 +169,18 @@ const STOCK_RULE =
   'Each is 2 to 4 plain words, nouns first, the way people search stock sites (e.g. "tea steam window", "white flowers breeze", "sunrise mist field"). ' +
   'Most specific first; the last one broader, as a fallback. No people. Never use words like cinematic, 4k, aesthetic, AI or vertical.';
 
+/** Where the quote sits in the caption: line 1, or line 2 after a lead line (the caption test). */
+export function captionOpening(b: CreateRequest): string[] {
+  if (b.captionOpen !== 'lead') return ["The caption's first line must equal hooks[0].line."];
+  return [
+    'CAPTION OPENING (a test): the caption does NOT start with the quote. Viewers already read the quote on the video, so the first line is a short LEAD LINE that gives them something new and makes them want to tap "more".',
+    '- The lead line: 15 to 50 characters, starts with a word, at most one emoji at its end. It says who this post is for or the moment it fits, in the page voice, e.g. "For everyone who had a long week ☕" or "This one is for the tired moms 🌸". Make it fit this quote and day; do not copy the examples.',
+    '- It is not the day greeting (that keeps its own line), not a question, not bait, and never asks people to send, share, save, tag or comment.',
+    '- Then a blank line, then the quote: exactly hooks[0].line, word for word. Then the rest of the caption as the template says.',
+    '- The cover card and hooks[0] stay the quote. Only the caption gets the lead line.',
+  ];
+}
+
 /** Per-post writing choices: who it is for, the caption style, and a Hindi line on festivals. */
 export function writingRules(b: CreateRequest): string[] {
   return [
@@ -188,7 +200,7 @@ export function writingRules(b: CreateRequest): string[] {
     ...(b.captionStyle === 'micro-story'
       ? ['CAPTION STYLE: instead of explaining the quote, the 1-2 sentences after it show a tiny real-feeling moment where the quote comes true, in two short lines. The moment must clearly belong to the quote, not just sit next to it. Still in the page voice.']
       : []),
-    ...(b.hindiLine ? ['HINDI LINE: add one short, simple line in Hindi (Devanagari) carrying the same wish, as its own paragraph right after the first line of the caption, and under the quote on the cover. Keep the first line in English.'] : []),
+    ...(b.hindiLine ? ['HINDI LINE: add one short, simple line in Hindi (Devanagari) carrying the same wish, as its own paragraph right after the quote in the caption, and under the quote on the cover. Keep the first line in English.'] : []),
   ];
 }
 
@@ -230,7 +242,7 @@ export function reelPrompt(b: CreateRequest): string {
     'Caption template (write the body only):',
     b.captionTemplate,
     'Do NOT add the sign-off lines or any hashtags; the app adds them.',
-    "The caption's first line must equal hooks[0].line.",
+    ...captionOpening(b),
     '',
     b.recentFirstLines.length ? `Do not repeat or closely echo these recent first lines:\n- ${b.recentFirstLines.join('\n- ')}` : '',
     b.insights?.length ? `What has beaten this page's usual lately (lean toward it, but never copy a past post):\n- ${b.insights.join('\n- ')}` : '',
@@ -273,7 +285,7 @@ function captionRules(b: CreateRequest): string[] {
     'Caption template (write the body only):',
     b.captionTemplate,
     'Do NOT add the sign-off lines or any hashtags; the app adds them.',
-    "The caption's first line must equal hooks[0].line.",
+    ...captionOpening(b),
     '',
     b.recentFirstLines.length ? `Do not repeat or closely echo these recent first lines:\n- ${b.recentFirstLines.join('\n- ')}` : '',
     b.insights?.length ? `What has beaten this page's usual lately (lean toward it, but never copy a past post):\n- ${b.insights.join('\n- ')}` : '',
@@ -293,8 +305,8 @@ export function quoteRules(b: CreateRequest): string[] {
   if (!b.quote) return [];
   return [
     `THE CREATOR'S OWN QUOTE (locked: use it exactly as written, never change, shorten, fix or translate it): "${b.quote}"${b.quoteBy ? ` (a quote by ${b.quoteBy})` : ''}.`,
-    `hooks[0].line is exactly this quote, and it is the caption's first line and the cover${b.format === 'image' ? ' text on the photo' : ' card'}. The hook length and formula rules do not apply to it. hooks[1] and hooks[2] are spare lines in the page's own words.`,
-    ...(b.quoteBy ? [`Credit: the caption's second line is exactly "~ ${b.quoteBy}", and the cover shows the same credit under the quote.`] : []),
+    `hooks[0].line is exactly this quote, and it is ${b.captionOpen === 'lead' ? 'the caption\'s line after the lead line' : 'the caption\'s first line'} and the cover${b.format === 'image' ? ' text on the photo' : ' card'}. The hook length and formula rules do not apply to it. hooks[1] and hooks[2] are spare lines in the page's own words.`,
+    ...(b.quoteBy ? [`Credit: the caption's line right after the quote is exactly "~ ${b.quoteBy}", and the cover shows the same credit under the quote.`] : []),
     'Build everything else around this quote: the caption body opens up its meaning in the page voice (never explain it like a teacher), and the visual is something the reader can see that carries its feeling.',
   ];
 }

@@ -186,6 +186,12 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
               <p className="m-0 text-xs text-muted">
                 Median views per post{c.ready ? ', and how that compares with your usual.' : '. Too few to tell yet: each side needs at least 5 posts in this period.'}
               </p>
+              {c.title === 'Caption opens with' && (
+                <p className="m-0 text-xs text-muted">
+                  This test is judged on shares. Shares per 100 reached:{' '}
+                  {c.groups.map((g) => `${g.label} ${g.sharesPer100 != null ? g.sharesPer100.toFixed(1) : '–'}`).join(' · ')}.
+                </p>
+              )}
             </>
           )}
         </Card>
