@@ -62,14 +62,6 @@ export default async (req?: Request): Promise<Response> => {
 
   // Does the Gemini model exist for this key? (Listing models is free; the key is never shown.)
   const key = process.env.GEMINI_API_KEY;
-  // TEMPORARY (remove after one check): reply drafts for made-up comments, no account data.
-  if (key && params.get('replytest') === 'sample') {
-    const { draftReplies } = await import('../lib/drafts');
-    const made = ['Needed this today 🙏', 'Good morning dear 🌸', 'Monday again 😩', 'So true. Life is hard sometimes', '❤️❤️❤️', 'I am going through a tough time. This helped', 'Beautiful words. My mother used to say this', 'Happy Friday to you too!'];
-    const items = made.map((text, n) => ({ id: String(n + 1), text, username: '', post: 'Happy Friday! Your coffee is hot and the weekend is almost here.' }));
-    const drafts = await draftReplies(key, 'Simple English. Warm, calm, a little playful. No long dashes.', items, [], 20000).catch((e) => [{ id: 'error', reply: (e as Error).message }]);
-    return new Response(JSON.stringify(drafts.map((d) => `${made[Number(d.id) - 1] ?? d.id} → ${d.reply}`), null, 1), { headers: { 'content-type': 'application/json' } });
-  }
   if (key && process.env.MOCK_AI !== '1') {
     if (probe) {
       const st = await modelStatus(key).catch(() => null);
