@@ -1,4 +1,4 @@
-import { isAskLine } from './settings';
+import { endLines, isAskLine } from './settings';
 import type { Settings } from './settings';
 import { SLOP_STRUCTURES, SLOP_TERMS } from './slop';
 import { clichesIn } from './cliches';
@@ -42,7 +42,7 @@ function lines(text: string): string[] {
 
 /** Sentences of the caption body: no sign-off lines, no hashtag line. */
 function bodySentences(text: string, settings: Settings): string[] {
-  const signOff = settings.signOff.map((s) => s.replace('{year}', '').trim().toLowerCase());
+  const signOff = endLines(settings, '').map((s) => s.trim().toLowerCase());
   const body = lines(text)
     .filter((l) => l && !l.startsWith('#') && !signOff.some((s) => s && l.toLowerCase().startsWith(s.slice(0, 12))))
     .join('\n');
@@ -142,10 +142,12 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
   });
 
   // Greeting
-  // Only lines that are not the ask or hashtags count ("say good morning to" in the ask is not a greeting)
+  // Only lines that are not the ask, the sign-off and follow line, or hashtags count ("say good morning
+  // to" in the ask, or "A new good morning here every day" in the follow line, is not a greeting).
+  const fixed = endLines(settings, ctx.year).map((l) => l.trim().toLowerCase());
   const greetingLines = nonEmpty
     .map((l) => l.toLowerCase())
-    .filter((l) => !l.startsWith('#') && !isAskLine(l, settings));
+    .filter((l) => !l.startsWith('#') && !isAskLine(l, settings) && !fixed.includes(l.trim()));
   const hasGreeting = settings.greetings.some((g) => greetingLines.some((l) => l.includes(g)));
   r.push({
     id: 'greeting',
@@ -185,13 +187,15 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
   });
 
   // Sign-off
-  const missing = settings.signOff
-    .map((s) => s.replace('{year}', String(ctx.year)))
-    .filter((s) => !text.includes(s));
+  // The sign-off must be there; the follow line (added 19 Dec 2026) only warns, so older drafts still pass.
+  const ends = endLines(settings, ctx.year);
+  const signLines = settings.signOff.map((l) => l.replace('{year}', String(ctx.year)));
+  const missing = ends.filter((s) => !text.includes(s));
+  const hardMissing = missing.filter((s) => signLines.includes(s));
   r.push({
     id: 'sign-off',
     label: 'Sign-off',
-    status: missing.length ? 'fail' : 'pass',
+    status: hardMissing.length ? 'fail' : missing.length ? 'warn' : 'pass',
     detail: missing.length ? `Missing: ${missing.join(' / ')}` : 'Complete.',
   });
 
@@ -277,7 +281,7 @@ const TERMS = SLOP_TERMS.map((t) => ({ ...t, rx: termRx(t.find) }));
 
 /** The caption body only: no ask line, no sign-off, no hashtags. */
 function bodyText(text: string, settings: Settings): string {
-  const signOff = settings.signOff.map((s) => s.replace('{year}', '').trim().toLowerCase());
+  const signOff = endLines(settings, '').map((s) => s.trim().toLowerCase());
   return lines(text)
     .filter((l) => {
       const low = l.toLowerCase();
@@ -306,8 +310,8 @@ export function summarise(results: CheckResult[]): { fails: number; warns: numbe
   };
 }
 
-/** Body from the AI + the fixed sign-off + the day's hashtags. */
+/** Body from the AI + the fixed sign-off and follow line + the day's hashtags. */
 export function composeCaption(body: string, settings: Settings, hashtags: string[], year: number): string {
-  const signOff = settings.signOff.map((s) => s.replace('{year}', String(year))).join('\n');
-  return `${body.trim()}\n\n${signOff}\n\n${hashtags.join(' ')}`;
+  // The sign-off, then the follow line (Settings), then the hashtags.
+  return `${body.trim()}\n\n${endLines(settings, year).join('\n')}\n\n${hashtags.join(' ')}`;
 }

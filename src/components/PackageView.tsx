@@ -282,7 +282,7 @@ function GreetingPicker({
   return (
     <div className="rounded-xl border border-line p-2.5 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold">Greeting · its own text, under the hook</span>
+        <span className="text-xs font-semibold">Greeting · under the hook, on screen from the first frame</span>
         {value && !editing && <CopyButton text={value} />}
       </div>
       {editing && onChange ? (
@@ -330,20 +330,22 @@ function GreetingPicker({
  */
 function VisualCard({ pkg, editing, edit }: { pkg: Exclude<CreateResponse, { kind: 'story' }>; editing?: boolean; edit: (change: (draft: any) => void) => void }) {
   const hasStock = pkg.pexels.length > 0;
-  const [mode, setMode] = useState<'ai' | 'real'>('ai');
-  const shown = editing || !hasStock ? 'ai' : mode;
+  // The film day's reel comes with a shot list for the phone, shown first.
+  const shots = pkg.kind === 'reel' ? (pkg.phoneShots ?? []) : [];
+  const [mode, setMode] = useState<'film' | 'ai' | 'real'>(shots.length ? 'film' : 'ai');
+  const shown = editing ? 'ai' : mode === 'real' && !hasStock ? 'ai' : mode === 'film' && !shots.length ? 'ai' : mode;
   const video = pkg.kind === 'reel';
+  const modes = [
+    ...(shots.length ? [['film', 'Film it'] as const] : []),
+    ['ai', video ? (shots.length ? 'AI prompt' : 'AI video prompt') : 'AI photo prompt'] as const,
+    ...(hasStock ? [['real', video ? 'Real footage' : 'Real photo'] as const] : []),
+  ];
   return (
     <Card>
       <CardHeader title={video ? 'The video' : pkg.kind === 'carousel' ? 'The photos' : 'The photo'} />
-      {hasStock && !editing && (
-        <div role="group" aria-label="Where the visual comes from" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
-          {(
-            [
-              ['ai', video ? 'AI video prompt' : 'AI photo prompt'],
-              ['real', video ? 'Real footage' : 'Real photo'],
-            ] as const
-          ).map(([m, label]) => (
+      {modes.length > 1 && !editing && (
+        <div role="group" aria-label="Where the visual comes from" className={`grid ${modes.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1 rounded-xl border border-line bg-ground p-1`}>
+          {modes.map(([m, label]) => (
             <button
               key={m}
               type="button"
@@ -357,7 +359,17 @@ function VisualCard({ pkg, editing, edit }: { pkg: Exclude<CreateResponse, { kin
         </div>
       )}
 
-      {shown === 'ai' ? (
+      {shown === 'film' ? (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-xs text-muted">Film day: shoot this one on your phone. Real footage is the most original thing you can post, and it needs no AI label.</p>
+          <ol className="m-0 pl-5 flex flex-col gap-1.5 text-[13px] leading-relaxed">
+            {shots.map((shot) => (
+              <li key={shot}>{shot}</li>
+            ))}
+          </ol>
+          <p className="m-0 text-xs text-muted">Vertical, 4K or 1080p, held still or resting on something. No people or hands in the frame. Trim to the best 7 to 10 seconds.</p>
+        </div>
+      ) : shown === 'ai' ? (
         <div className="flex flex-col gap-3">
           {pkg.kind === 'reel' && (
             <p className="m-0 text-xs text-muted">
@@ -464,7 +476,7 @@ function StockList({ terms, kind }: { terms: string[]; kind: StockKind }) {
 function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; remake: boolean }) {
   const steps = [
     'AI label, every time the video or photo is AI-made: in the last step in Instagram, open Advanced settings and turn on "Add AI label". Since 2 December 2026 Instagram limits the reach of realistic AI posts it finds without one; the label itself costs no reach. Real footage needs none.',
-    `No visible logo: if your AI ${kind === 'reel' ? 'video' : 'photo'} tool stamped a logo or watermark on it, crop it out before uploading. Instagram shows watermarked posts to fewer people.`,
+    `No logo or garbled letters in the ${kind === 'reel' ? 'clip' : 'photo'}: watch it once at full size. If a tool's logo or watermark shows, or there are letters that look like gibberish (on a mug, a sign, a book), don't use it: make a new one, or film it yourself. Don't crop or blur a logo out. Instagram shows these to fewer people.`,
     ...(kind === 'reel' ? [`Audio: search "${audio ?? 'soft piano morning'}", prefer a trending ↗ track, and mute the clip's own sound.`] : []),
     ...(kind === 'reel'
       ? [

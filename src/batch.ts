@@ -6,7 +6,7 @@ import { festivalOn } from './festivals';
 import { composeCaption } from './check';
 import { newId, upsertPost, type Post } from './db';
 import { shortLabel, yearOf } from './dates';
-import type { Settings } from './settings';
+import { SECOND_REMAKE_DAY, type Settings } from './settings';
 import type { DayPlan } from './week';
 import { markUsed } from './ideas';
 
@@ -59,7 +59,9 @@ export function batchJobs(
     if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg) || wrongFormat || draft) {
       const fest = festivalOn(day.date);
       // A replanned remake keeps its line (the bank skips lines a draft already uses).
-      const remakeOf = day.slot.format === 'reel' && isRemakeTheme(day.slot.theme) && !fest ? (draft && p?.remakeOf ? p.remakeOf : queue.shift()) : undefined;
+      // Sunday is a second remake day unless you gave it a line of your own.
+      const remakeDay = day.slot.format === 'reel' && !fest && (isRemakeTheme(day.slot.theme) || (day.weekday === SECOND_REMAKE_DAY && !p?.idea));
+      const remakeOf = remakeDay ? (draft && p?.remakeOf ? p.remakeOf : queue.shift()) : undefined;
       let idea = p?.idea ?? (fest ? `${fest.name} greeting: ${fest.idea}` : undefined);
       // A slot with nothing of its own (not a remake, festival or carousel) takes an idea from the bank.
       let ideaId: string | undefined;

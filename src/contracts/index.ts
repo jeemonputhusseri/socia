@@ -59,6 +59,8 @@ export const CreateRequest = z.object({
   quote: z.string().max(300).optional(),
   /** Who said it, when it is someone else's quote (shown under it). */
   quoteBy: z.string().max(80).optional(),
+  /** The film day (Friday): the reel is filmed on the creator's phone, so the package carries a shot list. */
+  filmIt: z.boolean().optional(),
 });
 export type CreateRequest = z.infer<typeof CreateRequest>;
 
@@ -76,6 +78,8 @@ export const ReelPackage = z.object({
   prompts: z.array(z.object({ clip: z.string(), prompt: z.string() })).min(1).max(4),
   negativePrompt: z.string(),
   pexels: z.array(z.string()).min(1).max(6),
+  /** On the film day: the shots to film on the phone, one per line, in order. */
+  phoneShots: z.array(z.string()).max(6).optional(),
   caption: z.string(),
   storyNote: z.string(),
 });

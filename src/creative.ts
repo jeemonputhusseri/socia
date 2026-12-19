@@ -13,11 +13,12 @@ const SEND_TO = ['your mom', 'your best friend', 'your sister', 'a friend who li
 
 /** Light and colour rotate; softness, slow camera and the empty upper third stay (the house look). */
 export const LIGHT_MOODS = [
-  'golden sunrise light, warm amber and honey tones',
-  'soft pink and peach dawn, pastel sky',
-  'cool misty blue morning, soft silver light',
-  'fresh green garden morning, dappled light through leaves',
-  'bright clear morning, white and soft cream tones',
+  // Richer than before (19 Dec 2026 study: covers had drifted to pale beige). Still five, so the feed varies.
+  'golden-hour sunrise, rich amber light and a deep blue sky',
+  'vivid pink and orange dawn sky, warm light on the subject',
+  'bright clear sunshine, saturated greens and a blue sky',
+  'warm low sun with long shadows and glowing highlights',
+  'deep blue early morning with warm sun breaking through',
 ];
 
 /** Cover greetings: "Good morning!" stays the most common (it is on 18 of the 19 top reels). The app

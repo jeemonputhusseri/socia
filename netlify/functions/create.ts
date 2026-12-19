@@ -227,6 +227,18 @@ export function systemPrompt(b: CreateRequest): string {
   ].join('\n');
 }
 
+/** The film day: real footage from the creator's own phone, which Instagram treats as original. */
+export function filmRules(b: CreateRequest): string[] {
+  if (!b.filmIt) return [];
+  return [
+    'FILM IT YOURSELF: this reel is filmed on the creator\'s own phone, not generated. Write "phoneShots": 3 to 5 shots, one per line, in the order to film them.',
+    '- Each shot says what to point the phone at, where, and how: held still or resting on something, or one slow move. 3 to 5 seconds each, vertical.',
+    '- Real, easy places on an ordinary Indian morning: a balcony or terrace, a garden or park, plants at home, a flower stall, a quiet street or the sky at sunrise. Keep the SUBJECT and the light above when they can be filmed; otherwise the closest thing that can.',
+    '- No people, no faces, no hands, no screens or signs with writing. Film when the light is low and warm, between 6 and 7:30am.',
+    '- The shotPlan clips describe these same shots. Keep the video prompts too, as a fallback.',
+  ];
+}
+
 export function reelPrompt(b: CreateRequest): string {
   return [
     `Write one reel package for ${b.weekday} ${b.date} at ${b.time} IST.`,
@@ -253,6 +265,7 @@ export function reelPrompt(b: CreateRequest): string {
     '',
     'Video: the creator adds all text, so every video prompt must produce a text-free clip with no people and no hands.',
     ...visualRules(b),
+    ...filmRules(b),
     `Video prompt template: ${b.promptTemplate}`,
     `Negative prompt to return: ${b.negativePrompt}`,
     '',
@@ -264,6 +277,7 @@ export function reelPrompt(b: CreateRequest): string {
     ' "prompts":[{"clip":"A","prompt":"full video generator prompt from the template"}],',
     ' "negativePrompt":"...",',
     ' "pexels":["4 or 5 stock search terms for real footage, see STOCK SEARCH"],',
+    ...(b.filmIt ? [' "phoneShots":["3 to 5 shots to film on the phone, see FILM IT YOURSELF"],'] : []),
     ' "caption":"body only, blank lines between parts",',
     ' "storyNote":"one line on how to reshare it to Stories"}',
   ]

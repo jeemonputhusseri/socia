@@ -9,6 +9,35 @@ export type DayKey = 'mon' | 'wed' | 'fri' | 'sat' | 'sun';
 export const OLD_CAPTION_BODY = '{1-2 short sentences that add one picture or feeling. Plain words. Vary sentence length.}';
 export const CAPTION_BODY = "{1-2 short sentences that carry on the quote's own thought: pick up its picture or feeling and take it one step further for the reader. Plain words. Vary sentence length.}";
 
+/** Pieces of the video prompt template that changed on 19 Dec 2026 (richer colour, room for bold white text);
+ *  saved templates get them once (App's settings update 12). */
+export const OLD_PROMPT_LIGHT = 'Soft morning light: {light and colour for this post}.';
+export const PROMPT_LIGHT = 'Morning light: {light and colour for this post}.';
+export const OLD_PROMPT_COLOUR = 'Shallow depth of field, cinematic, natural colours.';
+export const PROMPT_COLOUR = 'One clear subject, shallow depth of field, cinematic, rich colour and strong contrast.';
+export const OLD_PROMPT_TEXT_SPACE = 'The upper third of the frame is soft, out-of-focus light with empty space.';
+export const PROMPT_TEXT_SPACE = 'The upper third of the frame is simple and uncluttered (sky or a soft background, not bright white), with room for white text.';
+
+/** The line under every caption that tells a new viewer why to follow (19 Dec 2026 study: follows per
+ *  1,000 new viewers had halved). Not an ask to share or tag. */
+export const FOLLOW_LINE = 'A new good morning here every day at 7 ☀️';
+
+/** More proven winners for the remake bank (19 Dec 2026, the most-shared reels not in it yet, in
+ *  simple English). Two remake days a week would use up the first eight in a month. */
+export const MORE_REMAKES: { line: string; proof: string }[] = [
+  { line: 'Let the warm morning sun fill your heart with joy.', proof: '10,842 shares' },
+  { line: 'You rise bright today because you stayed strong yesterday.', proof: '7,789 shares' },
+  { line: 'Every sunrise is a new chance to grow, glow and smile.', proof: '4,432 shares' },
+  { line: 'Start your day with a happy heart. It is the best thing you can wear.', proof: '2,912 shares' },
+  { line: 'No matter how long the night feels, morning will come.', proof: '2,764 shares' },
+  { line: 'Find people who feel like sunlight.', proof: '2,730 shares' },
+  { line: 'Life has a way of replacing what is lost with something better.', proof: '2,487 shares' },
+  { line: 'Chase what makes you happy, not what stresses you out.', proof: '2,068 shares' },
+];
+
+/** Sunday is a second remake day when you haven't written your own line for it. */
+export const SECOND_REMAKE_DAY = 0;
+
 export interface Slot {
   weekday: number; // 0 = Sunday ... 6 = Saturday
   time: string; // HH:MM, IST
@@ -22,6 +51,10 @@ export interface Settings {
   voice: string;
   captionTemplate: string;
   signOff: string[]; // "{year}" is replaced with the post's year
+  /** One line under the sign-off on every caption; '' for none. Unset means FOLLOW_LINE. */
+  followLine?: string;
+  /** The weekday whose reel is filmed on the phone (real footage, no AI); -1 for none. Unset means Friday. */
+  filmDay?: number;
   oldLine: string;
   hashtagSets: Record<DayKey | 'hard', string[]>;
   slots: Slot[];
@@ -102,6 +135,8 @@ export const defaultSettings: Settings = {
   ].join('\n'),
   // One line: the handle repeats itself, and the © line put a personal name on a faceless page.
   signOff: ['Find beauty in the little things 🌸'],
+  followLine: FOLLOW_LINE,
+  filmDay: 5,
   oldLine: 'we remind you to appreciate life',
   hashtagSets: {
     mon: ['#goodmorning', '#morningcoffee', '#mondaymotivation', '#newbeginnings', '#lifeisbeautiful'],
@@ -149,7 +184,7 @@ export const defaultSettings: Settings = {
   bannedEmoji: ['✨', '🔥', '🚀', '💡', '🎯'],
   stockPhrases: ['delve', 'tapestry', 'embark', 'testament to', 'in today\'s fast-paced', 'unlock', 'elevate', 'game-changer', 'real ones', 'hits different', 'navigate the'],
   promptTemplate:
-    'Vertical 9:16 video, 8 seconds. {Subject} {setting}, early morning. Soft morning light: {light and colour for this post}. {One gentle motion}. Very slow, smooth camera {push-in / drift}. Calm, peaceful, warm {weekday} morning mood. Shallow depth of field, cinematic, natural colours. The upper third of the frame is soft, out-of-focus light with empty space. No people, no hands, no text, no letters, no logos, no watermark.',
+    'Vertical 9:16 video, 8 seconds. {Subject} {setting}, early morning. ' + PROMPT_LIGHT + ' {One gentle motion}. Very slow, smooth camera {push-in / drift}. Calm, peaceful, warm {weekday} morning mood. ' + PROMPT_COLOUR + ' ' + PROMPT_TEXT_SPACE + ' No people, no hands, no text, no letters, no logos, no watermark.',
   negativePrompt:
     'text, words, letters, captions, subtitles, logo, watermark, signature, people, hands, faces, fast motion, shaky camera, oversaturated, cartoon',
   limits: { firstLineMin: 40, firstLineMax: 80, emojiMin: 2, emojiMax: 6, variationMin: 0.55 },
@@ -168,6 +203,7 @@ export const defaultSettings: Settings = {
     { line: "Little by little, day by day, what's meant for you will find its way.", proof: '8,317 shares' },
     { line: 'Keep smiling, and one day life will get tired of upsetting you.', proof: '5,926 shares' },
     { line: 'Fill your cup with what makes you happy.', proof: '6,051 shares' },
+    ...MORE_REMAKES,
   ],
 };
 
@@ -199,3 +235,12 @@ export function isAskLine(line: string, s: Settings): boolean {
   const low = line.trim().toLowerCase();
   return s.askPhrases.some((p) => low.includes(p)) || (/^for (anyone|someone|everyone|the |your |a )/.test(low) && low.length <= 90);
 }
+
+/** The lines added under every caption: the sign-off, then the follow line. */
+export function endLines(s: Settings, year: number | string = new Date().getFullYear()): string[] {
+  const follow = s.followLine ?? FOLLOW_LINE;
+  return [...s.signOff.map((l) => l.replace('{year}', String(year))), ...(follow.trim() ? [follow.trim()] : [])];
+}
+
+/** The weekday filmed on the phone (Friday unless changed; -1 turns it off). */
+export const filmDayOf = (s: Settings) => s.filmDay ?? 5;

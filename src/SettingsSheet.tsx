@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellOff, ChevronDown, LogOut, RefreshCw, X } from 'lucide-react';
 import { disablePush, enablePush, pushState, sendTest, type PushState } from './push';
-import { defaultSettings } from './settings';
+import { defaultSettings, filmDayOf, FOLLOW_LINE } from './settings';
 import { getTheme, setTheme, type ThemeChoice } from './theme';
 import { Badge, Button, Card, CardHeader } from './ui';
 import { canCallServer } from './api';
@@ -424,6 +424,21 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
               />
             </div>
           ))}
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            Film day: this reel comes with a shot list to film on your phone, instead of an AI video
+            <select
+              className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm text-ink"
+              value={filmDayOf(draft)}
+              onChange={(e) => setDraft({ ...draft, filmDay: Number(e.target.value) })}
+            >
+              <option value={-1}>Off</option>
+              {draft.slots.map((s) => (
+                <option key={s.weekday} value={s.weekday}>
+                  {WEEKDAYS[s.weekday]}
+                </option>
+              ))}
+            </select>
+          </label>
         </Card>
 
         <Card>
@@ -552,6 +567,14 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
       <label className="flex flex-col gap-1 text-xs text-muted">
         Sign-off (one line each, added under every caption; {'{year}'} becomes the year)
         <LinesArea rows={2} initial={draft.signOff.join('\n')} onLines={(signOff) => setDraft({ ...draft, signOff })} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted">
+        Follow line, under the sign-off on every caption. It tells a new viewer why to follow. Leave it empty for none.
+        <input
+          value={draft.followLine ?? FOLLOW_LINE}
+          onChange={(e) => setDraft({ ...draft, followLine: e.target.value })}
+          className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm text-ink"
+        />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
         Remake bank, in order (one per line: the line | why it won)

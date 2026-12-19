@@ -1,6 +1,6 @@
 import type { Post } from './db';
 import type { Settings, Slot } from './settings';
-import { addDays, daysBetween, hourIST, todayIST, weekdayOf } from './dates';
+import { addDays, daysBetween, hourIST, todayIST, WEEKDAYS, weekdayOf } from './dates';
 
 export interface DayPlan {
   date: string;
@@ -85,6 +85,8 @@ export function weekWarnings(week: DayPlan[], allPosts: Post[], now: Date = new 
   // The playbook's biggest finding: three posting gaps caused most of the decline. Never more than 2 days.
   if (week.some((d) => d.date === today)) out.push(...gapWarnings(allPosts, today));
 
+  out.push(...timeWarnings(week));
+
   // Carousels did 0.28x on this page: one test a month at most.
   for (const month of new Set(week.map((d) => d.date.slice(0, 7)))) {
     const n = carouselsInMonth(allPosts, month).length;
@@ -122,5 +124,32 @@ export function gapWarnings(posts: Post[], today: string): string[] {
   const next3 = [today, addDays(today, 1), addDays(today, 2)];
   const somethingPlanned = next3.some((d) => posts.some((p) => isFeed(p) && p.date === d && (p.status === 'ready' || p.status === 'posted' || !!p.pkg)));
   if (!somethingPlanned) out.push('Nothing is written for the next 3 days. Use Plan my week, or write one now.');
+  return out;
+}
+
+/** The posting window around the 7am slot. Since 23 Nov 2026, reels that went out on time had a median
+ *  of 3,851 views and the ones posted late or early 2,167 (19 Dec 2026 study). */
+export const ON_TIME = { from: '06:30', to: '07:15' } as const;
+export const onTime = (time: string) => time >= ON_TIME.from && time <= ON_TIME.to;
+
+const clock = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+};
+
+/** Pure: warnings about posting times this week: a slot set outside the window, posts that went out
+ *  outside it. (Socia learns a post is out at the next pull, so it can't warn on the morning itself.) */
+export function timeWarnings(week: DayPlan[]): string[] {
+  const out: string[] = [];
+  const day = (d: DayPlan) => WEEKDAYS[d.weekday];
+  const offSlots = week.filter((d) => d.slot && !onTime(d.slot.time));
+  if (offSlots.length) {
+    out.push(`${offSlots.map((d) => `${day(d)} is set for ${clock(d.slot!.time)}`).join(', ')}. Posts between 6:30 and 7:15am got about 1.8x the views.`);
+  }
+  const late = week.filter((d) => d.post?.status === 'posted' && d.post.igId && !onTime(d.post.time));
+  if (late.length) {
+    const list = late.map((d) => `${day(d).slice(0, 3)} ${clock(d.post!.time)}`).join(', ');
+    out.push(`${late.length === 1 ? '1 post' : `${late.length} posts`} this week went out outside 6:30 to 7:15am (${list}). On-time reels got 3,851 median views, the others 2,167. Schedule them in Instagram the night before.`);
+  }
   return out;
 }

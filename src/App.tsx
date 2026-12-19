@@ -24,7 +24,8 @@ import { famousQuoteIdeas, RETIRED_QUOTES, SEARCH_WORDS, TOP_ENGAGE_PAGES } from
 import { mergeIdeas } from './ideas';
 import { viralThemeIdeas } from './viralBank';
 import { myIdeas } from './myIdeas';
-import { CAPTION_BODY, OLD_CAPTION_BODY } from './settings';
+import { CAPTION_BODY, MORE_REMAKES, OLD_CAPTION_BODY, OLD_PROMPT_COLOUR, OLD_PROMPT_LIGHT, OLD_PROMPT_TEXT_SPACE, PROMPT_COLOUR, PROMPT_LIGHT, PROMPT_TEXT_SPACE } from './settings';
+import { OLD_SCENE_KEYS, SCENE_BANK } from './scenes';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -91,11 +92,22 @@ export default function App() {
   // 9: two happy Friday lines picked in chat (17 Dec).
   // 10: 17 more happy, fun lines for every posting day (17 Dec).
   // 11: the caption's second paragraph carries on the quote's thought (19 Dec).
+  // 12: the deep study (19 Dec): richer colour in the video prompt, and the new scene bank (fewer
+  //     cups and windows, more sky) unless the bank was edited.
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 11) return;
-    const next = { ...settings, settingsVersion: 11 };
-    next.promptTemplate = next.promptTemplate.replace('Soft golden sunlight {light detail}.', 'Soft morning light: {light and colour for this post}.');
+    if (!settings || v >= 12) return;
+    const next = { ...settings, settingsVersion: 12 };
+    next.promptTemplate = next.promptTemplate
+      .replace('Soft golden sunlight {light detail}.', OLD_PROMPT_LIGHT)
+      .replace(OLD_PROMPT_LIGHT, PROMPT_LIGHT)
+      .replace(OLD_PROMPT_COLOUR, PROMPT_COLOUR)
+      .replace(OLD_PROMPT_TEXT_SPACE, PROMPT_TEXT_SPACE);
+    if (v < 12 && (next.sceneBank ?? []).every((s) => OLD_SCENE_KEYS.includes(s.key))) next.sceneBank = SCENE_BANK;
+    if (v < 12) {
+      const have = new Set((next.remakeBank ?? []).map((r) => r.line.trim().toLowerCase()));
+      next.remakeBank = [...(next.remakeBank ?? []), ...MORE_REMAKES.filter((r) => !have.has(r.line.toLowerCase()))];
+    }
     if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
     if (v < 6) {
       next.searchWords = [...new Set([...next.searchWords, ...SEARCH_WORDS])];

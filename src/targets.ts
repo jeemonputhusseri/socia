@@ -33,6 +33,8 @@ export function playbookTargets(
   replyRate?: number | null,
   /** Share of followers reached in the last 28 days (0–100), from /api/stats; undefined leaves the row out. */
   reached?: number | null,
+  /** Follows per 1,000 new people reached over the last 4 full weeks (growthSummary); undefined leaves the row out. */
+  followsPer1000?: number | null,
 ): Target[] {
   const feed = posts.filter((p) => !p.deleted_at && p.format !== 'story');
   const last = (days: number) => feed.filter((p) => p.date > addDays(today, -days) && p.date <= today);
@@ -63,6 +65,21 @@ export function playbookTargets(
       week4Text: '10%',
       week12Text: '20%',
       note: reached == null ? 'Shows after the next pull' : 'Saw a post or story in 28 days',
+    });
+  }
+  if (followsPer1000 !== undefined) {
+    // The number that decides whether the plan works (19 Dec 2026 study): about 150 people leave a
+    // week, and 8.4 follows per 1,000 new viewers doesn't replace them; 16 did in Oct-Nov.
+    rows.push({
+      label: 'Follows per 1,000 new reached',
+      baseline: '8.4',
+      actual: followsPer1000,
+      shown: followsPer1000 != null ? followsPer1000.toFixed(1) : '–',
+      week4: 12,
+      week12: 16,
+      week4Text: '12',
+      week12Text: '16',
+      note: followsPer1000 == null ? 'Shows after the next pull' : 'Last 4 full weeks',
     });
   }
   if (replyRate !== undefined) {

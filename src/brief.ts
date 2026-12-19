@@ -1,6 +1,6 @@
 import type { CreateRequest } from './contracts';
 import type { Post } from './db';
-import type { DayKey, Settings, Slot } from './settings';
+import { endLines, filmDayOf, SECOND_REMAKE_DAY, type DayKey, type Settings, type Slot } from './settings';
 import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
 import { winningInsights } from './analytics';
 import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './week';
@@ -41,6 +41,14 @@ export function planSlot(date: string, settings: Settings): PlanSlot | undefined
 
 /** Slots whose theme is a remake take the next line from the remake bank. */
 export const isRemakeTheme = (theme: string | undefined) => /remake/i.test(theme ?? '');
+
+/** A remake day: the remake slot (Wednesday), or Sunday when you haven't planned a line of your own.
+ *  Remakes got 34 shares per 1,000 views against 22 for new lines (19 Dec 2026 study). */
+export function isRemakeDay(date: string, settings: Settings, ownLine = false): boolean {
+  const slot = planSlot(date, settings);
+  if (!slot || slot.format !== 'reel' || festivalOn(date)) return false;
+  return isRemakeTheme(slot.theme) || (weekdayOf(date) === SECOND_REMAKE_DAY && !ownLine);
+}
 
 /** Remake-bank lines no post has used yet, in the bank's order. */
 export function nextRemakes(posts: Post[], settings: Settings, n = 8): Settings['remakeBank'] {
@@ -135,10 +143,10 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     hindiLine: !!fest && format !== 'story',
     voice: settings.voice,
     captionTemplate: settings.captionTemplate,
-    signOff: settings.signOff,
+    signOff: endLines(settings, '{year}'),
     avoid: [...settings.bannedEmoji, ...settings.stockPhrases],
     recentFirstLines: [...recent, ...extraFirstLines].slice(-30),
-    scene: format === 'story' ? undefined : fest ? fest.idea : pickScene(slot?.theme ?? '', looks, date, extraScenes, settings.sceneBank?.length ? settings.sceneBank : undefined),
+    scene: format === 'story' ? undefined : fest ? fest.idea : pickScene(slot?.theme ?? '', looks, date, extraScenes, settings.sceneBank?.length ? settings.sceneBank : undefined, recentLooks(posts, date, 6, true)),
     recentLooks: [...extraScenes, ...looks].slice(0, 20),
     insights: winningInsights(posts, todayIST()),
     promptTemplate: settings.promptTemplate,
@@ -153,8 +161,10 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     // Fresh content: one message from a long rotation (your idea, a remake or a festival leads
     // instead), and the words recent captions lean on, rested for this post.
     angle: idea || remakeOf || fest || q ? undefined : angleFor(date),
-    restWords: overusedWords(posts, date, settings.searchWords, settings.signOff),
+    restWords: overusedWords(posts, date, settings.searchWords, endLines(settings, '{year}')),
     quote: q,
     quoteBy: q && quoteBy?.trim() ? quoteBy.trim() : undefined,
+    // One reel a week is filmed on the phone (Friday): real footage reads as original.
+    filmIt: format === 'reel' && !fest && weekdayOf(date) === filmDayOf(settings) ? true : undefined,
   };
 }

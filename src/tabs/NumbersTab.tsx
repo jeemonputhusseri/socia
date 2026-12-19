@@ -128,6 +128,7 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
         account={stats?.account ?? []}
         today={today}
         reached={stats?.growth ? followersReachedPct(stats.growth, ov.followers) : stats ? null : undefined}
+        followsPer1000={stats?.growth ? (growthSummary(growthRows(stats.growth))?.per1000 ?? null) : stats ? null : undefined}
       />
 
       <Card>
@@ -209,10 +210,10 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
 }
 
 /** The playbook's targets: where you are now against the 4-week and 12-week marks. */
-function TargetsCard({ posts, account, today, reached }: { posts: Post[]; account: { day: string; followers: number | null }[]; today: string; reached?: number | null }) {
+function TargetsCard({ posts, account, today, reached, followsPer1000 }: { posts: Post[]; account: { day: string; followers: number | null }[]; today: string; reached?: number | null; followsPer1000?: number | null }) {
   const comments = useComments().data;
   // The reply-rate row appears once the token can read comments.
-  const rows = playbookTargets(posts, account, today, comments?.ok ? replyRate(comments) : undefined, reached);
+  const rows = playbookTargets(posts, account, today, comments?.ok ? replyRate(comments) : undefined, reached, followsPer1000);
   const week = weeksIn(today);
   return (
     <Card>

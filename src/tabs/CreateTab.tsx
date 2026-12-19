@@ -6,7 +6,7 @@ import { createPackage, rateQuoteWithGemini, reviewPackage } from '../api';
 import { QuoteBox } from '../components/QuoteBox';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { applyFix } from '../reviewApply';
-import { buildRequest, hasCaption, hashtagsFor, isRemakeTheme, nextAsk, nextRemakes, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
+import { buildRequest, hasCaption, hashtagsFor, isRemakeDay, nextAsk, nextRemakes, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
 import { festivalOn } from '../festivals';
 import { carouselsInMonth } from '../week';
 import { checkCaption, composeCaption, summarise } from '../check';
@@ -47,8 +47,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     return out;
   }, [today, settings]);
 
-  // Remake days take the next unused line from the remake bank (not on a festival).
-  const defaultRemake = (d: string) => (isRemakeTheme(planSlot(d, settings)?.theme) && !festivalOn(d) ? nextRemakes(live, settings, 1)[0]?.line ?? '' : '');
+  // Remake days (Wednesday, and Sunday without a line of your own) take the next unused remake-bank line.
+  const defaultRemake = (d: string) => (isRemakeDay(d, settings, !!feedPost(d)?.idea) ? nextRemakes(live, settings, 1)[0]?.line ?? '' : '');
 
   const feedPost = (d: string) => live.find((x) => x.date === d && x.format !== 'story');
   const firstOpen = upcoming.find((u) => {

@@ -17,12 +17,23 @@ Good morning. Wishing you a calm, unhurried Saturday ☕
 For anyone who needs a gentle start today 🌸
 
 Find beauty in the little things 🌸
+A new good morning here every day at 7 ☀️
 @life.is.beautiful_._
 © Jeemon Puthusseri | life.is.beautiful_._ 2026
 
 #goodmorning #weekendvibes #riseandshine #morningcoffee #lifeisbeautiful`;
 
 const byId = (text: string, c = ctx) => Object.fromEntries(checkCaption(text, c, defaultSettings).map((r) => [r.id, r]));
+
+describe('follow line', () => {
+  it('goes under the sign-off on every caption, and only warns when an older caption lacks it', () => {
+    const caption = composeCaption('Body.', defaultSettings, SAT_SET, 2026);
+    expect(caption).toContain('Find beauty in the little things 🌸\nA new good morning here every day at 7 ☀️\n\n#goodmorning');
+    expect(composeCaption('Body.', { ...defaultSettings, followLine: '' }, SAT_SET, 2026)).not.toContain('every day at 7');
+    expect(byId(saturday.replace('A new good morning here every day at 7 ☀️\n', ''))['sign-off'].status).toBe('warn');
+    expect(byId(saturday.replace('Find beauty in the little things 🌸\n', ''))['sign-off'].status).toBe('fail');
+  });
+});
 
 describe('checkCaption', () => {
   it('passes the real Saturday caption with no fails or warnings', () => {

@@ -28,10 +28,21 @@ describe('remake bank (playbook: one proven winner a week, as a Trial reel)', ()
     expect(nextRemakes(used, defaultSettings, 1)[0].line).toBe(bank[1].line);
   });
 
-  it("Plan my week gives Wednesday's remake slot the next line, and nothing else", () => {
+  it("Plan my week gives Wednesday's remake slot the next line, and Sunday the one after", () => {
     const week = buildWeek('2026-11-30', defaultSettings, []);
     const jobs = batchJobs(week, '2026-11-30', 'send', false, [bank[1].line, bank[2].line]);
-    expect(jobs.filter((j) => j.remakeOf).map((j) => [j.date, j.remakeOf])).toEqual([['2026-12-02', bank[1].line]]);
+    expect(jobs.filter((j) => j.remakeOf).map((j) => [j.date, j.remakeOf])).toEqual([
+      ['2026-12-02', bank[1].line],
+      ['2026-12-06', bank[2].line],
+    ]);
+  });
+
+  it('keeps Sunday a new line when you gave it one of your own', () => {
+    const own = post({ date: '2026-12-06', status: 'idea', idea: 'My own Sunday line' });
+    const week = buildWeek('2026-11-30', defaultSettings, [own]);
+    const jobs = batchJobs(week, '2026-11-30', 'send', false, [bank[1].line, bank[2].line]);
+    expect(jobs.filter((j) => j.remakeOf).map((j) => j.date)).toEqual(['2026-12-02']);
+    expect(jobs.find((j) => j.date === '2026-12-06')).toMatchObject({ idea: 'My own Sunday line' });
   });
 
   it('the request carries the remake line to Gemini', () => {
@@ -166,6 +177,39 @@ describe('visual variety', () => {
     for (const d of ['2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-09']) picked.push(pickScene('Calm slow morning', [], d, picked));
     expect(new Set(picked).size).toBe(picked.length);
   });
+  it('allows one cup-or-window scene a week and sends other days outdoors', async () => {
+    const { pickScene, isCupOrWindow, isOutdoor, SCENE_BANK } = await import('./scenes');
+    // Coffee Monday gets its cup when the week has none yet...
+    expect(isCupOrWindow(pickScene('Coffee and a new week', [], '2026-12-21'))).toBe(true);
+    // ...but not when one is already within the week: then it goes outdoors.
+    const cupMonday = pickScene('Coffee and a new week', [], '2026-12-21', [], SCENE_BANK, ['a steaming cup of coffee on a wooden windowsill']);
+    expect(isOutdoor(cupMonday)).toBe(true);
+    // Any theme without a subject of its own goes outdoors, for a whole Plan my week run.
+    const picked: string[] = [];
+    for (const d of ['2026-12-23', '2026-12-25', '2026-12-26']) picked.push(pickScene('Calm slow morning', [], d, picked));
+    expect(picked.every(isOutdoor)).toBe(true);
+    // Flower days don't pick the rose by a window when a cup is already in the week.
+    const flowers = pickScene('Smile and flowers', [], '2026-12-27', ['a cup of chai on a balcony']);
+    expect(isCupOrWindow(flowers)).toBe(false);
+    // The bank leans outdoors: at least three in four scenes.
+    expect(SCENE_BANK.filter((s) => isOutdoor(s.scene)).length / SCENE_BANK.length).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it('asks for a phone shot list on the film day only', async () => {
+    const { buildRequest } = await import('./brief');
+    const { defaultSettings } = await import('./settings');
+    const sat = buildRequest({ format: 'reel', date: '2026-12-26', settings: defaultSettings, posts: [], ask: 'send' });
+    // Christmas and New Year fall on Fridays: festival reels keep the AI video.
+    expect(buildRequest({ format: 'reel', date: '2026-12-25', settings: defaultSettings, posts: [], ask: 'send' }).filmIt).toBeUndefined();
+    const plainFri = buildRequest({ format: 'reel', date: '2027-01-08', settings: defaultSettings, posts: [], ask: 'send' });
+    expect(sat.filmIt).toBeUndefined();
+    expect(plainFri.filmIt).toBe(true);
+    expect(buildRequest({ format: 'reel', date: '2027-01-08', settings: { ...defaultSettings, filmDay: -1 }, posts: [], ask: 'send' }).filmIt).toBeUndefined();
+    const { filmRules } = await import('../netlify/functions/create');
+    expect(filmRules(plainFri).join(' ')).toMatch(/phoneShots/);
+    expect(filmRules(sat)).toEqual([]);
+  });
+
   it('sends the subject and recent visuals with every feed request', async () => {
     const { buildRequest } = await import('./brief');
     const { defaultSettings } = await import('./settings');
@@ -276,5 +320,29 @@ describe('idea bank', () => {
     expect(used.map((j) => j.ideaId)).toEqual(['i1', 'i2', 'i3']);
     expect(used.every((j) => !j.remakeOf && j.format !== 'carousel')).toBe(true);
     expect(jobs.find((j) => j.date === '2026-12-02')?.remakeOf).toBe('A remake line');
+  });
+});
+
+describe('posting time (19 Dec 2026 study: on-time reels got 3,851 median views, late ones 2,167)', () => {
+  it('warns about posts that went out outside 6:30 to 7:15am, and about slots set outside it', async () => {
+    const { timeWarnings } = await import('./week');
+    const { defaultSettings } = await import('./settings');
+    const late = post({ date: '2026-12-21', status: 'posted', igId: '1', time: '08:40' });
+    const fine = post({ date: '2026-12-23', status: 'posted', igId: '2', time: '07:02' });
+    expect(timeWarnings(buildWeek('2026-12-21', defaultSettings, [late, fine]))).toEqual([
+      '1 post this week went out outside 6:30 to 7:15am (Mon 8:40am). On-time reels got 3,851 median views, the others 2,167. Schedule them in Instagram the night before.',
+    ]);
+    expect(timeWarnings(buildWeek('2026-12-21', defaultSettings, [fine]))).toEqual([]);
+    const evening = { ...defaultSettings, slots: defaultSettings.slots.map((s) => (s.weekday === 6 ? { ...s, time: '19:30' } : s)) };
+    expect(timeWarnings(buildWeek('2026-12-21', evening, []))[0]).toMatch(/^Saturday is set for 7:30pm/);
+  });
+});
+
+describe('follows per 1,000 target', () => {
+  it('is a playbook row once the growth numbers are in', async () => {
+    const { playbookTargets } = await import('./targets');
+    const row = playbookTargets([], [], '2026-12-19', undefined, undefined, 8.43).find((r) => r.label === 'Follows per 1,000 new reached');
+    expect(row).toMatchObject({ shown: '8.4', week4: 12, week12: 16 });
+    expect(playbookTargets([], [], '2026-12-19').some((r) => r.label.startsWith('Follows per'))).toBe(false);
   });
 });
