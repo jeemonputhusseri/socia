@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { dueLabel, openTodos, STUDY_TODOS, withTodos } from './todos';
+
+describe('to do list', () => {
+  it('seeds the study jobs once and keeps what is already there', () => {
+    const once = withTodos(undefined);
+    expect(once).toHaveLength(STUDY_TODOS.length);
+    const ticked = once.map((t) => (t.id === 'study-bio' ? { ...t, doneAt: '2026-12-19T10:00:00Z' } : t));
+    const twice = withTodos([...ticked, { id: 'own-1', text: 'Mine' }]);
+    expect(twice).toHaveLength(STUDY_TODOS.length + 1);
+    expect(twice.find((t) => t.id === 'study-bio')?.doneAt).toBe('2026-12-19T10:00:00Z');
+  });
+
+  it('lists open jobs soonest first, undated last, and leaves out done and removed ones', () => {
+    const list = [
+      { id: 'a', text: 'no date' },
+      { id: 'b', text: 'later', due: '2027-01-20' },
+      { id: 'c', text: 'soon', due: '2026-12-20' },
+      { id: 'd', text: 'done', due: '2026-12-19', doneAt: 'x' },
+      { id: 'e', text: 'removed', deletedAt: 'x' },
+    ];
+    expect(openTodos(list).map((t) => t.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('says when each is due', () => {
+    expect(dueLabel('2026-12-19', '2026-12-19')).toEqual({ text: 'Today', late: false });
+    expect(dueLabel('2026-12-20', '2026-12-19')).toEqual({ text: 'Tomorrow', late: false });
+    expect(dueLabel('2027-01-20', '2026-12-19')).toEqual({ text: 'By Wed 20 Jan', late: false });
+    expect(dueLabel('2026-12-17', '2026-12-19')).toEqual({ text: '2 days late', late: true });
+    expect(dueLabel(undefined, '2026-12-19')).toBeNull();
+  });
+
+  it('keeps the copy texts to the voice rules: no long dashes', () => {
+    for (const t of STUDY_TODOS) expect(`${t.text} ${t.detail ?? ''} ${t.copy ?? ''}`).not.toMatch(/[—–]/);
+  });
+});

@@ -1,5 +1,6 @@
 import { SCENE_BANK, type Scene } from './scenes';
 import type { Idea } from './ideas';
+import type { Todo } from './todos';
 /** Default Settings, imported from ~/.claude/instagram/voice.md and plan.md (Nov 2026).
  *  Everything here is editable in the app; this is only the first-run seed. */
 
@@ -69,6 +70,8 @@ export interface Settings {
   ideas?: Idea[];
   /** One-time profile jobs ticked off on Plan. */
   profileSetup?: { pinned: boolean; highlight: boolean };
+  /** Your own jobs outside Socia, ticked off on Plan (todos.ts). */
+  todos?: Todo[];
   /** The month (YYYY-MM) Instagram's Account status was last checked. */
   accountCheck?: string;
   /** Subjects the visuals rotate through (the house look stays the same). */

@@ -14,6 +14,7 @@ import { ReviewCard } from '../components/ReviewCard';
 import { recapDue, reviewDue } from '../review';
 import { RecapCard } from '../components/RecapCard';
 import { ProfileSetupCard } from '../components/ProfileSetupCard';
+import { TodoCard } from '../components/TodoCard';
 import { AccountCheckCard } from '../components/AccountCheckCard';
 import { Thumb } from '../components/Thumb';
 import { AsPosted } from '../components/AsPosted';
@@ -109,6 +110,8 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
     <div className="flex flex-col gap-4">
       <PullIndicator pull={pull} refreshing={refreshing} />
       {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} onComments={onComments} />}
+
+      {isThisWeek && <TodoCard settings={settings} today={today} />}
 
       {isThisWeek && dueReview && <ReviewCard posts={live} settings={settings} end={dueReview} scheduled />}
 
