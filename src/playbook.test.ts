@@ -338,11 +338,13 @@ describe('posting time (19 Dec 2026 study: on-time reels got 3,851 median views,
   });
 });
 
-describe('follows per 1,000 target', () => {
-  it('is a playbook row once the growth numbers are in', async () => {
+describe('follows targets', () => {
+  it('shows follows and net followers a week once the growth numbers are in', async () => {
     const { playbookTargets } = await import('./targets');
-    const row = playbookTargets([], [], '2026-12-19', undefined, undefined, 8.43).find((r) => r.label === 'Follows per 1,000 new reached');
-    expect(row).toMatchObject({ shown: '8.4', week4: 12, week12: 16 });
-    expect(playbookTargets([], [], '2026-12-19').some((r) => r.label.startsWith('Follows per'))).toBe(false);
+    const rows = playbookTargets([], [], '2026-12-19', undefined, undefined, { follows: 341, net: -261, weeks: 4 });
+    expect(rows.find((r) => r.label === 'Follows a week')).toMatchObject({ shown: '85', week4: 120, week12: 160 });
+    expect(rows.find((r) => r.label === 'Net followers a week')).toMatchObject({ shown: '−65', week4: 0, week12: 50 });
+    expect(playbookTargets([], [], '2026-12-19', undefined, undefined, null).find((r) => r.label === 'Follows a week')?.shown).toBe('–');
+    expect(playbookTargets([], [], '2026-12-19').some((r) => r.label.startsWith('Follows'))).toBe(false);
   });
 });
