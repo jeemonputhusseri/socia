@@ -24,7 +24,7 @@ import { famousQuoteIdeas, RETIRED_QUOTES, SEARCH_WORDS, TOP_ENGAGE_PAGES } from
 import { mergeIdeas } from './ideas';
 import { viralThemeIdeas } from './viralBank';
 import { myIdeas } from './myIdeas';
-import { CAPTION_BODY, MORE_REMAKES, OLD_CAPTION_BODY, OLD_PROMPT_COLOUR, OLD_PROMPT_LIGHT, OLD_PROMPT_TEXT_SPACE, PROMPT_COLOUR, PROMPT_LIGHT, PROMPT_TEXT_SPACE } from './settings';
+import { CAPTION_BODY, FOLLOW_LINE, OLD_FOLLOW_LINES, MORE_REMAKES, OLD_CAPTION_BODY, OLD_PROMPT_COLOUR, OLD_PROMPT_LIGHT, OLD_PROMPT_TEXT_SPACE, PROMPT_COLOUR, PROMPT_LIGHT, PROMPT_TEXT_SPACE } from './settings';
 import { OLD_SCENE_KEYS, SCENE_BANK } from './scenes';
 import { withTodos } from './todos';
 
@@ -99,10 +99,12 @@ export default function App() {
   // 14: Claude writes now: the Anthropic key job in place of Google billing (19 Dec).
   // 15: the profile name job copies "Life is Beautiful | Good Morning & Life Quotes ☀️" (19 Dec).
   // 16: the bio job's first line has no time in it (19 Dec).
+  // 17: good morning AND life quotes: the bio job and the follow line say both (19 Dec).
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 16) return;
-    const next = { ...settings, settingsVersion: 16 };
+    if (!settings || v >= 17) return;
+    const next = { ...settings, settingsVersion: 17 };
+    if (next.followLine && OLD_FOLLOW_LINES.includes(next.followLine.trim())) next.followLine = FOLLOW_LINE;
     next.todos = withTodos(next.todos);
     next.promptTemplate = next.promptTemplate
       .replace('Soft golden sunlight {light detail}.', OLD_PROMPT_LIGHT)

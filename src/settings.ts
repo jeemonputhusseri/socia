@@ -21,7 +21,9 @@ export const PROMPT_TEXT_SPACE = 'The upper third of the frame is simple and unc
 
 /** The line under every caption that tells a new viewer why to follow (19 Dec 2026 study: follows per
  *  1,000 new viewers had halved). Not an ask to share or tag. */
-export const FOLLOW_LINE = 'A new good morning here every day at 7 ☀️';
+export const FOLLOW_LINE = 'Good morning and life quotes, waiting here for you ☀️';
+/** Earlier follow lines (the first said a time and "every day"; reels go out five days a week). */
+export const OLD_FOLLOW_LINES = ['A new good morning here every day at 7 ☀️'];
 
 /** More proven winners for the remake bank (19 Dec 2026, the most-shared reels not in it yet, in
  *  simple English). Two remake days a week would use up the first eight in a month. */

@@ -1,4 +1,4 @@
-import { endLines, isAskLine } from './settings';
+import { endLines, isAskLine, OLD_FOLLOW_LINES } from './settings';
 import type { Settings } from './settings';
 import { SLOP_STRUCTURES, SLOP_TERMS } from './slop';
 import { clichesIn } from './cliches';
@@ -143,8 +143,9 @@ export function checkCaption(raw: string, ctx: CheckContext, settings: Settings)
 
   // Greeting
   // Only lines that are not the ask, the sign-off and follow line, or hashtags count ("say good morning
-  // to" in the ask, or "A new good morning here every day" in the follow line, is not a greeting).
-  const fixed = endLines(settings, ctx.year).map((l) => l.trim().toLowerCase());
+  // to" in the ask, or "Good morning and life quotes" in the follow line, is not a greeting; nor is an
+  // older follow line left in a draft).
+  const fixed = [...endLines(settings, ctx.year), ...OLD_FOLLOW_LINES].map((l) => l.trim().toLowerCase());
   const greetingLines = nonEmpty
     .map((l) => l.toLowerCase())
     .filter((l) => !l.startsWith('#') && !isAskLine(l, settings) && !fixed.includes(l.trim()));
