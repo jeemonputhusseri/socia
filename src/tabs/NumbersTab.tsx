@@ -17,6 +17,7 @@ import { StandoutCard } from '../components/WhyPanel';
 import { replyRate, useComments } from '../comments';
 import { storySummary, useStoryDays, type StoryDay } from '../stories';
 import { lineOf } from '../screenText';
+import { followersReachedPct, growthRows, growthSummary, type Growth } from '../growth';
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -122,12 +123,19 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
 
       <StoriesCard days={storyDays} from={from} today={today} range={range} followers={ov.followers} />
 
-      <TargetsCard posts={live} account={stats?.account ?? []} today={today} />
+      <TargetsCard
+        posts={live}
+        account={stats?.account ?? []}
+        today={today}
+        reached={stats?.growth ? followersReachedPct(stats.growth, ov.followers) : stats ? null : undefined}
+      />
 
       <Card>
         <CardHeader title="Followers" />
         <FollowerLine points={followerSeries(stats?.account ?? [], from, today)} />
       </Card>
+
+      {stats && <GrowthCard growth={stats.growth} />}
 
       <Card>
         <CardHeader title="Views per post" />
@@ -201,10 +209,10 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
 }
 
 /** The playbook's targets: where you are now against the 4-week and 12-week marks. */
-function TargetsCard({ posts, account, today }: { posts: Post[]; account: { day: string; followers: number | null }[]; today: string }) {
+function TargetsCard({ posts, account, today, reached }: { posts: Post[]; account: { day: string; followers: number | null }[]; today: string; reached?: number | null }) {
   const comments = useComments().data;
   // The reply-rate row appears once the token can read comments.
-  const rows = playbookTargets(posts, account, today, comments?.ok ? replyRate(comments) : undefined);
+  const rows = playbookTargets(posts, account, today, comments?.ok ? replyRate(comments) : undefined, reached);
   const week = weeksIn(today);
   return (
     <Card>
@@ -241,9 +249,70 @@ function TargetsCard({ posts, account, today }: { posts: Post[]; account: { day:
         </tbody>
       </table>
       <p className="m-0 text-xs text-muted">
-        From the Life is Beautiful Playbook (27 Nov). Estimates, not promises. Not measured here: followers reached (needs account reach)
-        {comments?.ok ? '.' : ' and comment reply rate (needs comment access on the Instagram token).'}
+        From the Life is Beautiful Playbook (27 Nov). Estimates, not promises.
+        {comments?.ok ? '' : ' Not measured here: comment reply rate (needs comment access on the Instagram token).'}
       </p>
+    </Card>
+  );
+}
+
+const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-IN')}`;
+
+/**
+ * Who followed and who left, week by week. The follower count only shows the difference; this
+ * shows both sides, and how many of the new people you reached chose to follow.
+ */
+function GrowthCard({ growth }: { growth?: Growth | null }) {
+  const rows = growthRows(growth);
+  const sum = growthSummary(rows);
+  return (
+    <Card>
+      <CardHeader title="Follows and unfollows" right={<span className="text-xs text-muted">per week</span>} />
+      {!rows.length ? (
+        <p className="m-0 text-sm text-muted">Shows after the next pull (Settings &gt; Pull now, or the next scheduled one).</p>
+      ) : (
+        <>
+          {sum && (
+            <p className="m-0 text-sm">
+              Last {sum.weeks === 1 ? 'week' : `${sum.weeks} weeks`}: <span className="text-good font-semibold">{sum.follows.toLocaleString('en-IN')} followed</span>,{' '}
+              <span className="text-bad font-semibold">{sum.unfollows.toLocaleString('en-IN')} left</span>. Net{' '}
+              <span className={`font-semibold ${sum.net >= 0 ? 'text-good' : 'text-bad'}`}>{signed(sum.net)}</span>.
+              {sum.per1000 != null && ` ${sum.per1000.toFixed(1)} follows per 1,000 new people reached.`}
+            </p>
+          )}
+          <table className="w-full border-collapse text-[13px]">
+            <thead>
+              <tr className="text-xs text-muted">
+                <th className="text-left font-medium py-1 pr-2">Week of</th>
+                <th className="text-right font-medium py-1 px-1">Followed</th>
+                <th className="text-right font-medium py-1 px-1">Left</th>
+                <th className="text-right font-medium py-1 px-1">Net</th>
+                <th className="text-right font-medium py-1 pl-1">Per 1K new</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.week} className={`border-t border-line ${r.partial ? 'text-muted' : ''}`}>
+                  <td className="py-1.5 pr-2">
+                    {shortLabel(r.week).replace(/^\w+ /, '')}
+                    {r.partial && <span className="block text-xs">so far</span>}
+                  </td>
+                  <td className="py-1.5 px-1 text-right tabular-nums">{r.follows ?? '–'}</td>
+                  <td className="py-1.5 px-1 text-right tabular-nums">{r.unfollows ?? '–'}</td>
+                  <td className={`py-1.5 px-1 text-right tabular-nums font-semibold ${r.partial || r.net == null ? '' : r.net >= 0 ? 'text-good' : 'text-bad'}`}>
+                    {r.net != null ? signed(r.net) : '–'}
+                  </td>
+                  <td className="py-1.5 pl-1 text-right tabular-nums">{r.per1000 != null ? r.per1000.toFixed(1) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="m-0 text-xs text-muted">
+            Weeks run Monday to Sunday. Instagram adds follows about two days late, so this week reads low at first. Per 1K new: follows for every
+            1,000 people reached who didn&apos;t follow you yet. It shows whether new viewers find a reason to follow.
+          </p>
+        </>
+      )}
     </Card>
   );
 }

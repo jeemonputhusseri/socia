@@ -109,6 +109,24 @@ export function parseNavigation(resp: any): Partial<IgStoryInsights> {
   return out;
 }
 
+/**
+ * Pure: an account answer broken down by follow_type, as { FOLLOWER: n, NON_FOLLOWER: n }.
+ * For follows_and_unfollows, FOLLOWER counts who followed and NON_FOLLOWER who left (checked
+ * 19 Dec 2026 against the daily new-follower count: 321 vs 335 over four weeks).
+ */
+export function parseSplit(resp: any): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const item of resp?.data ?? []) {
+    for (const b of item.total_value?.breakdowns ?? []) {
+      for (const r of b.results ?? []) {
+        const key = String(r.dimension_values?.[0] ?? '');
+        if (key && typeof r.value === 'number') out[key] = r.value;
+      }
+    }
+  }
+  return out;
+}
+
 export class Ig {
   private constructor(
     private token: string,
@@ -253,6 +271,11 @@ export class Ig {
   async reply(commentId: string, message: string): Promise<string> {
     const body = await this.request('POST', `${commentId}/replies`, { message });
     return body.id;
+  }
+
+  /** An account total between two times (unix seconds), split by follow_type: { FOLLOWER, NON_FOLLOWER }. */
+  async accountSplit(metric: string, since: number, until: number): Promise<Record<string, number>> {
+    return parseSplit(await this.get('me/insights', { metric, period: 'day', metric_type: 'total_value', breakdown: 'follow_type', since, until }));
   }
 
   me(): Promise<{ username?: string; followers_count?: number; media_count?: number }> {

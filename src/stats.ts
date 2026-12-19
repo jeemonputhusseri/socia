@@ -1,4 +1,5 @@
 import { authHeaders } from './api';
+import type { Growth } from './growth';
 import { db, type Post, type PostStats } from './db';
 import { daysBetween } from './dates';
 import { saveStories } from './stories';
@@ -43,6 +44,8 @@ export interface StatsResponse {
   stories?: IgMediaRow[];
   /** What failed on the server lately. */
   problems?: Problem[];
+  /** Weekly follows and unfollows; missing from older servers. */
+  growth?: Growth | null;
 }
 
 export interface PullResult {

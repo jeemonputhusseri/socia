@@ -31,6 +31,8 @@ export function playbookTargets(
   today: string,
   /** Share of others' comments you replied to, from /api/comments; undefined leaves the row out. */
   replyRate?: number | null,
+  /** Share of followers reached in the last 28 days (0–100), from /api/stats; undefined leaves the row out. */
+  reached?: number | null,
 ): Target[] {
   const feed = posts.filter((p) => !p.deleted_at && p.format !== 'story');
   const last = (days: number) => feed.filter((p) => p.date > addDays(today, -days) && p.date <= today);
@@ -50,6 +52,19 @@ export function playbookTargets(
     { label: 'Shares per 1,000 views', baseline: '~7', actual: shares, shown: shares != null ? shares.toFixed(1) : '–', week4: 20, week12: 25, week4Text: '20', week12Text: '25+', note: 'Your strongest growth signal' },
     { label: 'New followers a day', baseline: '~10', actual: perDay, shown: perDay != null ? perDay.toFixed(1) : '–', week4: 15, week12: 25, week4Text: '15', week12Text: '25', note: perDay == null ? 'Needs two mornings of follower counts' : `Over ${span} days` },
   ];
+  if (reached !== undefined) {
+    rows.push({
+      label: 'Followers reached',
+      baseline: '4%',
+      actual: reached,
+      shown: reached != null ? `${Math.round(reached)}%` : '–',
+      week4: 10,
+      week12: 20,
+      week4Text: '10%',
+      week12Text: '20%',
+      note: reached == null ? 'Shows after the next pull' : 'Saw a post or story in 28 days',
+    });
+  }
   if (replyRate !== undefined) {
     rows.push({
       label: 'Comments replied to',

@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dbHint } from './db';
 import { firstLineOf, Ig, IgError, refreshToken, type IgMedia } from './instagram';
+import { refreshGrowth } from './growth';
+import { logProblem } from './problems';
 
 const DAY = 86_400_000;
 
@@ -147,6 +149,8 @@ export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number
     result.username = me.username;
     result.followers = me.followers_count;
     await db.from('ig_account_daily').upsert({ day: istDay(new Date()), followers: me.followers_count ?? null, updated_at: new Date().toISOString() });
+    // Weekly follows and unfollows, alongside the rest; a failure here never stops the pull.
+    const growth = refreshGrowth(db, ig).catch((e) => logProblem('Follows and unfollows', (e as Error).message));
 
     // Stories first: Instagram only shows them, and their numbers, for 24 hours.
     try {
@@ -232,6 +236,7 @@ export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number
     };
     await Promise.all(Array.from({ length: 5 }, worker));
     result.remaining = targets.length - result.withInsights;
+    await growth;
     result.ok = true;
   } catch (e) {
     result.error = (e as Error).message;
