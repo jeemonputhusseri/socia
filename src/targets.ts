@@ -48,10 +48,12 @@ export function playbookTargets(
   const span = follow.length >= 2 ? daysBetween(follow[0].day, follow[follow.length - 1].day) : 0;
   const perDay = span > 0 ? (follow[follow.length - 1].followers! - follow[0].followers!) / span : null;
 
+  // Shares: reels with 100+ shares had no more follows that day than the rest (19 Dec 2026, 19 post days),
+  // so shares spread the quote without bringing the page followers. Still a reach target.
   const rows: Target[] = [
     { label: 'Reels a week', baseline: '0–2', actual: reelsWeek, shown: String(reelsWeek), week4: 5, week12: 5, week4Text: '5', week12Text: '5–6', note: 'Posted in the last 7 days' },
     { label: 'Median reel views', baseline: '~2,200', actual: views, shown: views != null ? Math.round(views).toLocaleString('en-IN') : '–', week4: 5000, week12: 10000, week4Text: '5K', week12Text: '10K–15K', note: 'Reels from the last 30 days' },
-    { label: 'Shares per 1,000 views', baseline: '~7', actual: shares, shown: shares != null ? shares.toFixed(1) : '–', week4: 20, week12: 25, week4Text: '20', week12Text: '25+', note: 'Your strongest growth signal' },
+    { label: 'Shares per 1,000 views', baseline: '~7', actual: shares, shown: shares != null ? shares.toFixed(1) : '–', week4: 20, week12: 25, week4Text: '20', week12Text: '25+', note: 'Brings reach; so far not follows' },
     { label: 'New followers a day', baseline: '~10', actual: perDay, shown: perDay != null ? perDay.toFixed(1) : '–', week4: 15, week12: 25, week4Text: '15', week12Text: '25', note: perDay == null ? 'Needs two mornings of follower counts' : `Over ${span} days` },
   ];
   if (reached !== undefined) {
