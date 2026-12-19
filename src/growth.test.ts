@@ -59,3 +59,50 @@ describe('parsing and summing', () => {
     expect(playbookTargets([], [], '2026-12-19', undefined, 13.6).find((t) => t.label === 'Followers reached')).toMatchObject({ shown: '14%' });
   });
 });
+
+describe('Thursday carousel test', () => {
+  it('makes Thursdays 24 Dec to 14 Jan carousel days, and leaves other Thursdays alone', async () => {
+    const { buildWeek } = await import('./week');
+    const { defaultSettings } = await import('./settings');
+    const thu = (monday: string) => buildWeek(monday, defaultSettings, []).find((d) => d.weekday === 4)!.slot;
+    expect(thu('2026-12-21')).toMatchObject({ format: 'carousel', theme: 'Gentle reminders, one on each slide' });
+    expect(thu('2027-01-11')?.format).toBe('carousel');
+    expect(thu('2026-12-14')?.format).toBe('image');
+    expect(thu('2027-01-18')?.format).toBe('image');
+    const { planSlot } = await import('./brief');
+    expect(planSlot('2026-12-31', defaultSettings)?.format).toBe('carousel');
+    expect(planSlot('2027-01-21', defaultSettings)?.format).toBe('image');
+  });
+
+  it('asks for the settling days first, then missing ones, newest first', async () => {
+    const { daysToFetch, mergeDays } = await import('../netlify/lib/growth');
+    const now = new Date('2026-12-19T12:00:00Z');
+    const days = daysToFetch(now, new Set(['2026-12-15']), 6);
+    expect(days).toEqual(['2026-12-18', '2026-12-17', '2026-12-16', '2026-12-14', '2026-12-13', '2026-12-12']);
+    const merged = mergeDays([{ day: '2026-12-16', follows: 3, unfollows: 1 }, { day: '2026-12-10', follows: 9, unfollows: 2 }], [{ day: '2026-12-16', follows: 12, unfollows: 20 }]);
+    expect(merged).toEqual([{ day: '2026-12-16', follows: 12, unfollows: 20 }, { day: '2026-12-10', follows: 9, unfollows: 2 }]);
+  });
+
+  it('compares settled carousel Thursdays with reel days and quiet days', async () => {
+    const { carouselTest } = await import('./growth');
+    const p = (date: string, format: string) => ({ id: date + format, date, format, status: 'posted' }) as never;
+    const days = [
+      { day: '2026-12-24', follows: 20, unfollows: 18 },
+      { day: '2026-12-31', follows: 16, unfollows: 18 },
+      { day: '2026-12-23', follows: 12, unfollows: 18 },
+      { day: '2026-12-22', follows: 10, unfollows: 18 },
+      { day: '2027-01-02', follows: 30, unfollows: 18 }, // not settled on 3 Jan
+    ];
+    const posts = [p('2026-12-24', 'carousel'), p('2026-12-31', 'carousel'), p('2026-12-23', 'reel'), p('2027-01-02', 'reel')];
+    const { groups, ready } = carouselTest(days, posts, '2026-12-24', '2027-01-14', '2027-01-03');
+    expect(groups.map((g) => [g.label, g.n, g.avg])).toEqual([
+      ['Carousel Thursdays', 2, 18],
+      ['Reel days', 0, null],
+      ['No post', 0, null],
+    ]);
+    expect(ready).toBe(false);
+    const all = carouselTest(days, posts, '2026-12-21', '2027-01-14', '2027-01-03').groups;
+    expect(all[1]).toMatchObject({ n: 1, avg: 12 });
+    expect(all[2]).toMatchObject({ n: 1, avg: 10 });
+  });
+});

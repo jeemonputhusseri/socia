@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import type { Post } from '../db';
 import type { Settings } from '../settings';
-import { shortLabel, todayIST } from '../dates';
+import { addDays, shortLabel, todayIST } from '../dates';
 import { canCallServer } from '../api';
 import { useSession } from '../supabase';
 import { compact, syncStats, type StatsResponse } from '../stats';
@@ -17,7 +17,8 @@ import { StandoutCard } from '../components/WhyPanel';
 import { replyRate, useComments } from '../comments';
 import { storySummary, useStoryDays, type StoryDay } from '../stories';
 import { lineOf } from '../screenText';
-import { followersReachedPct, growthRows, growthSummary, type Growth } from '../growth';
+import { carouselTest, followersReachedPct, growthRows, growthSummary, type Growth } from '../growth';
+import { CAROUSEL_TEST } from '../week';
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -137,6 +138,8 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
       </Card>
 
       {stats && <GrowthCard growth={stats.growth} />}
+
+      {stats && today <= addDays(CAROUSEL_TEST.to, 14) && <CarouselTestCard growth={stats.growth} posts={live} today={today} />}
 
       <Card>
         <CardHeader title="Views per post" />
@@ -263,6 +266,41 @@ const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).
  * Who followed and who left, week by week. The follower count only shows the difference; this
  * shows both sides, and how many of the new people you reached chose to follow.
  */
+/** The Thursday carousel test: follows on the day, carousel Thursdays against reel days. */
+function CarouselTestCard({ growth, posts, today }: { growth?: Growth | null; posts: Post[]; today: string }) {
+  const { groups, ready } = carouselTest(growth?.days, posts, CAROUSEL_TEST.from, CAROUSEL_TEST.to, today);
+  const [carousel, reels] = groups;
+  const lift = ready && carousel.avg != null && reels.avg ? carousel.avg / reels.avg : null;
+  return (
+    <Card>
+      <CardHeader title="Thursday carousel test" right={<span className="text-xs text-muted">{shortLabel(CAROUSEL_TEST.from)} to {shortLabel(CAROUSEL_TEST.to)}</span>} />
+      <p className="m-0 text-sm leading-snug">
+        Four Thursdays get a carousel in place of the photo. Do they bring more follows than reel days? (Before the test, reel days brought about 12 a day, and days with no post 11.)
+      </p>
+      <ul className="m-0 p-0 list-none flex flex-col">
+        {groups.map((g) => (
+          <li key={g.label} className="flex items-center gap-3 py-1.5 border-b border-line last:border-0 text-[13px]">
+            <span className="flex-1 min-w-0">{g.label}</span>
+            <span className="text-muted tabular-nums w-16 text-right">{g.n} day{g.n === 1 ? '' : 's'}</span>
+            <span className="tabular-nums w-24 text-right">{g.avg != null ? `${g.avg.toFixed(1)} follows` : '–'}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 text-xs text-muted">
+        {today < CAROUSEL_TEST.from
+          ? `Starts ${shortLabel(CAROUSEL_TEST.from)}. Plan my week writes the carousels.`
+          : lift != null
+            ? lift >= 1.3
+              ? `Carousels brought ${lift.toFixed(1)}× the follows of reel days. Worth keeping a weekly carousel.`
+              : lift <= 0.9
+                ? 'Carousels brought no more follows than reels. Go back to the Thursday photo.'
+                : 'About the same as reel days: no clear winner yet.'
+            : 'Average follows on the day. Counted two days later, when Instagram has settled them; each side needs 4 days.'}
+      </p>
+    </Card>
+  );
+}
+
 function GrowthCard({ growth }: { growth?: Growth | null }) {
   const rows = growthRows(growth);
   const sum = growthSummary(rows);

@@ -1,3 +1,5 @@
+import type { Post } from './db';
+import { addDays, weekdayOf } from './dates';
 /**
  * Who followed and who left, week by week (IST, Monday to Sunday), from Instagram's account
  * numbers. The server fetches them on each pull (netlify/lib/growth.ts) and /api/stats sends them.
@@ -17,9 +19,18 @@ export interface GrowthWeek {
   partial: boolean;
 }
 
+/** One IST day's follows and unfollows (Instagram settles them about two days late). */
+export interface GrowthDay {
+  day: string;
+  follows: number;
+  unfollows: number;
+}
+
 export interface Growth {
   /** When the server fetched these. */
   at: string;
+  /** Finished days, newest first, up to DAYS_KEPT (filled in a few days at a time). */
+  days?: GrowthDay[];
   /** Newest week first. */
   weeks: GrowthWeek[];
   /** The last 28 days as one span (weeks can't be added up: one person can be reached in several). */
@@ -54,4 +65,28 @@ export function growthSummary(rows: GrowthRow[]): { follows: number; unfollows: 
 export function followersReachedPct(g: Growth | null | undefined, followers: number | null | undefined): number | null {
   const r = g?.last28.reachFollowers;
   return r != null && followers ? (r / followers) * 100 : null;
+}
+
+export interface FollowGroup {
+  label: string;
+  /** Settled days counted. */
+  n: number;
+  /** Average follows on those days, or null with none. */
+  avg: number | null;
+}
+
+/**
+ * Pure: follows on carousel Thursdays against reel days and days with no post, from `from` to
+ * `to`. Only days at least two days old count (Instagram fills follows in late). `ready` once
+ * there are four carousel Thursdays and four reel days.
+ */
+export function carouselTest(days: GrowthDay[] | undefined, posts: Post[], from: string, to: string, today: string): { groups: FollowGroup[]; ready: boolean } {
+  const settled = (days ?? []).filter((d) => d.day >= from && d.day <= to && d.day <= addDays(today, -2));
+  const posted = (day: string) => posts.filter((p) => p.date === day && !p.deleted_at && p.status === 'posted' && p.format !== 'story');
+  const pick = (test: (d: GrowthDay) => boolean) => settled.filter(test).map((d) => d.follows);
+  const group = (label: string, f: number[]): FollowGroup => ({ label, n: f.length, avg: f.length ? f.reduce((a, b) => a + b, 0) / f.length : null });
+  const carousel = group('Carousel Thursdays', pick((d) => weekdayOf(d.day) === 4 && posted(d.day).some((p) => p.format === 'carousel')));
+  const reels = group('Reel days', pick((d) => posted(d.day).some((p) => p.format === 'reel')));
+  const none = group('No post', pick((d) => posted(d.day).length === 0));
+  return { groups: [carousel, reels, none], ready: carousel.n >= 4 && reels.n >= 4 };
 }

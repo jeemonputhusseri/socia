@@ -3,7 +3,7 @@ import type { Post } from './db';
 import { endLines, filmDayOf, SECOND_REMAKE_DAY, type DayKey, type Settings, type Slot } from './settings';
 import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
 import { winningInsights } from './analytics';
-import { CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isImageThursday } from './week';
+import { CAROUSEL_TEST_THEME, CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isCarouselThursday, isImageThursday } from './week';
 import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
 import { angleFor, dayWish, overusedWords, searchWordFor } from './fresh';
@@ -35,6 +35,7 @@ export interface PlanSlot {
 export function planSlot(date: string, settings: Settings): PlanSlot | undefined {
   const s = slotFor(date, settings);
   if (s) return isCarouselDay(date, settings) ? { time: s.time, theme: CAROUSEL_THEME, set: s.set, format: 'carousel' } : { time: s.time, theme: s.theme, set: s.set, format: 'reel' };
+  if (isCarouselThursday(date)) return { time: settings.imageThursday.time, theme: CAROUSEL_TEST_THEME, set: 'sun', format: 'carousel' };
   if (weekdayOf(date) === 4 && isImageThursday(date, settings)) return { time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
   return undefined;
 }

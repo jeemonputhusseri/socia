@@ -2,7 +2,7 @@ import type { Post } from './db';
 import type { Settings } from './settings';
 import { addDays, daysBetween, shortLabel, weekdayOf } from './dates';
 import { CAPTION_OPENS, CAPTION_TEST } from './creative';
-import { isImageThursday } from './week';
+import { isCarouselThursday, isImageThursday } from './week';
 
 /** The numbers behind the Numbers tab. Pure functions over the device's posts. */
 
@@ -44,7 +44,7 @@ export function plannedSlots(settings: Settings, from: string, to: string): numb
   let n = 0;
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const wd = weekdayOf(d);
-    if (settings.slots.some((s) => s.weekday === wd) || (wd === 4 && isImageThursday(d, settings))) n++;
+    if (settings.slots.some((s) => s.weekday === wd) || (wd === 4 && (isCarouselThursday(d) || isImageThursday(d, settings)))) n++;
   }
   return n;
 }

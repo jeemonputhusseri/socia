@@ -25,7 +25,9 @@ export function buildWeek(monday: string, settings: Settings, posts: Post[]): Da
     let slot: DayPlan['slot'] = null;
     const reel = settings.slots.find((s) => s.weekday === weekday);
     if (reel) slot = isCarouselDay(date, settings) ? { ...reel, theme: CAROUSEL_THEME, format: 'carousel' } : { ...reel, format: 'reel' };
-    else if (weekday === 4 && isImageThursday(date, settings)) {
+    else if (weekday === 4 && isCarouselThursday(date)) {
+      slot = { weekday, time: settings.imageThursday.time, theme: CAROUSEL_TEST_THEME, set: 'sun', format: 'carousel' };
+    } else if (weekday === 4 && isImageThursday(date, settings)) {
       slot = { weekday, time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
     }
     const post = bestOf(posts.filter((p) => p.date === date && !p.deleted_at && p.format !== 'story'));
@@ -42,6 +44,16 @@ export function isCarouselDay(date: string, settings: Settings): boolean {
   const m = settings.monthlyCarousel ?? { enabled: true, weekday: 6 }; // older saved settings lack it
   return m.enabled && weekdayOf(date) === m.weekday && Number(date.slice(8, 10)) <= 7 && settings.slots.some((s) => s.weekday === m.weekday);
 }
+
+/**
+ * Thursday carousel test (19 Dec 2026). Matching daily follows to posts showed reels bring about
+ * as many follows as posting nothing (11-12 a day), while the 3 carousel and photo days brought
+ * 16-20. For four Thursdays a carousel takes the image's place; Numbers compares follows on those
+ * days with reel days.
+ */
+export const CAROUSEL_TEST = { from: '2026-12-24', to: '2027-01-14' };
+export const CAROUSEL_TEST_THEME = 'Gentle reminders, one on each slide';
+export const isCarouselThursday = (date: string) => weekdayOf(date) === 4 && date >= CAROUSEL_TEST.from && date <= CAROUSEL_TEST.to;
 
 /** The theme of the every-other-Thursday single-image post. */
 export const IMAGE_THEME = 'One quiet picture and one line';
