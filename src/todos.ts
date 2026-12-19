@@ -23,8 +23,8 @@ export const STUDY_TODOS: Todo[] = [
   {
     id: 'study-name',
     text: 'Change the name field on your profile',
-    detail: 'The name field is searchable, and people search "good morning quotes".',
-    copy: 'Life is Beautiful | Good Morning Quotes ☀️',
+    detail: 'The name field is searchable: people search "good morning quotes" and "life quotes". Instagram allows two name changes in 14 days, so change it once.',
+    copy: 'Life is Beautiful | Good Morning & Life Quotes ☀️',
     due: '2026-12-20',
   },
   {
@@ -92,11 +92,18 @@ export const STUDY_TODOS: Todo[] = [
 export const RETIRED_TODOS = ['house-billing'];
 
 /** Pure: adds seeded jobs this list doesn't have yet (by id), keeping everything already there,
- *  and puts away retired ones not yet done. */
+ *  puts away retired ones not yet done, and gives open seeded jobs their current wording. */
 export function withTodos(list: Todo[] | undefined, seeds: Todo[] = STUDY_TODOS): Todo[] {
   const have = new Set((list ?? []).map((t) => t.id));
   const at = new Date().toISOString();
-  const kept = (list ?? []).map((t) => (RETIRED_TODOS.includes(t.id) && !t.doneAt && !t.deletedAt ? { ...t, deletedAt: at } : t));
+  const seeded = new Map(seeds.map((s) => [s.id, s]));
+  const kept = (list ?? []).map((t) => {
+    if (t.doneAt || t.deletedAt) return t;
+    if (RETIRED_TODOS.includes(t.id)) return { ...t, deletedAt: at };
+    // An open seeded job takes the current wording (its text, detail and copy can't be edited in the app).
+    const s = seeded.get(t.id);
+    return s ? { ...t, text: s.text, detail: s.detail, copy: s.copy, due: s.due } : t;
+  });
   return [...kept, ...seeds.filter((s) => !have.has(s.id))];
 }
 

@@ -97,10 +97,11 @@ export default function App() {
   //     cups and windows, more sky) unless the bank was edited.
   // 13: a To do list on Plan, with the study's profile jobs and the open housekeeping (19 Dec).
   // 14: Claude writes now: the Anthropic key job in place of Google billing (19 Dec).
+  // 15: the profile name job copies "Life is Beautiful | Good Morning & Life Quotes ☀️" (19 Dec).
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 14) return;
-    const next = { ...settings, settingsVersion: 14 };
+    if (!settings || v >= 15) return;
+    const next = { ...settings, settingsVersion: 15 };
     next.todos = withTodos(next.todos);
     next.promptTemplate = next.promptTemplate
       .replace('Soft golden sunlight {light detail}.', OLD_PROMPT_LIGHT)

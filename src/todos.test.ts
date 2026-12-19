@@ -11,6 +11,13 @@ describe('to do list', () => {
     expect(twice.find((t) => t.id === 'study-bio')?.doneAt).toBe('2026-12-19T10:00:00Z');
   });
 
+  it('gives an open seeded job the current wording, and leaves a done one as it was', () => {
+    const open = withTodos([{ id: 'study-name', text: 'old', copy: 'Life is Beautiful | Good Morning Quotes ☀️' }]);
+    expect(open.find((t) => t.id === 'study-name')?.copy).toBe('Life is Beautiful | Good Morning & Life Quotes ☀️');
+    const done = withTodos([{ id: 'study-name', text: 'old', copy: 'old name', doneAt: 'x' }]);
+    expect(done.find((t) => t.id === 'study-name')?.copy).toBe('old name');
+  });
+
   it('puts away retired jobs that were still open, and keeps done ones', () => {
     const list = withTodos([{ id: 'house-billing', text: 'Google billing' }]);
     expect(list.find((t) => t.id === 'house-billing')?.deletedAt).toBeTruthy();
