@@ -1,5 +1,17 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { geminiJson, type GeminiOptions } from './gemini';
+import { geminiJson } from './gemini';
+
+/** Options for one AI answer. */
+export interface AiOptions {
+  /** Gemini only (Claude Opus 5.5 takes no temperature). */
+  temperature?: number;
+  /** Least thinking, for the health check's ping only. */
+  fast?: boolean;
+  /** Give up after this long in total. */
+  budgetMs?: number;
+  /** A picture to look at with the text (base64, no data: prefix). */
+  image?: { mime: string; data: string };
+}
 
 /**
  * Every AI job in Socia (packages, reviews, comment replies, Ask, ideas, reading covers) comes
@@ -66,7 +78,7 @@ export function claudeReason(e: unknown): string {
 }
 
 /** One JSON answer from Claude, within the time given. */
-export async function claudeJson(key: string, system: string, user: string, o: GeminiOptions = {}): Promise<string> {
+export async function claudeJson(key: string, system: string, user: string, o: AiOptions = {}): Promise<string> {
   const budget = o.budgetMs ?? 25_000;
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (o.image) {
@@ -98,7 +110,7 @@ export async function claudeJson(key: string, system: string, user: string, o: G
 }
 
 /** Claude, with one more try after a busy answer when there is time for it. */
-async function claudeRound(key: string, system: string, user: string, o: GeminiOptions): Promise<string> {
+async function claudeRound(key: string, system: string, user: string, o: AiOptions): Promise<string> {
   const start = Date.now();
   const budget = o.budgetMs ?? 25_000;
   try {
@@ -121,7 +133,7 @@ async function claudeRound(key: string, system: string, user: string, o: GeminiO
  * One JSON answer (the raw JSON string): Claude first, Gemini if Claude fails and its key is set.
  * Everything stays inside `budgetMs`. Throws an Error with a plain reason.
  */
-export async function aiJson(system: string, user: string, o: GeminiOptions = {}): Promise<string> {
+export async function aiJson(system: string, user: string, o: AiOptions = {}): Promise<string> {
   const start = Date.now();
   const budget = o.budgetMs ?? 8500;
   const claudeKey = process.env.ANTHROPIC_API_KEY?.trim();

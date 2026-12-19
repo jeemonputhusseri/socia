@@ -55,23 +55,19 @@ async function jobStatus(job: string | null): Promise<Response> {
 }
 
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 /**
- * Asks the AI (Claude, Gemini as backup) for one package and checks its shape, asking again (with the problems named) when
- * it doesn't fit. With `busyRetries`, a busy or slow Gemini is waited out and tried again while
- * time remains (the background job has minutes; the quick path has none to spare).
+ * Asks the AI (Claude, Gemini as backup) for one package and checks its shape, asking again
+ * (with the problems named) when it doesn't fit, while time remains.
  */
 export async function writePackage(
   brief: CreateRequest,
-  o: { budgetMs: number; thinking?: 'low'; busyRetries?: number; callMs?: number; keepThinking?: boolean },
+  o: { budgetMs: number },
 ): Promise<CreateResponse> {
   const schema = { reel: ReelPackage, image: ImagePackage, carousel: CarouselPackage, story: StoryPackage }[brief.format];
   const system = systemPrompt(brief);
   let user = { reel: reelPrompt, image: imagePrompt, carousel: carouselPrompt, story: storyPrompt }[brief.format](brief);
   const t0 = Date.now();
   const left = () => o.budgetMs - (Date.now() - t0);
-  let busyLeft = o.busyRetries ?? 0;
   let shapeFails = 0;
   let first = true;
   // A good package that used clichés: kept while the AI rewrites those lines once.
@@ -80,16 +76,9 @@ export async function writePackage(
     first = false;
     let text: string;
     try {
-      text = await aiJson(system, user, { temperature: 0.9, budgetMs: Math.min(left(), o.callMs ?? Infinity), thinking: o.thinking, keepThinking: o.keepThinking });
+      text = await aiJson(system, user, { temperature: 0.9, budgetMs: left() });
     } catch (e) {
-      const msg = (e as Error).message;
       if (kept) return kept;
-      if (busyLeft > 0 && /busy|too long|overloaded|rate-limited/i.test(msg) && left() > 40000) {
-        busyLeft--;
-        console.log(`create: ${msg} Waiting, then trying again.`);
-        await sleep(10000);
-        continue;
-      }
       throw e;
     }
     let candidate: unknown;

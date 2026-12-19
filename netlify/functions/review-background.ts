@@ -23,5 +23,5 @@ export default (req: Request): Promise<void> =>
     if (process.env.MOCK_AI === '1') return { verdict: 'ready', summary: 'Reads well. (Sample review.)', good: [], fixes: [] };
     const missing = aiMissing();
     if (missing) throw new Error(missing);
-    return reviewPackage(parsed.data, { budgetMs: 180000, keepThinking: true });
+    return reviewPackage(parsed.data, { budgetMs: 180000 });
   });
