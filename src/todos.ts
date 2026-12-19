@@ -30,7 +30,7 @@ export const STUDY_TODOS: Todo[] = [
   {
     id: 'study-bio',
     text: 'Change the bio to three lines that promise something',
-    copy: 'Your good morning, every day at 7am IST ☀️\nHope, calm and little joys ☕🌸\n61K of us starting the day gently 🤍',
+    copy: 'A gentle good morning, waiting for you here ☀️\nHope, calm and little joys ☕🌸\n61K of us starting the day gently 🤍',
     due: '2026-12-20',
   },
   {
