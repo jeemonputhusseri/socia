@@ -430,7 +430,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
           )}
           <Button variant="primary" onClick={write} disabled={busy || (quoteOn && !quote.trim())}>
             <Sparkles size={16} aria-hidden="true" />
-            {busy ? (retrying ? 'Gemini is busy, trying again…' : `Writing… ${secs}s`) : pkg ? 'Write again' : quoteOn ? 'Create the post from my quote' : 'Write'}
+            {busy ? (retrying ? 'Busy, trying again…' : `Writing… ${secs}s`) : pkg ? 'Write again' : quoteOn ? 'Create the post from my quote' : 'Write'}
           </Button>
           {error && <p className="m-0 text-sm text-bad">{error}</p>}
         </Card>
@@ -552,7 +552,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
 
 /** While Gemini writes: what is happening, and the shape of what is coming. */
 function WritingCard({ secs, retrying, reel }: { secs: number; retrying: boolean; reel: boolean }) {
-  const stage = retrying ? 'Gemini is busy. Waiting a moment, then trying again.' : secs < 8 ? 'Reading your recent posts and the plan…' : secs < 30 ? 'Drafting lines and keeping the strongest…' : 'Writing the caption and the visual, then checking it…';
+  const stage = retrying ? 'The AI is busy. Waiting a moment, then trying again.' : secs < 8 ? 'Reading your recent posts and the plan…' : secs < 30 ? 'Drafting lines and keeping the strongest…' : 'Writing the caption and the visual, then checking it…';
   return (
     <Card>
       <div className="flex items-center gap-3">

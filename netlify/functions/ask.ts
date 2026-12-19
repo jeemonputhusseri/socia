@@ -1,6 +1,6 @@
+import { aiJson, aiMissing } from '../lib/ai';
 import { z } from 'zod';
 import { authError, json } from '../lib/http';
-import { geminiJson } from '../lib/gemini';
 import { fail } from '../lib/problems';
 
 /**
@@ -35,13 +35,13 @@ export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return json({ error: 'Ask a question (up to 600 characters).' }, 400);
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
+  const missing = aiMissing();
+  if (missing) return json({ error: missing }, 500);
 
   const past = (body.data.history ?? []).map((h) => `Earlier question: ${h.q}\nYour answer: ${h.a}`).join('\n\n');
   const user = [`DATA:\n${body.data.context}`, past, `QUESTION: ${body.data.question}`].filter(Boolean).join('\n\n');
   try {
-    const text = await geminiJson(key, SYSTEM, user, { temperature: 0.4, budgetMs: 22000 });
+    const text = await aiJson(SYSTEM, user, { temperature: 0.4, budgetMs: 22000 });
     const out = Out.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));
     if (!out.success) return json({ error: 'Jamzy’s answer came back garbled. Ask again.' }, 502);
     return json({ answer: out.data.answer.replace(/[—–]/g, ', '), followUps: out.data.followUps.slice(0, 3) });

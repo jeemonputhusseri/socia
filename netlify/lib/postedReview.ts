@@ -1,6 +1,6 @@
+import { aiJson } from './ai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PostedReview, type PostedReviewRequest, type PostedReviewResult } from '../../src/contracts';
-import { geminiJson } from './gemini';
 import { Ig } from './instagram';
 import { loadToken } from './pull';
 import { systemPrompt, writingRules } from '../functions/create';
@@ -84,12 +84,12 @@ export function postedPrompt(r: PostedReviewRequest, live: LivePost, stats: Reco
 }
 
 /** Reviews a live post from what Instagram itself says: its caption, cover picture and numbers. */
-export async function reviewPosted(key: string, db: SupabaseClient<any, 'socia'>, r: PostedReviewRequest, budgetMs: number): Promise<PostedReviewResult> {
+export async function reviewPosted(db: SupabaseClient<any, 'socia'>, r: PostedReviewRequest, budgetMs: number): Promise<PostedReviewResult> {
   const ig = await Ig.connect((await loadToken(db)).token);
   const live = await livePost(ig, r.mediaId);
   const { data: stats } = await db.from('ig_media').select('*').eq('id', r.mediaId).maybeSingle();
   const image = await picture(live.imageUrl);
-  const text = await geminiJson(key, systemPrompt(r.request), postedPrompt(r, live, stats, !!image), { temperature: 0.3, budgetMs, image });
+  const text = await aiJson(systemPrompt(r.request), postedPrompt(r, live, stats, !!image), { temperature: 0.3, budgetMs, image });
   let parsed: PostedReview;
   try {
     parsed = PostedReview.parse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));

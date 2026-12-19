@@ -1,5 +1,6 @@
 import { dbHint, serverDb } from '../lib/db';
 import { configuredModel, modelStatus } from '../lib/gemini';
+import { claudeJson, claudeModel, claudeReason } from '../lib/ai';
 import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
 import { loadComments, loadSkips, waitingFrom } from '../lib/comments';
@@ -36,10 +37,10 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
  * never data or secret values, so it needs no passcode.
  */
 export default async (req?: Request): Promise<Response> => {
-  // The deep checks (?gemini=1 makes a real Gemini request, ?comments=1 several Instagram calls)
-  // use free quota, so they run at most once every 10 minutes; sooner, the saved result is shown.
+  // The deep checks (?ai=1 makes a real request to each AI, ?comments=1 several Instagram calls)
+  // cost a little, so they run at most once every 10 minutes; sooner, the saved result is shown.
   const params = req ? new URL(req.url).searchParams : new URLSearchParams();
-  const wantGemini = params.get('gemini') === '1';
+  const wantGemini = params.get('ai') === '1' || params.get('gemini') === '1';
   const wantComments = params.get('comments') === '1';
   const cacheDb = wantGemini || wantComments ? serverDb() : null;
   let cached: { at: string; fields: Record<string, string> } | null = null;
@@ -55,10 +56,24 @@ export default async (req?: Request): Promise<Response> => {
   const probe = wantGemini && !cached;
   const deepComments = wantComments && !cached;
   const out: Record<string, string> = {
-    gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? 'set' : 'missing',
+    claude: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.ANTHROPIC_API_KEY ? `set · ${claudeModel()} writes everything` : 'missing (add ANTHROPIC_API_KEY in Netlify)',
+    gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? (process.env.ANTHROPIC_API_KEY ? 'set · backup only' : 'set') : 'missing',
     passcode: process.env.APP_PASSCODE ? 'set but ignored (delete APP_PASSCODE in Netlify)' : 'off',
     login: process.env.ALLOWED_EMAIL && process.env.SUPABASE_PUBLISHABLE_KEY ? 'ready' : process.env.ALLOWED_EMAIL ? 'needs SUPABASE_PUBLISHABLE_KEY' : 'needs ALLOWED_EMAIL',
   };
+
+  // Does Claude answer? A one-line request at low effort (a fraction of a cent); the key is never shown.
+  const claudeKey = process.env.ANTHROPIC_API_KEY;
+  if (claudeKey && process.env.MOCK_AI !== '1') {
+    if (probe) {
+      const t = Date.now();
+      out.claudeModel = await claudeJson(claudeKey, 'Return only JSON.', 'Return {"ok":true}', { fast: true, budgetMs: 20000 })
+        .then((text) => `${claudeModel()} · ok, answered in ${((Date.now() - t) / 1000).toFixed(1)}s${text.includes('ok') ? '' : ' (odd reply)'}`)
+        .catch((e) => `${claudeModel()} · ${claudeReason(e)}`);
+    } else {
+      out.claudeModel = `${claudeModel()} · add ?ai=1 to test it`;
+    }
+  }
 
   // Does the Gemini model exist for this key? (Listing models is free; the key is never shown.)
   const key = process.env.GEMINI_API_KEY;
@@ -67,7 +82,7 @@ export default async (req?: Request): Promise<Response> => {
       const st = await modelStatus(key).catch(() => null);
       out.geminiModel = !st ? 'could not check' : `${st.model} · ${st.ok ? 'ok, ' : ''}${st.detail}`;
     } else {
-      out.geminiModel = `${configuredModel()} · add ?gemini=1 to test it`;
+      out.geminiModel = `${configuredModel()} · add ?ai=1 to test it`;
     }
   }
 
@@ -108,7 +123,7 @@ export default async (req?: Request): Promise<Response> => {
   if (cached) {
     Object.assign(out, cached.fields, { deepChecks: `saved ${Math.round((Date.now() - Date.parse(cached.at)) / 60_000)} min ago (they run at most every 10 min)` });
   } else if (cacheDb && (probe || deepComments)) {
-    const fields = Object.fromEntries(['geminiModel', 'comments', 'draftErrors'].filter((k) => out[k]).map((k) => [k, out[k]]));
+    const fields = Object.fromEntries(['claudeModel', 'geminiModel', 'comments', 'draftErrors'].filter((k) => out[k]).map((k) => [k, out[k]]));
     await cacheDb.from('secrets').upsert({ name: 'state:health_deep', value: JSON.stringify({ at: new Date().toISOString(), fields }), expires_at: null, updated_at: new Date().toISOString() });
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

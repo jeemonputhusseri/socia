@@ -75,8 +75,10 @@ export const STUDY_TODOS: Todo[] = [
     detail: 'Site configuration, then Environment variables. Sign-in has replaced it.',
   },
   {
-    id: 'house-billing',
-    text: "Sort out Google billing for Socia's Gemini key",
+    id: 'house-anthropic',
+    text: 'Add ANTHROPIC_API_KEY in Netlify, so Claude writes for Socia',
+    detail: 'Create the key at console.anthropic.com (API keys), add some credit under Billing, then paste it in Netlify: Site configuration, then Environment variables. Redeploy once.',
+    due: '2026-12-20',
   },
   {
     id: 'house-token',
@@ -86,10 +88,16 @@ export const STUDY_TODOS: Todo[] = [
   },
 ];
 
-/** Pure: adds seeded jobs this list doesn't have yet (by id), keeping everything already there. */
+/** Seeded jobs no longer needed: Google billing went with the move to Claude (19 Dec 2026). */
+export const RETIRED_TODOS = ['house-billing'];
+
+/** Pure: adds seeded jobs this list doesn't have yet (by id), keeping everything already there,
+ *  and puts away retired ones not yet done. */
 export function withTodos(list: Todo[] | undefined, seeds: Todo[] = STUDY_TODOS): Todo[] {
   const have = new Set((list ?? []).map((t) => t.id));
-  return [...(list ?? []), ...seeds.filter((s) => !have.has(s.id))];
+  const at = new Date().toISOString();
+  const kept = (list ?? []).map((t) => (RETIRED_TODOS.includes(t.id) && !t.doneAt && !t.deletedAt ? { ...t, deletedAt: at } : t));
+  return [...kept, ...seeds.filter((s) => !have.has(s.id))];
 }
 
 /** Pure: the open jobs, soonest due first (no date last, then in list order). */

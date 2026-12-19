@@ -1,6 +1,6 @@
+import { aiJson } from './ai';
 import { ReviewResult, type ReviewRequest } from '../../src/contracts';
 import { FORMULAS } from '../../src/hooks';
-import { geminiJson } from './gemini';
 import { systemPrompt, writingRules } from '../functions/create';
 
 /**
@@ -44,14 +44,14 @@ export function reviewPrompt(r: ReviewRequest): string {
   ].join('\n');
 }
 
-export async function reviewPackage(key: string, r: ReviewRequest, o: { budgetMs: number; thinking?: 'low'; keepThinking?: boolean }): Promise<ReviewResult> {
+export async function reviewPackage(r: ReviewRequest, o: { budgetMs: number; thinking?: 'low'; keepThinking?: boolean }): Promise<ReviewResult> {
   const system = `${systemPrompt(r.request)}\n\nYou are now the page's editor, reviewing a post the creator changed by hand.`;
   let user = reviewPrompt(r);
   const t0 = Date.now();
   for (let attempt = 0; attempt < 2; attempt++) {
     const left = o.budgetMs - (Date.now() - t0);
     if (attempt > 0 && left < 8000) break;
-    const text = await geminiJson(key, system, user, { temperature: 0.3, budgetMs: left, thinking: o.thinking, keepThinking: o.keepThinking });
+    const text = await aiJson(system, user, { temperature: 0.3, budgetMs: left, thinking: o.thinking, keepThinking: o.keepThinking });
     let candidate: unknown;
     try {
       candidate = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));

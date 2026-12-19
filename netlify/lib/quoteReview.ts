@@ -1,5 +1,5 @@
+import { aiJson } from './ai';
 import { QuoteReview, type QuoteReviewRequest } from '../../src/contracts';
-import { geminiJson } from './gemini';
 import { systemPrompt } from '../functions/create';
 
 /** "Rate my quote": Gemini's second opinion on a line the creator typed, before anything is written. */
@@ -26,14 +26,14 @@ export function quotePrompt(r: QuoteReviewRequest): string {
     .join('\n');
 }
 
-export async function reviewQuote(key: string, r: QuoteReviewRequest, budgetMs: number): Promise<QuoteReview> {
+export async function reviewQuote(r: QuoteReviewRequest, budgetMs: number): Promise<QuoteReview> {
   const system = `${systemPrompt(r.request)}\n\nYou are now the page's editor, rating a line the creator wants to post.`;
   let user = quotePrompt(r);
   const t0 = Date.now();
   for (let attempt = 0; attempt < 2; attempt++) {
     const left = budgetMs - (Date.now() - t0);
     if (attempt > 0 && left < 6000) break;
-    const text = await geminiJson(key, system, user, { temperature: 0.3, budgetMs: left });
+    const text = await aiJson(system, user, { temperature: 0.3, budgetMs: left });
     try {
       const checked = QuoteReview.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));
       if (checked.success) return r.quoteBy ? { ...checked.data, tweaks: [] } : checked.data;
@@ -42,5 +42,5 @@ export async function reviewQuote(key: string, r: QuoteReviewRequest, budgetMs: 
       user += '\n\nYour last answer was not valid JSON. Return only the JSON object.';
     }
   }
-  throw new Error('Gemini could not rate it just now. Try again in a minute.');
+  throw new Error('The AI could not rate it just now. Try again in a minute.');
 }

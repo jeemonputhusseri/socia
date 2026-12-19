@@ -147,7 +147,7 @@ export async function createPackage(
 /** A reply with no JSON body: Netlify cut the function off (about 10 seconds) or it crashed. */
 export function serverError(status: number): string {
   return status === 502 || status === 504
-    ? 'The server took too long (usually Gemini being slow). Try again in a minute.'
+    ? 'The server took too long (usually the AI being slow). Try again in a minute.'
     : `Server returned ${status}`;
 }
 

@@ -50,7 +50,7 @@ export function PostedReviewCard({ build }: { build: () => PostedReviewRequest }
         }
       />
       {!result && !busy && (
-        <p className="m-0 text-xs text-muted">Gemini reads the post from Instagram itself (the cover, the caption as posted and its numbers) and says what worked and what to change.</p>
+        <p className="m-0 text-xs text-muted">Claude reads the post from Instagram itself (the cover, the caption as posted and its numbers) and says what worked and what to change.</p>
       )}
       {error && <p className="m-0 text-sm text-bad">{error}</p>}
       {result && (

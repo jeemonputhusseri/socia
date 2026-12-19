@@ -1,6 +1,6 @@
+import { aiJson } from './ai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { geminiJson } from './gemini';
 import { Ig } from './instagram';
 import { loadToken } from './pull';
 import { picture } from './postedReview';
@@ -49,7 +49,7 @@ async function coverUrl(ig: Ig, id: string): Promise<string | null> {
  * quote on the picture is what people see, while the caption can say something else.
  * Returns id -> words; '' when the picture has none; a post that failed is left out (tried later).
  */
-export async function readScreenText(key: string, db: SupabaseClient<any, 'socia'>, ids: string[], budgetMs: number): Promise<Record<string, string>> {
+export async function readScreenText(db: SupabaseClient<any, 'socia'>, ids: string[], budgetMs: number): Promise<Record<string, string>> {
   const started = Date.now();
   const ig = await Ig.connect((await loadToken(db)).token);
   const out: Record<string, string> = {};
@@ -60,7 +60,7 @@ export async function readScreenText(key: string, db: SupabaseClient<any, 'socia
       try {
         const image = await picture(await coverUrl(ig, id));
         if (!image) continue;
-        const raw = await geminiJson(key, 'You read text on images exactly.', SCREEN_TEXT_PROMPT, { image, temperature: 0, budgetMs: Math.min(60_000, budgetMs - (Date.now() - started)) });
+        const raw = await aiJson('You read text on images exactly.', SCREEN_TEXT_PROMPT, { image, temperature: 0, budgetMs: Math.min(60_000, budgetMs - (Date.now() - started)) });
         out[id] = parseScreenText(raw);
       } catch {
         /* this one is tried again on a later check */

@@ -1,3 +1,4 @@
+import { aiMissing } from '../lib/ai';
 import { z } from 'zod';
 import { serverDb } from '../lib/db';
 import { authError, json } from '../lib/http';
@@ -57,10 +58,10 @@ export default async (req: Request): Promise<Response> => {
 
   const engage = Engage.safeParse(body);
   if (engage.success) {
-    const k = process.env.GEMINI_API_KEY;
-    if (!k) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
+    const missing = aiMissing();
+    if (missing) return json({ error: missing }, 500);
     try {
-      const options = await draftEngage(k, engage.data.voice, engage.data.page, engage.data.caption, 24000, engage.data.image);
+      const options = await draftEngage(engage.data.voice, engage.data.page, engage.data.caption, 24000, engage.data.image);
       return json({ comment: options[0], options });
     } catch (e) {
       return fail('Comments', (e as Error).message);
@@ -72,11 +73,11 @@ export default async (req: Request): Promise<Response> => {
   if (process.env.MOCK_AI === '1') {
     return json({ drafts: draft.data.items.map((i) => ({ id: i.id, reply: `Thank you, @${i.username} 🤍 Wishing you a gentle morning.` })) });
   }
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
+  const missing = aiMissing();
+  if (missing) return json({ error: missing }, 500);
 
   try {
-    return json({ drafts: await draftReplies(key, draft.data.voice, draft.data.items, draft.data.recent ?? []) });
+    return json({ drafts: await draftReplies(draft.data.voice, draft.data.items, draft.data.recent ?? []) });
   } catch (e) {
     const message = (e as Error).message;
     await logDraftError(db, message, draft.data.items.length).catch(() => {});

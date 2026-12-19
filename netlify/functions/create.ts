@@ -1,10 +1,10 @@
+import { aiJson, aiMissing } from '../lib/ai';
 import { CarouselPackage, CreateRequest, ImagePackage, ReelPackage, StoryPackage, type CreateResponse } from '../../src/contracts';
 import { sampleCarousel, sampleImage, sampleReel, sampleStory } from '../lib/sample';
 import { authError, json } from '../lib/http';
 import { serverDb } from '../lib/db';
 import { JOB_ID } from '../lib/jobs';
 import { FORMULAS } from '../../src/hooks';
-import { geminiJson } from '../lib/gemini';
 import { HOUSE_LOOK } from '../../src/scenes';
 import { SOFT_WORDS } from '../../src/fresh';
 import { CLICHES, clichesIn } from '../../src/cliches';
@@ -28,13 +28,13 @@ export default async (req: Request): Promise<Response> => {
   const brief = parsed.data;
 
   if (process.env.MOCK_AI === '1') return json(samplePackage(brief));
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return json({ error: 'GEMINI_API_KEY is not set. Add it to .env.local, or set MOCK_AI=1.' }, 500);
+  const missing = aiMissing();
+  if (missing) return json({ error: missing }, 500);
 
   try {
     // Netlify cuts this site's functions off at 30 seconds (measured 9 Dec 2026; the docs say 60).
     // 27 leaves room for a cold start and the reply.
-    return json(await writePackage(key, brief, { budgetMs: 27000 }));
+    return json(await writePackage(brief, { budgetMs: 27000 }));
   } catch (e) {
     return fail('Create', (e as Error).message);
   }
@@ -58,12 +58,11 @@ async function jobStatus(job: string | null): Promise<Response> {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Asks Gemini for one package and checks its shape, asking again (with the problems named) when
+ * Asks the AI (Claude, Gemini as backup) for one package and checks its shape, asking again (with the problems named) when
  * it doesn't fit. With `busyRetries`, a busy or slow Gemini is waited out and tried again while
  * time remains (the background job has minutes; the quick path has none to spare).
  */
 export async function writePackage(
-  key: string,
   brief: CreateRequest,
   o: { budgetMs: number; thinking?: 'low'; busyRetries?: number; callMs?: number; keepThinking?: boolean },
 ): Promise<CreateResponse> {
@@ -75,17 +74,17 @@ export async function writePackage(
   let busyLeft = o.busyRetries ?? 0;
   let shapeFails = 0;
   let first = true;
-  // A good package that used clichés: kept while Gemini rewrites those lines once.
+  // A good package that used clichés: kept while the AI rewrites those lines once.
   let kept: CreateResponse | null = null;
   while ((first || left() > 8000) && shapeFails < 2) {
     first = false;
     let text: string;
     try {
-      text = await geminiJson(key, system, user, { temperature: 0.9, budgetMs: Math.min(left(), o.callMs ?? Infinity), thinking: o.thinking, keepThinking: o.keepThinking });
+      text = await aiJson(system, user, { temperature: 0.9, budgetMs: Math.min(left(), o.callMs ?? Infinity), thinking: o.thinking, keepThinking: o.keepThinking });
     } catch (e) {
       const msg = (e as Error).message;
       if (kept) return kept;
-      if (busyLeft > 0 && /busy|too long/i.test(msg) && left() > 40000) {
+      if (busyLeft > 0 && /busy|too long|overloaded|rate-limited/i.test(msg) && left() > 40000) {
         busyLeft--;
         console.log(`create: ${msg} Waiting, then trying again.`);
         await sleep(10000);
@@ -116,7 +115,7 @@ export async function writePackage(
     const issues = checked.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     user += `\n\nYour last answer failed validation (${issues}). Return the corrected JSON only.`;
   }
-  throw new Error(shapeFails ? 'The AI answer did not match the expected shape twice. Try again.' : 'Gemini took too long to answer. Try again in a minute.');
+  throw new Error(shapeFails ? 'The AI answer did not match the expected shape twice. Try again.' : 'The AI took too long to answer. Try again in a minute.');
 }
 
 export const config = { path: '/api/create' };

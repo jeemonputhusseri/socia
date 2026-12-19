@@ -1,6 +1,6 @@
+import { aiJson, aiMissing } from '../lib/ai';
 import { z } from 'zod';
 import { authError, json } from '../lib/http';
-import { geminiJson } from '../lib/gemini';
 import { fetchPreview, isMetaSite } from '../lib/linkPreview';
 import { fail } from '../lib/problems';
 
@@ -25,10 +25,10 @@ const SYSTEM = [
   'Return only JSON: {"quote":"...","idea":"...","visual":"..."}',
 ].join('\n');
 
-async function ask(key: string, user: string, image?: { mime: string; data: string }) {
-  const text = await geminiJson(key, SYSTEM, user, { budgetMs: 25000, image });
+async function ask(user: string, image?: { mime: string; data: string }) {
+  const text = await aiJson(SYSTEM, user, { budgetMs: 25000, image });
   const out = Out.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));
-  if (!out.success) throw new Error('Gemini could not read this. Try another, or type the idea.');
+  if (!out.success) throw new Error('The AI could not read this. Try another, or type the idea.');
   return out.data;
 }
 
@@ -37,8 +37,8 @@ export default async (req: Request): Promise<Response> => {
   if (denied) return denied;
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   const raw = await req.json().catch(() => null);
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return json({ error: 'GEMINI_API_KEY is not set.' }, 500);
+  const missing = aiMissing();
+  if (missing) return json({ error: missing }, 500);
   const note = (raw as { note?: string } | null)?.note;
   const noteLine = note ? `The creator's note: ${note}` : 'No note.';
 
@@ -46,7 +46,7 @@ export default async (req: Request): Promise<Response> => {
     const img = FromImage.safeParse(raw);
     if (img.success) {
       const [, mime, data] = /^data:(image\/[a-z]+);base64,(.*)$/s.exec(img.data.image)!;
-      return json(await ask(key, noteLine, { mime, data }));
+      return json(await ask(noteLine, { mime, data }));
     }
     const link = FromLink.safeParse(raw);
     if (!link.success) return json({ error: 'Send an image or a link.' }, 400);
@@ -55,7 +55,7 @@ export default async (req: Request): Promise<Response> => {
     }
     const p = await fetchPreview(link.data.link);
     if (!p) return json({ readable: false, error: 'This link has no public preview Socia can read. Open it and add a note.' }, 200);
-    const out = await ask(key, [`Post caption: ${p.caption || p.description || p.title}`, `Title: ${p.title}`, noteLine].join('\n'), p.image);
+    const out = await ask([`Post caption: ${p.caption || p.description || p.title}`, `Title: ${p.title}`, noteLine].join('\n'), p.image);
     return json({ ...out, readable: true, thumb: p.image ? `data:${p.image.mime};base64,${p.image.data}` : undefined });
   } catch (e) {
     return fail('Idea', (e as Error).message);

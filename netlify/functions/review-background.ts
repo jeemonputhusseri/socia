@@ -1,3 +1,4 @@
+import { aiMissing } from '../lib/ai';
 import { PostedReviewRequest, ReviewRequest } from '../../src/contracts';
 import { serverDb } from '../lib/db';
 import { reviewPosted } from '../lib/postedReview';
@@ -13,15 +14,14 @@ export default (req: Request): Promise<void> =>
   runJob(req, async (body) => {
     const posted = PostedReviewRequest.safeParse(body);
     if (posted.success) {
-      const key = process.env.GEMINI_API_KEY;
       const db = serverDb();
-      if (!key || !db) throw new Error('The server is not set up for reviews.');
-      return reviewPosted(key, db, posted.data, 180000);
+      if (aiMissing() || !db) throw new Error('The server is not set up for reviews.');
+      return reviewPosted(db, posted.data, 180000);
     }
     const parsed = ReviewRequest.safeParse(body);
     if (!parsed.success) throw new Error('Bad request.');
     if (process.env.MOCK_AI === '1') return { verdict: 'ready', summary: 'Reads well. (Sample review.)', good: [], fixes: [] };
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) throw new Error('GEMINI_API_KEY is not set.');
-    return reviewPackage(key, parsed.data, { budgetMs: 180000, keepThinking: true });
+    const missing = aiMissing();
+    if (missing) throw new Error(missing);
+    return reviewPackage(parsed.data, { budgetMs: 180000, keepThinking: true });
   });

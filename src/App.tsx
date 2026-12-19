@@ -96,10 +96,11 @@ export default function App() {
   // 12: the deep study (19 Dec): richer colour in the video prompt, and the new scene bank (fewer
   //     cups and windows, more sky) unless the bank was edited.
   // 13: a To do list on Plan, with the study's profile jobs and the open housekeeping (19 Dec).
+  // 14: Claude writes now: the Anthropic key job in place of Google billing (19 Dec).
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 13) return;
-    const next = { ...settings, settingsVersion: 13 };
+    if (!settings || v >= 14) return;
+    const next = { ...settings, settingsVersion: 14 };
     next.todos = withTodos(next.todos);
     next.promptTemplate = next.promptTemplate
       .replace('Soft golden sunlight {light detail}.', OLD_PROMPT_LIGHT)

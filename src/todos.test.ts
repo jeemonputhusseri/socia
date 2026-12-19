@@ -11,6 +11,14 @@ describe('to do list', () => {
     expect(twice.find((t) => t.id === 'study-bio')?.doneAt).toBe('2026-12-19T10:00:00Z');
   });
 
+  it('puts away retired jobs that were still open, and keeps done ones', () => {
+    const list = withTodos([{ id: 'house-billing', text: 'Google billing' }]);
+    expect(list.find((t) => t.id === 'house-billing')?.deletedAt).toBeTruthy();
+    expect(list.some((t) => t.id === 'house-anthropic')).toBe(true);
+    const done = withTodos([{ id: 'house-billing', text: 'Google billing', doneAt: 'x' }]);
+    expect(done.find((t) => t.id === 'house-billing')?.deletedAt).toBeUndefined();
+  });
+
   it('lists open jobs soonest first, undated last, and leaves out done and removed ones', () => {
     const list = [
       { id: 'a', text: 'no date' },

@@ -86,7 +86,7 @@ export function QuoteBox({ quote, onQuote, by, onBy, recentLines, askGemini }: P
       {rating && !review && (
         <Button onClick={ask} disabled={busy}>
           <Sparkles size={15} aria-hidden="true" />
-          {busy ? 'Gemini is reading it…' : 'Ask Gemini to rate it'}
+          {busy ? 'Claude is reading it…' : 'Ask Claude to rate it'}
         </Button>
       )}
       {error && <p className="m-0 text-sm text-bad">{error}</p>}
@@ -94,7 +94,7 @@ export function QuoteBox({ quote, onQuote, by, onBy, recentLines, askGemini }: P
       {review && (
         <div className="rounded-xl border border-line bg-raised p-3 flex flex-col gap-1.5">
           <div className="text-sm font-medium">
-            Gemini: {review.score}/10{review.theme && review.theme !== 'none' ? ` · fits "${review.theme}"` : ''}
+            Claude: {review.score}/10{review.theme && review.theme !== 'none' ? ` · fits "${review.theme}"` : ''}
           </div>
           <p className="m-0 text-[13px] text-ink-soft">{review.verdict}</p>
           {review.good.map((g) => (

@@ -64,7 +64,7 @@ export async function addImageIdea(file: Blob, note = '', link?: string): Promis
   }
   const idea = await addIdea({ text, note: [note, visual && `Visual: ${visual}`].filter(Boolean).join(' · ') || undefined, link, source: 'image', hasImage: true });
   keepThumb(idea.id, thumb);
-  if (failed) throw new Error(`Saved the image, but Gemini couldn't read it yet: ${failed}`);
+  if (failed) throw new Error(`Saved the image, but the AI couldn't read it yet: ${failed}`);
   return idea;
 }
 
@@ -159,7 +159,7 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
       {busy && <p className="m-0 text-xs text-muted">Socia is reading it…</p>}
       {error && <p className="m-0 text-xs text-warn">{error}</p>}
       <p className="m-0 text-[11px] text-muted">
-        Images: a screenshot works best (Gemini reads the quote and the mood). From other apps, use Share → Socia.
+        Images: a screenshot works best (the AI reads the quote and the mood). From other apps, use Share → Socia.
       </p>
 
       {open && (

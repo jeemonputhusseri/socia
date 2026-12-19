@@ -1,4 +1,4 @@
-import { geminiJson } from './gemini';
+import { aiJson } from './ai';
 import { SIMPLE_ENGLISH } from '../../src/simple';
 
 export interface DraftItem {
@@ -131,13 +131,13 @@ export function needsRedo(drafts: { id: string; reply: string }[], recent: strin
 }
 
 /** Gemini drafts one reply per comment; returns { id, reply } for each comment it answered. */
-export async function draftReplies(key: string, voice: string, items: DraftItem[], recent: string[] = [], budgetMs = 22000): Promise<{ id: string; reply: string }[]> {
+export async function draftReplies(voice: string, items: DraftItem[], recent: string[] = [], budgetMs = 22000): Promise<{ id: string; reply: string }[]> {
   const start = Date.now();
   // Only the words of each comment go to Gemini, never who wrote it: people's Instagram details stay here.
   const line = (i: DraftItem) => `id ${i.id}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`;
   // The best model with full thinking, like Create (normally in a background job, so time is no issue).
   const opts = { temperature: 1 };
-  const text = await geminiJson(key, systemPrompt(voice, recent), items.map(line).join('\n'), { ...opts, budgetMs: Math.round(budgetMs * 0.65) });
+  const text = await aiJson(systemPrompt(voice, recent), items.map(line).join('\n'), { ...opts, budgetMs: Math.round(budgetMs * 0.65) });
   const read = readDrafts(text, items);
   if (!read) throw new Error('The AI drafts came back in the wrong shape. Try again.');
   let out = read.map((d) => ({ ...d, reply: dropQuestions(d.reply) }));
@@ -155,7 +155,7 @@ export async function draftReplies(key: string, voice: string, items: DraftItem[
       ...keep.map((r) => `- ${r}`),
     ].join('\n');
     try {
-      const fixed = readDrafts(await geminiJson(key, systemPrompt(voice, recent), user, { ...opts, budgetMs: left - 1000 }), again) ?? [];
+      const fixed = readDrafts(await aiJson(systemPrompt(voice, recent), user, { ...opts, budgetMs: left - 1000 }), again) ?? [];
       const byId = new Map(fixed.filter((d) => d.reply.trim()).map((d) => [d.id, dropQuestions(d.reply)]));
       out = out.map((d) => (byId.has(d.id) ? { ...d, reply: byId.get(d.id)! } : d));
     } catch {
@@ -212,7 +212,7 @@ export function readDrafts(text: string, items: DraftItem[]): { id: string; repl
  * pick the one that sounds like you: specific to what they posted (their caption or a screenshot),
  * never self-promotion. The best model with full thinking, like reply drafts.
  */
-export async function draftEngage(key: string, voice: string, page: string, caption?: string, budgetMs = 24000, image?: string): Promise<string[]> {
+export async function draftEngage(voice: string, page: string, caption?: string, budgetMs = 24000, image?: string): Promise<string[]> {
   const system = [
     "You write three different comments that @life.is.beautiful_._ (a faceless good-morning quote page) could leave on a bigger page's post.",
     'VOICE RULES:',
@@ -232,7 +232,7 @@ export async function draftEngage(key: string, voice: string, page: string, capt
   ].join('\n');
   const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}${image ? '\nA screenshot of their post is attached.' : ''}`;
   const pic = image ? /^data:(image\/[a-z]+);base64,(.*)$/s.exec(image) : null;
-  const text = await geminiJson(key, system, user, { temperature: 1, budgetMs, image: pic ? { mime: pic[1], data: pic[2] } : undefined });
+  const text = await aiJson(system, user, { temperature: 1, budgetMs, image: pic ? { mime: pic[1], data: pic[2] } : undefined });
   const options = parseEngage(text);
   if (!options.length) throw new Error('The AI comments came back empty. Try again.');
   return options;
