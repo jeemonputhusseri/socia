@@ -35,6 +35,27 @@ export function currentSession(): Session | null {
   return current;
 }
 
+/**
+ * The saved session, renewed first if its hour is up. A phone app left in the background misses
+ * Supabase's timed renewal, so without this the first calls after reopening sent an expired
+ * sign-in and the server said "Sign in with your own account" (seen 20 Dec).
+ */
+export async function freshSession(): Promise<Session | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  current = data.session;
+  return current;
+}
+
+/** Forces a renewal (after the server turned the sign-in down). True when a new session came back. */
+export async function renewSession(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error || !data.session) return false;
+  current = data.session;
+  return true;
+}
+
 export function onSession(fn: (s: Session | null) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);

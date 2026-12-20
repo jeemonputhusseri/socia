@@ -2,14 +2,14 @@ import { useRef, useState } from 'react';
 import { ExternalLink, ImagePlus, Lightbulb, Pencil, Trash2 } from 'lucide-react';
 import type { Settings } from '../settings';
 import { Button, Card, CardHeader } from '../ui';
-import { authHeaders } from '../api';
+import { apiFetch } from '../api';
 import { serverError } from '../api';
 import { toast } from '../toast';
 import { addIdea, deleteIdea, keepThumb, liveIdeas, shrinkImage, thumbFor, unusedIdeas, updateIdea, type Idea } from '../ideas';
 
 /** Gemini reads an image into words; the image itself isn't kept anywhere. */
 async function readImage(dataUrl: string, note: string): Promise<{ quote: string; idea: string; visual: string }> {
-  const res = await fetch('/api/idea', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ image: dataUrl, note: note || undefined }) });
+  const res = await apiFetch('/api/idea', { method: 'POST', body: JSON.stringify({ image: dataUrl, note: note || undefined }) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return body;
@@ -29,7 +29,7 @@ export async function addLinkIdea(link: string, note = ''): Promise<{ idea: Idea
     return { idea, read: false };
   }
   try {
-    const res = await fetch('/api/idea', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ link, note: note || undefined }) });
+    const res = await apiFetch('/api/idea', { method: 'POST', body: JSON.stringify({ link, note: note || undefined }) });
     const body = (await res.json().catch(() => ({}))) as { readable?: boolean; quote?: string; idea?: string; visual?: string; thumb?: string };
     if (res.ok && body.readable && body.idea) {
       const text = body.quote ? `"${body.quote}": ${body.idea}` : body.idea;

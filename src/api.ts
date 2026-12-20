@@ -1,5 +1,5 @@
 import { CreateResponse, PostedReviewResult, QuoteReview, ReviewResult, type CreateRequest, type PostedReviewRequest, type QuoteReviewRequest, type ReviewRequest } from './contracts';
-import { currentSession } from './supabase';
+import { currentSession, freshSession, renewSession } from './supabase';
 
 const PASSCODE_KEY = 'socia.passcode';
 
@@ -29,13 +29,25 @@ export function authHeaders(): Record<string, string> {
   return h;
 }
 
+/**
+ * Calls Socia's server with a sign-in that is still good: renewed first if it has run out, and
+ * after a 401 renewed once more and tried again. Every server call goes through here.
+ */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  await freshSession().catch(() => null);
+  const send = () => fetch(path, { ...init, headers: { ...authHeaders(), ...((init.headers as Record<string, string> | undefined) ?? {}) } });
+  const res = await send();
+  if (res.status !== 401 || !currentSession() || !(await renewSession().catch(() => false))) return res;
+  return send();
+}
+
 /** Whether the server can be called at all from this device. */
 export function canCallServer(): boolean {
   return !!currentSession() || !!getPasscode();
 }
 
 async function createOnce(req: CreateRequest): Promise<CreateResponse> {
-  const res = await fetch('/api/create', { method: 'POST', headers: authHeaders(), body: JSON.stringify(req) });
+  const res = await apiFetch('/api/create', { method: 'POST', body: JSON.stringify(req) });
   const data = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
   return CreateResponse.parse(data);
@@ -67,7 +79,7 @@ export async function inBackground<T>(fn: string, body: Record<string, unknown>,
   const job = crypto.randomUUID();
   let res: Response;
   try {
-    res = await fetch(`/.netlify/functions/${fn}`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ job, ...body }) });
+    res = await apiFetch(`/.netlify/functions/${fn}`, { method: 'POST', body: JSON.stringify({ job, ...body }) });
   } catch {
     throw new NotStarted();
   }
@@ -77,7 +89,7 @@ export async function inBackground<T>(fn: string, body: Record<string, unknown>,
   let seen = false;
   await sleep(poll.firstMs);
   while (Date.now() - t0 < poll.maxMs) {
-    const r = await fetch(`/api/create?job=${job}`, { headers: authHeaders() }).catch(() => null);
+    const r = await apiFetch(`/api/create?job=${job}`).catch(() => null);
     const got = r ? ((await r.json().catch(() => null)) as { status?: string; result?: unknown; error?: string } | null) : null;
     if (r?.status === 401) throw new Error(got?.error ?? 'Sign in first (Settings > Account).');
     if (got?.status === 'done') return parse(got.result);
@@ -101,7 +113,7 @@ export async function reviewPackage(payload: ReviewRequest, poll: Poll = POLL): 
   } catch (e) {
     if (!(e instanceof NotStarted)) throw e;
   }
-  const res = await fetch('/api/review', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const res = await apiFetch('/api/review', { method: 'POST', body: JSON.stringify(payload) });
   const data = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
   return ReviewResult.parse(data);
@@ -114,7 +126,7 @@ export async function reviewPosted(payload: PostedReviewRequest, poll: Poll = PO
   } catch (e) {
     if (!(e instanceof NotStarted)) throw e;
   }
-  const res = await fetch('/api/review', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const res = await apiFetch('/api/review', { method: 'POST', body: JSON.stringify(payload) });
   const data = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
   return PostedReviewResult.parse(data);
@@ -153,7 +165,7 @@ export function serverError(status: number): string {
 
 /** My quote: Gemini's rating of a line before anything is written (quick, one call). */
 export async function rateQuoteWithGemini(payload: QuoteReviewRequest): Promise<QuoteReview> {
-  const res = await fetch('/api/quote', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const res = await apiFetch('/api/quote', { method: 'POST', body: JSON.stringify(payload) });
   const data = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
   return QuoteReview.parse(data);

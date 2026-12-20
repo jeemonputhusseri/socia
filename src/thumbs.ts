@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { authHeaders, canCallServer } from './api';
+import { apiFetch, canCallServer } from './api';
 
 /**
  * Post pictures from Instagram, keyed by Instagram post id. Kept on this device and fetched again
@@ -42,7 +42,7 @@ export async function loadThumbs(force = false): Promise<void> {
   if (!force && Date.now() - state.at < MAX_AGE && Object.keys(state.thumbs).length) return;
   loading = true;
   try {
-    const res = await fetch('/api/thumbs', { headers: authHeaders() });
+    const res = await apiFetch('/api/thumbs');
     if (!res.ok) return;
     const body = (await res.json()) as { thumbs?: Record<string, string> };
     if (!body.thumbs) return;

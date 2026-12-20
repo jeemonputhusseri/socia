@@ -1,4 +1,4 @@
-import { authHeaders } from './api';
+import { apiFetch } from './api';
 import { supabase } from './supabase';
 
 /** Turning notifications on for this device: permission, a push subscription, saved to your account. */
@@ -69,7 +69,7 @@ export async function disablePush(): Promise<void> {
 }
 
 export async function sendTest(): Promise<{ sent: number }> {
-  const res = await fetch('/api/push', { method: 'POST', headers: authHeaders() });
+  const res = await apiFetch('/api/push', { method: 'POST' });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return body;

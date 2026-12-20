@@ -3,7 +3,7 @@ import { Send, Sparkles, X } from 'lucide-react';
 import type { Post } from '../db';
 import type { Settings } from '../settings';
 import { Button } from '../ui';
-import { authHeaders, canCallServer, serverError } from '../api';
+import { apiFetch, canCallServer, serverError } from '../api';
 import { useComments } from '../comments';
 import { syncStats } from '../stats';
 import { todayIST } from '../dates';
@@ -63,9 +63,8 @@ export function AskSheet({ posts, settings, onClose }: { posts: Post[]; settings
     setBusy(true);
     try {
       const context = askContext(posts, settings, todayIST(), { comments, account });
-      const res = await fetch('/api/ask', {
+      const res = await apiFetch('/api/ask', {
         method: 'POST',
-        headers: authHeaders(),
         body: JSON.stringify({ question: text, context, history: turns.slice(-3).map(({ q: qq, a }) => ({ q: qq.slice(0, 600), a: a.slice(0, 2000) })) }),
       });
       const body = await res.json().catch(() => ({ error: serverError(res.status) }));

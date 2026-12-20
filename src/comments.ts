@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { authHeaders, canCallServer, inBackground, NotStarted, serverError } from './api';
+import { apiFetch, canCallServer, inBackground, NotStarted, serverError } from './api';
 import { getSettings, saveSettings } from './db';
 
 /** Comments waiting for a reply: fetched from /api/comments, shared by Plan and the Comments screen. */
@@ -88,7 +88,7 @@ export async function loadComments(force = false, maxAgeMs = REFRESH_MS): Promis
   if (!force && state.data && Date.now() - state.at < maxAgeMs) return;
   set({ loading: true, error: '' });
   try {
-    const res = await fetch('/api/comments', { headers: authHeaders() });
+    const res = await apiFetch('/api/comments');
     // Reading comments never uses Gemini: a 502 or 504 here means Instagram answered too slowly.
     const slow = 'Instagram took too long to answer. Try again in a minute.';
     const body = await res.json().catch(() => ({ error: res.status === 502 || res.status === 504 ? slow : serverError(res.status) }));
@@ -132,7 +132,7 @@ async function draftOnce(items: { id: string; text: string; username: string; po
   } catch (e) {
     if (!(e instanceof NotStarted)) throw e;
   }
-  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const res = await apiFetch('/api/comments', { method: 'POST', body: JSON.stringify(payload) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return Object.fromEntries((body.drafts as { id: string; reply: string }[]).map((d) => [d.id, d.reply]));
@@ -173,14 +173,14 @@ export async function draftEngageComment(page: string, caption: string, voice: s
   } catch (e) {
     if (!(e instanceof NotStarted)) throw e;
   }
-  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  const res = await apiFetch('/api/comments', { method: 'POST', body: JSON.stringify(payload) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   return pick(body);
 }
 
 export async function sendReply(commentId: string, message: string): Promise<void> {
-  const res = await fetch('/api/comments', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'reply', commentId, message }) });
+  const res = await apiFetch('/api/comments', { method: 'POST', body: JSON.stringify({ action: 'reply', commentId, message }) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
   if (state.data) set({ data: { ...state.data, totals: { ...state.data.totals, replied: state.data.totals.replied + 1 } } });
