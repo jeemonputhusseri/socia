@@ -53,6 +53,7 @@ describe('discovery', () => {
     expect(discoveryNote('Tried accessing nonexisting field (business_discovery) on node type (User)', 'x')).toMatch(/Facebook-login/);
     expect(discoveryNote('Invalid user id', 'someone')).toMatch(/@someone.*personal account/);
     expect(discoveryNote('Application request limit reached', 'x')).toMatch(/too many requests/);
+    expect(discoveryNote('Error validating access token: Session has expired on Friday, 19-Feb-27', 'x')).toMatch(/run out/);
     expect(discoveryNote('weird', 'x')).toMatch(/Couldn't read @x/);
   });
 });

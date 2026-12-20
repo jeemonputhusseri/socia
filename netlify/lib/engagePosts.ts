@@ -47,6 +47,8 @@ export function parseLatest(resp: any): OtherPost | null {
 /** Pure: Instagram's error, said plainly. */
 export function discoveryNote(message: string, page: string): string {
   if (/nonexisting field \(business_discovery\)/i.test(message)) return "Reading other pages needs a Facebook-login token (IG_DISCOVERY_TOKEN). Add a screenshot or caption instead.";
+  if (/session has expired|error validating access token|access token.*(expired|invalid)/i.test(message))
+    return 'The reading token (IG_DISCOVERY_TOKEN) has run out or was changed. Make a new one and paste it in Netlify. Screenshots still work meanwhile.';
   if (/cannot be found|invalid user id|does not exist|not.*business/i.test(message))
     return `Couldn't read @${page}: it may be a personal account, or the name is wrong. Add a screenshot instead.`;
   if (/request limit|too many/i.test(message)) return 'Instagram says too many requests just now. Try again in an hour, or add a screenshot.';
