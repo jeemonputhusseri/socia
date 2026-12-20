@@ -141,12 +141,33 @@ async function draftOnce(items: { id: string; text: string; username: string; po
 /** Posts the reply on Instagram. Only ever called from your tap on Send. */
 /** A warm comment for a bigger page's post; you copy it and post it yourself. */
 /** Three comment options for another page's post, from its caption and/or a screenshot (data URL). */
-export async function draftEngageComment(page: string, caption: string, voice: string, image?: string): Promise<string[]> {
+/** The other page's post Socia read itself (Instagram's Business Discovery, Facebook-login token only). */
+export interface OtherPost {
+  id: string;
+  caption: string;
+  mediaType: string;
+  permalink?: string;
+  timestamp: string;
+}
+
+export interface EngageDraft {
+  options: string[];
+  post: OtherPost | null;
+  /** Why Socia couldn't read their post, in plain words. */
+  note?: string;
+}
+
+/** Pure: the server's answer as options, the post read and any note. */
+export function readEngage(v: unknown): EngageDraft {
+  const b = (v ?? {}) as { comment?: string; options?: string[]; post?: OtherPost | null; note?: string };
+  const options = b.options?.length ? b.options : b.comment ? [b.comment] : [];
+  const post = b.post && typeof b.post.id === 'string' ? b.post : null;
+  return { options, post, ...(typeof b.note === 'string' && b.note ? { note: b.note } : {}) };
+}
+
+export async function draftEngageComment(page: string, caption: string, voice: string, image?: string): Promise<EngageDraft> {
   const payload = { action: 'engage', page, caption: caption || undefined, image, voice };
-  const pick = (v: unknown) => {
-    const b = v as { comment?: string; options?: string[] };
-    return b.options?.length ? b.options : b.comment ? [b.comment] : [];
-  };
+  const pick = readEngage;
   try {
     return await inBackground('comments-background', { payload }, pick);
   } catch (e) {

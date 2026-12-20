@@ -3,14 +3,15 @@ import { z } from 'zod';
 import { serverDb } from '../lib/db';
 import { authError, json } from '../lib/http';
 import { loadComments, loadSkips, postReply } from '../lib/comments';
-import { draftEngage, draftReplies } from '../lib/drafts';
+import { draftReplies } from '../lib/drafts';
+import { engageFor } from '../lib/engagePosts';
 import { isPermissionError } from '../lib/instagram';
 import { fail } from '../lib/problems';
 
 /**
  * /api/comments (signed in, or passcode):
  *   GET                  comments on the last 14 days of posts that are still waiting for a reply
- *   POST {action:"draft", items, voice}   Gemini drafts a reply for each, in the page voice
+ *   POST {action:"draft", items, voice}   the AI drafts a reply for each, in the page voice
  *   POST {action:"reply", commentId, message}   posts one reply as the account (only on your tap)
  */
 
@@ -25,7 +26,7 @@ export const Engage = z.object({
   action: z.literal('engage'),
   page: z.string().regex(/^[\w.]{1,30}$/),
   caption: z.string().max(2200).optional(),
-  /** A screenshot of their post, so the comment can fit it (Socia can't read other pages' posts). */
+  /** A screenshot of their post. Without it (or a caption), Socia reads their latest post itself when the token allows. */
   image: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(4_000_000).optional(),
   voice: z.string().max(12000),
 });
@@ -61,8 +62,7 @@ export default async (req: Request): Promise<Response> => {
     const missing = aiMissing();
     if (missing) return json({ error: missing }, 500);
     try {
-      const options = await draftEngage(engage.data.voice, engage.data.page, engage.data.caption, 24000, engage.data.image);
-      return json({ comment: options[0], options });
+      return json(await engageFor(db, engage.data, 22000));
     } catch (e) {
       return fail('Comments', (e as Error).message);
     }

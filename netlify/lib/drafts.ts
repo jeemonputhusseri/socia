@@ -225,12 +225,12 @@ export async function draftEngage(voice: string, page: string, caption?: string,
     '- 8 to 20 words. One sentence, two at most. At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️.',
     '- Never mention our page, never say "check out", "follow", "DM" or "collab", never ask a question.',
     '- No generic praise like "Great post!" or "So true!" on its own; add one thought of our own.',
-    '- If a screenshot is given, read the words on it: that is their post. Comment on what it says.',
-    '- If neither caption nor screenshot is given, write warm comments that fit a good-morning or gentle-quote post.',
+    '- If a picture is given (their post, or a screenshot of it), read the words on it: that is their post. Comment on what it says.',
+    '- If neither caption nor picture is given, write warm comments that fit a good-morning or gentle-quote post.',
     '- The three must differ: 1) what the words made you feel or remember, 2) a small thought that adds to theirs, 3) a short warm one (under 10 words). Never the same opening word twice.',
     'Return only JSON: {"comments":["...","...","..."]}',
   ].join('\n');
-  const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}${image ? '\nA screenshot of their post is attached.' : ''}`;
+  const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}${image ? '\nA picture of their post is attached.' : ''}`;
   const pic = image ? /^data:(image\/[a-z]+);base64,(.*)$/s.exec(image) : null;
   const text = await aiJson(system, user, { temperature: 1, budgetMs, image: pic ? { mime: pic[1], data: pic[2] } : undefined });
   const options = parseEngage(text);

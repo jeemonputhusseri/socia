@@ -1,6 +1,8 @@
 import { aiMissing } from '../lib/ai';
 import { runJob } from '../lib/jobs';
-import { draftEngage, draftReplies } from '../lib/drafts';
+import { draftReplies } from '../lib/drafts';
+import { engageFor } from '../lib/engagePosts';
+import { serverDb } from '../lib/db';
 import { Draft, Engage } from './comments';
 
 /**
@@ -19,9 +21,10 @@ export default (req: Request): Promise<void> =>
     }
     const engage = Engage.safeParse(body);
     if (engage.success) {
-      if (process.env.MOCK_AI === '1') return { comment: 'This one stayed with me all morning 🌸', options: ['This one stayed with me all morning 🌸', 'Saving this for the days I forget it 🤍', 'Needed these words before the day began ☀️'] };
-      const options = await draftEngage(engage.data.voice, engage.data.page, engage.data.caption, 60000, engage.data.image);
-      return { comment: options[0], options };
+      if (process.env.MOCK_AI === '1') return { comment: 'This one stayed with me all morning 🌸', options: ['This one stayed with me all morning 🌸', 'Saving this for the days I forget it 🤍', 'Needed these words before the day began ☀️'], post: null };
+      const db = serverDb();
+      if (!db) throw new Error('Supabase is not configured on the server.');
+      return engageFor(db, engage.data, 60000);
     }
     throw new Error('Bad request.');
   });

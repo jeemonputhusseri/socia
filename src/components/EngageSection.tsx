@@ -1,22 +1,57 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Copy, ExternalLink, ImagePlus, Sparkles, X } from 'lucide-react';
 import type { Settings } from '../settings';
 import { Button, Card, CardHeader } from '../ui';
 import { daysBetween, todayIST } from '../dates';
-import { draftEngageComment } from '../comments';
+import { draftEngageComment, type OtherPost } from '../comments';
 import { shrinkImage } from '../ideas';
 
 const DONE_KEY = 'socia.engageDone';
 const DRAFTS_KEY = 'socia.engageDrafts';
+/** "1" once Socia has read another page's post itself, so later days draft without a tap. */
+const READS_KEY = 'socia.engageReads';
+const AUTO_KEY = 'socia.engageAuto';
 
-/** Today's drafted options, kept on this device for the day so they survive closing the app. */
-function draftsToday(today: string): Record<string, string[]> {
+interface Today {
+  drafts: Record<string, string[]>;
+  posts: Record<string, OtherPost>;
+  notes: Record<string, string>;
+}
+
+/** Today's drafted options and the posts they're for, kept on this device for the day. */
+function savedToday(today: string): Today {
   try {
-    const v = JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? 'null') as { day: string; drafts: Record<string, string[]> } | null;
-    return v?.day === today ? v.drafts : {};
+    const v = JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? 'null') as ({ day: string } & Partial<Today>) | null;
+    if (v?.day === today) return { drafts: v.drafts ?? {}, posts: v.posts ?? {}, notes: v.notes ?? {} };
   } catch {
-    return {};
+    /* start fresh */
   }
+  return { drafts: {}, posts: {}, notes: {} };
+}
+
+const stored = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const store = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* this device only */
+  }
+};
+
+/** Pure: how old their post is, in plain words. */
+export function postAge(timestamp: string, now = new Date()): string {
+  const hours = (now.getTime() - new Date(timestamp).getTime()) / 3_600_000;
+  if (!Number.isFinite(hours)) return '';
+  if (hours < 1) return 'just now';
+  if (hours < 24) return `${Math.floor(hours)}h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
 /** Today's 5 pages, rotating through the list so each gets a turn. Pure. */
@@ -38,24 +73,22 @@ function doneToday(today: string): string[] {
 
 /**
  * Comment on bigger pages in your niche, 5 a day: a warm, specific comment puts your page in front
- * of their audience. Instagram doesn't let Socia read other accounts' posts, so you can paste their
- * caption for a specific comment; you post it yourself.
+ * of their audience. With a Facebook-login token Socia reads each page's latest post itself
+ * (Instagram's Business Discovery); otherwise you add a screenshot or caption. You post it yourself.
  */
 export function EngageSection({ settings }: { settings: Settings }) {
   const today = todayIST();
   const pages = pagesForToday(settings.engagePages ?? [], today);
   const [done, setDone] = useState<string[]>(() => doneToday(today));
   const [captions, setCaptions] = useState<Record<string, string>>({});
-  const [drafts, setDraftsState] = useState<Record<string, string[]>>(() => draftsToday(today));
+  const [saved, setSaved] = useState<Today>(() => savedToday(today));
+  const { drafts, posts, notes } = saved;
   const [shots, setShots] = useState<Record<string, string>>({});
-  const setDrafts = (fn: (d: Record<string, string[]>) => Record<string, string[]>) =>
-    setDraftsState((d) => {
-      const next = fn(d);
-      try {
-        localStorage.setItem(DRAFTS_KEY, JSON.stringify({ day: today, drafts: next }));
-      } catch {
-        /* kept in memory only */
-      }
+  const [reads, setReads] = useState(() => stored(READS_KEY) === '1');
+  const keep = (fn: (t: Today) => Today) =>
+    setSaved((t) => {
+      const next = fn(t);
+      store(DRAFTS_KEY, JSON.stringify({ day: today, ...next }));
       return next;
     });
   const [busy, setBusy] = useState<string | null>(null);
@@ -75,8 +108,20 @@ export function EngageSection({ settings }: { settings: Settings }) {
   async function draftOne(page: string) {
     setErrors((e) => ({ ...e, [page]: '' }));
     try {
-      const options = await draftEngageComment(page, captions[page] ?? '', settings.voice, shots[page]);
-      setDrafts((d) => ({ ...d, [page]: options }));
+      const r = await draftEngageComment(page, captions[page] ?? '', settings.voice, shots[page]);
+      keep((t) => {
+        const { [page]: _p, ...otherPosts } = t.posts;
+        const { [page]: _n, ...otherNotes } = t.notes;
+        return {
+          drafts: { ...t.drafts, [page]: r.options },
+          posts: r.post ? { ...otherPosts, [page]: r.post } : otherPosts,
+          notes: r.note ? { ...otherNotes, [page]: r.note } : otherNotes,
+        };
+      });
+      if (r.post && !reads) {
+        setReads(true);
+        store(READS_KEY, '1');
+      }
     } catch (e) {
       setErrors((x) => ({ ...x, [page]: (e as Error).message }));
     }
@@ -89,13 +134,24 @@ export function EngageSection({ settings }: { settings: Settings }) {
   }
 
   /** Options for every page not done yet, one after another. */
-  async function draftAll() {
-    for (const page of pages.filter((p) => !done.includes(p))) {
+  async function draftAll(onlyNew = false) {
+    for (const page of pages.filter((p) => !done.includes(p) && !(onlyNew && drafts[p]?.length))) {
       setBusy(page);
       await draftOne(page);
     }
     setBusy(null);
   }
+
+  // Once reading works, today's pages are drafted when the section opens, once a day.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !reads || !pages.length || stored(AUTO_KEY) === today) return;
+    if (pages.every((p) => done.includes(p) || drafts[p]?.length)) return;
+    started.current = true;
+    store(AUTO_KEY, today);
+    void draftAll(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reads, today]);
 
   async function addShot(page: string, file: File | undefined) {
     if (!file) return;
@@ -134,7 +190,9 @@ export function EngageSection({ settings }: { settings: Settings }) {
           <>
             <CardHeader title={`Today's pages · ${done.filter((p) => pages.includes(p)).length} of ${pages.length} done`} />
             <p className="m-0 text-xs text-muted">
-              Instagram doesn't let Socia read other pages' posts. Open each page, screenshot their latest post (or copy its caption), add it here, and Socia drafts 3 comments that fit it.
+              {reads
+                ? "Socia reads each page's latest post and drafts 3 comments for it. Open the post, paste the one you like and post it yourself."
+                : 'Socia tries to read each page\'s latest post (this needs a Facebook-login token). If it can\'t, screenshot their latest post or copy its caption, add it here, and Socia drafts 3 comments that fit it.'}
             </p>
             <Button variant="primary" disabled={busy !== null} onClick={() => void draftAll()}>
               <Sparkles size={16} aria-hidden="true" />
@@ -148,15 +206,24 @@ export function EngageSection({ settings }: { settings: Settings }) {
                     <span className="truncate">@{page}</span>
                   </label>
                   <a
-                    href={`https://www.instagram.com/${page}/`}
+                    href={posts[page]?.permalink ?? `https://www.instagram.com/${page}/`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-xl text-xs font-medium border border-line-strong text-ink"
                   >
                     <ExternalLink size={14} aria-hidden="true" />
-                    Open
+                    {posts[page]?.permalink ? 'Open post' : 'Open'}
                   </a>
                 </div>
+                {posts[page] && (
+                  <div className="text-xs text-ink-soft">
+                    <span className="text-muted">Their latest post · {postAge(posts[page].timestamp)}</span>
+                    {posts[page].caption && <p className="m-0 mt-0.5 line-clamp-2">{posts[page].caption}</p>}
+                  </div>
+                )}
+                {notes[page] && <p className="m-0 text-xs text-muted">{notes[page]}</p>}
+                {!posts[page] && (
+                <>
                 <label className="sr-only" htmlFor={`cap-${page}`}>
                   Their latest caption
                 </label>
@@ -178,6 +245,8 @@ export function EngageSection({ settings }: { settings: Settings }) {
                     </button>
                   )}
                 </label>
+                </>
+                )}
                 {(drafts[page] ?? []).map((option, i) => (
                   <div key={i} className="flex items-start gap-2 rounded-xl border border-accent-line bg-accent-ground p-2.5">
                     <span className="flex-1 text-[13px]">{option}</span>
