@@ -24,6 +24,8 @@ export interface Latest {
   post: OtherPost | null;
   /** Why there's no post, in plain words. */
   note?: string;
+  /** Instagram's own error (the token is never in it), for the health check. */
+  detail?: string;
 }
 
 const FIELDS = 'id,caption,media_type,media_url,permalink,timestamp';
@@ -71,7 +73,7 @@ export async function latestPost(main: string, page: string): Promise<Latest> {
     const post = parseLatest(resp);
     return post ? { post } : { post: null, note: `@${page} has no posts Socia can see.` };
   } catch (e) {
-    return { post: null, note: discoveryNote((e as Error).message, page) };
+    return { post: null, note: discoveryNote((e as Error).message, page), detail: (e as Error).message.slice(0, 200) };
   }
 }
 

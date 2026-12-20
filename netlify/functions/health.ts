@@ -118,7 +118,7 @@ export default async (req?: Request): Promise<Response> => {
       out.readingPages = process.env.IG_DISCOVERY_TOKEN?.trim() ? 'IG_DISCOVERY_TOKEN set · add ?comments=1 to test it' : 'off (add IG_DISCOVERY_TOKEN for Engage)';
       if (deepComments && process.env.IG_DISCOVERY_TOKEN?.trim()) {
         const r = await latestPost('', 'instagram');
-        out.readingPages = r.post ? 'ok · read the latest post of a public page' : `not working · ${r.note ?? 'no post came back'}`;
+        out.readingPages = r.post ? 'ok · read the latest post of a public page' : `not working · ${r.detail ?? r.note ?? 'no post came back'}`;
       }
       if (token.data && deepComments) {
         out.comments = await commentAccess(db);
