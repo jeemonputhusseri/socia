@@ -13,6 +13,8 @@ function localFunctions(env: Record<string, string>): Plugin {
     name: 'local-netlify-functions',
     configureServer(server: ViteDevServer) {
       Object.assign(process.env, env);
+      // Marks the local dev server, the only place the API may run without sign-in.
+      process.env.SOCIA_LOCAL = '1';
       server.middlewares.use('/api', async (req: IncomingMessage, res: ServerResponse) => {
         const name = (req.url ?? '/').split('?')[0].replace(/^\//, '').split('/')[0];
         if (!/^[a-z-]+$/.test(name)) {

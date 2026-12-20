@@ -21,8 +21,17 @@ export async function authError(req: Request): Promise<Response | null> {
     }
   }
 
-  // Local development (not on Netlify) with a passcode set: still accepted there, never online.
-  const passcode = process.env.APP_PASSCODE;
-  if (!process.env.NETLIFY && (!passcode || req.headers.get('x-app-passcode') === passcode)) return null;
+  // Only the local dev server (vite.config.ts sets SOCIA_LOCAL) and tests run without sign-in.
+  // NETLIFY isn't set inside deployed functions, so checking it left the live API open (found 20 Dec).
+  if (isLocal()) {
+    const passcode = process.env.APP_PASSCODE;
+    if (!passcode || req.headers.get('x-app-passcode') === passcode) return null;
+  }
   return json({ error: bearer ? 'Your sign-in is not allowed here. Sign in with your own account.' : 'Sign in first (Settings > Account).' }, 401);
+}
+
+/** Pure on the environment: true only on the local dev server or under tests, never deployed. */
+export function isLocal(env: Record<string, string | undefined> = process.env): boolean {
+  if (env.AWS_LAMBDA_FUNCTION_NAME || env.DEPLOY_ID || env.SITE_ID) return false;
+  return env.SOCIA_LOCAL === '1' || !!env.VITEST;
 }
