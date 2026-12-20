@@ -1,3 +1,4 @@
+import { latestPost } from '../lib/engagePosts';
 import { dbHint, serverDb } from '../lib/db';
 import { configuredModel, modelStatus } from '../lib/gemini';
 import { claudeJson, claudeModel, claudeReason } from '../lib/ai';
@@ -113,6 +114,12 @@ export default async (req?: Request): Promise<Response> => {
           : 'could not check'
         : `ready · ${watch.count ?? 0} post${watch.count === 1 ? '' : 's'} with watch time so far`;
       // Reading comments makes several Instagram calls, so it runs only when asked: ?comments=1
+      // Reading other pages for Engage (IG_DISCOVERY_TOKEN); a real read of @instagram only with ?comments=1.
+      out.readingPages = process.env.IG_DISCOVERY_TOKEN?.trim() ? 'IG_DISCOVERY_TOKEN set · add ?comments=1 to test it' : 'off (add IG_DISCOVERY_TOKEN for Engage)';
+      if (deepComments && process.env.IG_DISCOVERY_TOKEN?.trim()) {
+        const r = await latestPost('', 'instagram');
+        out.readingPages = r.post ? 'ok · read the latest post of a public page' : `not working · ${r.note ?? 'no post came back'}`;
+      }
       if (token.data && deepComments) {
         out.comments = await commentAccess(db);
         const { data: errs } = await db.from('secrets').select('value').eq('name', 'state:draft_errors').maybeSingle();
@@ -123,7 +130,7 @@ export default async (req?: Request): Promise<Response> => {
   if (cached) {
     Object.assign(out, cached.fields, { deepChecks: `saved ${Math.round((Date.now() - Date.parse(cached.at)) / 60_000)} min ago (they run at most every 10 min)` });
   } else if (cacheDb && (probe || deepComments)) {
-    const fields = Object.fromEntries(['claudeModel', 'geminiModel', 'comments', 'draftErrors'].filter((k) => out[k]).map((k) => [k, out[k]]));
+    const fields = Object.fromEntries(['claudeModel', 'geminiModel', 'comments', 'draftErrors', 'readingPages'].filter((k) => out[k]).map((k) => [k, out[k]]));
     await cacheDb.from('secrets').upsert({ name: 'state:health_deep', value: JSON.stringify({ at: new Date().toISOString(), fields }), expires_at: null, updated_at: new Date().toISOString() });
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
