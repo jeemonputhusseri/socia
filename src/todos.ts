@@ -88,6 +88,13 @@ export const STUDY_TODOS: Todo[] = [
     due: '2026-12-27',
   },
   {
+    id: 'house-discovery-renew',
+    text: 'Renew IG_DISCOVERY_TOKEN, so Engage keeps reading other pages',
+    detail:
+      'The token made on 20 Dec runs out around 18 Feb. In Graph API Explorer, Get User Access Token with instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement and business_management, then tap ⓘ, Open in Access Token Tool, Extend Access Token. Paste it over IG_DISCOVERY_TOKEN in Netlify and redeploy. Check /api/health?comments=1 says readingPages ok.',
+    due: '2027-02-10',
+  },
+  {
     id: 'house-token',
     text: 'Refresh the Instagram token',
     detail: 'It runs out around 25 Jan. Without it, the pulls and comments stop.',

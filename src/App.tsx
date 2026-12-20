@@ -101,10 +101,11 @@ export default function App() {
   // 16: the bio job's first line has no time in it (19 Dec).
   // 17: good morning AND life quotes: the bio job and the follow line say both (19 Dec).
   // 18: the Facebook-login token job, so Engage can read other pages' posts (20 Dec).
+  // 19: a reminder to renew that token before it runs out in February (20 Dec).
   useEffect(() => {
     const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 18) return;
-    const next = { ...settings, settingsVersion: 18 };
+    if (!settings || v >= 19) return;
+    const next = { ...settings, settingsVersion: 19 };
     if (next.followLine && OLD_FOLLOW_LINES.includes(next.followLine.trim())) next.followLine = FOLLOW_LINE;
     next.todos = withTodos(next.todos);
     next.promptTemplate = next.promptTemplate
