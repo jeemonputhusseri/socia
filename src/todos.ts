@@ -84,7 +84,7 @@ export const STUDY_TODOS: Todo[] = [
     id: 'house-discovery',
     text: 'Add IG_DISCOVERY_TOKEN in Netlify, so Engage reads other pages\' posts',
     detail:
-      'Link @life.is.beautiful_._ to a Facebook Page (Instagram: Accounts Center). In the same Meta app, open Graph API Explorer, choose "Get User Access Token" with instagram_basic, pages_show_list and pages_read_engagement, then tap the ⓘ, Open in Access Token Tool, Extend Access Token. Paste that long token (it starts with "EA") in Netlify as IG_DISCOVERY_TOKEN and redeploy. Your IG_TOKEN stays as it is. It lasts about 60 days; when it runs out, Engage says so and screenshots still work.',
+      'Link @life.is.beautiful_._ to a Facebook Page (Instagram: Accounts Center). In the same Meta app, open Graph API Explorer, choose "Get User Access Token" with instagram_basic, instagram_manage_insights, pages_show_list and pages_read_engagement, then tap the ⓘ, Open in Access Token Tool, Extend Access Token. Paste that long token (it starts with "EA") in Netlify as IG_DISCOVERY_TOKEN and redeploy. Your IG_TOKEN stays as it is. It lasts about 60 days; when it runs out, Engage says so and screenshots still work.',
     due: '2026-12-27',
   },
   {

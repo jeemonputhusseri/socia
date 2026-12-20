@@ -49,6 +49,7 @@ export function parseLatest(resp: any): OtherPost | null {
 /** Pure: Instagram's error, said plainly. */
 export function discoveryNote(message: string, page: string): string {
   if (/nonexisting field \(business_discovery\)/i.test(message)) return "Reading other pages needs a Facebook-login token (IG_DISCOVERY_TOKEN). Add a screenshot or caption instead.";
+  if (/\(#10\)|does not have permission/i.test(message)) return 'The reading token (IG_DISCOVERY_TOKEN) is missing a permission: it needs instagram_basic, instagram_manage_insights and pages_read_engagement.';
   if (/session has expired|error validating access token|access token.*(expired|invalid)/i.test(message))
     return 'The reading token (IG_DISCOVERY_TOKEN) has run out or was changed. Make a new one and paste it in Netlify. Screenshots still work meanwhile.';
   if (/cannot be found|invalid user id|does not exist|not.*business/i.test(message))
