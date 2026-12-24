@@ -33,3 +33,7 @@ npm run build
 | `src/ui/` | Colours, fonts and small components (the JP Labs look, copied per app) |
 | `src/contracts/` | Zod shapes for Create and the Life Orbit calls |
 | `netlify/functions/` | Server functions (`/api/create`), which hold the secrets |
+
+## License
+
+All rights reserved. See [`LICENSE`](LICENSE).
