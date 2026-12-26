@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { waitingFrom } from './comments';
 import { foldReplies, isPermissionError, type IgComment } from './instagram';
+import './drafts'; // loaded here (it brings in the Anthropic SDK), so a slow load can't time out a test
 
 const c = (id: string, username: string, timestamp: string, replies: string[] = []): IgComment => ({
   id,
