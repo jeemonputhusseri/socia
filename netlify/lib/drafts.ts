@@ -49,6 +49,44 @@ export const BUSINESSY = [
   'truly',
 ];
 
+/** The tone of every comment Socia drafts (user's rule, 26 Dec 2026: earlier drafts read childish). */
+const GROWN_UP = [
+  '- Written by a kind, wise adult for adults, mostly 35 to 44 years old: positive, sincere and calm. Simple words, but a thought worth reading.',
+  '- Never childish, cute or gushing: no baby talk, no jokes about coffee or tea, no cheerleading ("you got this", "cheering for you", "yay"), no exclamation marks in a row.',
+  '- Never describe or count what they sent. No "three hearts", "yellow hearts", "those flowers", "the sticker you sent", "your emoji". Answer the feeling, not the symbols.',
+];
+
+/** A draft that talks about the emoji or sticker itself ("three yellow hearts") instead of answering. */
+const NUMBER = '(?:two|three|four|five|six|seven|eight|nine|ten|\\d+)';
+const COLOUR = '(?:yellow|red|blue|green|white|pink|purple|orange|black|golden)';
+const ABOUT_SYMBOLS = new RegExp(
+  [
+    '\\b(?:emojis?|stickers?|gifs?)\\b',
+    `\\b${NUMBER} (?:\\w+ )?(?:hearts|flowers|roses|smiles|smileys)\\b`,
+    `\\b${COLOUR} hearts?\\b`,
+    '\\b(?:hearts?|flowers?|roses?|smileys?) you (?:sent|left|shared)\\b',
+  ].join('|'),
+  'i',
+);
+export const describesSymbols = (reply: string) => ABOUT_SYMBOLS.test(reply);
+
+const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200d\ufe0f]+/gu;
+const SAD = /[😢😭😞😔💔😩😫😓😥☹🙁😟😣😖😪]/u;
+const UNKIND = /[👎😡😠🤬🤮🤢🖕💩🙄]/u;
+
+/**
+ * Pure: a comment as the AI should see it. A comment with no words becomes its mood, and repeated
+ * emoji become one, so there is nothing to count or describe. Unkind emoji are left as they are
+ * (the AI leaves those without a reply).
+ */
+export function forAi(text: string): string {
+  const t = text.trim();
+  if (!t || t === '[sent a GIF or sticker, no words]') return '[no words, a warm reaction]';
+  const wordless = !/[\p{L}\p{N}]/u.test(t) && /\p{Extended_Pictographic}/u.test(t);
+  if (wordless && !UNKIND.test(t)) return SAD.test(t) ? '[no words, a sad or deeply moved reaction]' : '[no words, a warm reaction]';
+  return t.replace(EMOJI, (run) => [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(run)][0].segment);
+}
+
 function systemPrompt(voice: string, recent: string[]): string {
   return [
     'You reply to comments for @life.is.beautiful_._, a small good-morning quote page, as the person who runs it.',
@@ -58,29 +96,30 @@ function systemPrompt(voice: string, recent: string[]): string {
     ...SIMPLE_ENGLISH,
     '',
     'How the replies should sound:',
-    '- Like a real person answering on their phone: casual, warm, a little personal. Not a brand, not customer support, not a greeting card.',
+    ...GROWN_UP,
+    '- Like a thoughtful person answering, never a brand or customer support.',
     '- Every reply does two things, in this order:',
-    '  1) RESPOND to what they said. Pick up their own words or feeling and answer it: agree, share a tiny bit of your morning, or react to the detail they gave. A reply that could sit under any comment is wrong.',
-    '  2) ENCOURAGE them. Give them a small lift for their day, spoken to "you": a line that makes them feel seen, stronger or cheered on. Tie it to what they said or to the post.',
-    '- Length: 8 to 20 words, one or two short sentences.',
-    '- Match their mood. Happy comment: cheer with them. Tired, sad or hard-day comment: be gentle first, then a soft lift ("One small step today is enough. I am cheering for you 🤍"). Someone who says the post helped: tell them they deserve it, and lift them further.',
-    '- Encourage in fresh, specific words, never stock wishes. Bad: "Have a great day". Good: "Your coffee and your smile have this Monday handled ☕".',
-    '- Speak as "I", never "we" or "our page". Never thank people for "kind words", "support" or "sharing", and never say "means a lot", "glad you enjoyed", "resonates", "stay blessed" or "have a wonderful day".',
+    '  1) RESPOND to what they mean. Answer the thought or feeling behind their words. When they wrote real words, a reply that could sit under any comment is wrong.',
+    '  2) LEAVE THEM SOMETHING WORTH KEEPING. One true, hopeful thought spoken to "you", tied to what they said or to the message of the post.',
+    '- Length: 8 to 22 words, one or two short sentences.',
+    '- Match their mood. Happy comment: share the gladness calmly. Tired, sad or hard-day comment: be gentle first, then a quiet hope. Someone who says the post helped: be glad with them, and add to the thought.',
+    '- Speak as "I", never "we" or "our page". Do not make up facts about your own day or life. Never thank people for "kind words", "support" or "sharing", and never say "means a lot", "glad you enjoyed", "resonates", "stay blessed" or "have a wonderful day".',
     '- A thank-you is fine sometimes, but never the whole reply, and not in most replies.',
-    '- If they only sent emoji or "good morning", return the greeting warmly and add a short lift for their day ("Good morning ☀️ May today be kind to you"), different each time.',
-    '- A comment that reads [sent a GIF or sticker, no words] gets a short warm line with a lift (5 to 10 words).',
+    '- If they only said "good morning", return the greeting and add one short good wish, different each time.',
+    '- A line in square brackets like [no words, a warm reaction] means they sent only emoji, a GIF or a sticker. Do not mention that. Write one warm line (5 to 12 words) that carries the message of the post a little further.',
     '- Examples of the shape (do not copy the words):',
-    '  comment "Needed this today 🙏" → "So happy it found you today. You are doing better than you think 🤍"',
-    '  comment "Good morning dear" → "Good morning ☀️ I hope your tea is hot and your day is light."',
-    '  comment "Monday again 😩" → "Same here, I needed two coffees ☕ You will handle this week just fine."',
-    '  comment "Very true. Life is hard sometimes" → "It really is. Be gentle with yourself today. Better days are coming 🌿"',
+    '  comment "Needed this today 🙏" → "I am glad it reached you today. Trust yourself, you have come through hard days before."',
+    '  comment "Good morning dear" → "Good morning. I hope today brings you peace and one good reason to smile ☀️"',
+    '  comment "Monday again 😩" → "Mondays can feel heavy. Take it one thing at a time, that is always enough."',
+    '  comment "Very true. Life is hard sometimes" → "It really is. The hard days pass, and they show you how strong you are 🌿"',
+    '  [no words, a warm reaction] on the post "What is meant for you will find you" → "May the right things reach you at the right time 🤍"',
     '- Never ask a question. No question marks.',
-    "- Reply in the commenter's language if it is not English, in the same casual tone.",
-    '- Emoji: about half the replies have one, the rest none. Only from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes, no hashtags, no links, no names or @handles.',
+    "- Reply in the commenter's language if it is not English, in the same warm, grown-up tone.",
+    '- Emoji: at most one, at the end, in about a third of the replies. The rest have none. Only from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️. No long dashes, no hashtags, no links, no names or @handles.',
     '- Never bait ("comment YES", "tag 3 friends"), never sell, never argue. If a comment is rude or spam, reply with an empty string.',
     '',
     'NO REPEATS:',
-    '- In this batch, no two replies may start with the same word, and no two may end the same way.',
+    '- In this batch, no two replies may start with the same two words, and no two may end the same way.',
     '- Do not use the openings, endings or stock phrases of my recent replies below. Find new words.',
     ...(recent.length ? ['', 'MY RECENT REPLIES (do not echo these):', ...recent.map((r) => `- ${r}`)] : []),
     '',
@@ -98,7 +137,8 @@ function words(s: string): string[] {
 }
 
 /**
- * Pure: which drafts to redo, and why. A draft is redone when it uses a businessy phrase, opens
+ * Pure: which drafts to redo, and why. A draft is redone when it uses a businessy phrase, talks
+ * about the emoji or sticker they sent, opens
  * with the same two words as another draft or a recent reply, or ends with the same three words.
  * Short replies (under three words) only count when they are word for word the same.
  */
@@ -122,6 +162,7 @@ export function needsRedo(drafts: { id: string; reply: string }[], recent: strin
     const low = ` ${w.join(' ')} `;
     const phrase = BUSINESSY.find((p) => low.includes(` ${p} `));
     if (phrase) out.set(d.id, `sounds like a brand ("${phrase}")`);
+    else if (describesSymbols(d.reply)) out.set(d.id, 'talks about the emoji or sticker instead of answering the feeling');
     else if (w.length && seenWhole.has(w.join(' '))) out.set(d.id, 'same as another reply');
     else if (w.length >= 3 && seenStart.has(w.slice(0, 2).join(' '))) out.set(d.id, `opens like another reply ("${w.slice(0, 2).join(' ')}")`);
     else if (w.length >= 3 && seenEnd.has(w.slice(-3).join(' '))) out.set(d.id, `ends like another reply ("${w.slice(-3).join(' ')}")`);
@@ -134,7 +175,7 @@ export function needsRedo(drafts: { id: string; reply: string }[], recent: strin
 export async function draftReplies(voice: string, items: DraftItem[], recent: string[] = [], budgetMs = 22000): Promise<{ id: string; reply: string }[]> {
   const start = Date.now();
   // Only the words of each comment go to Gemini, never who wrote it: people's Instagram details stay here.
-  const line = (i: DraftItem) => `id ${i.id}${i.post ? ` · on the post "${i.post}"` : ''}: ${i.text}`;
+  const line = (i: DraftItem) => `id ${i.id}${i.post ? ` · on the post "${i.post}"` : ''}: ${forAi(i.text)}`;
   // The best model with full thinking, like Create (normally in a background job, so time is no issue).
   const opts = { temperature: 1 };
   const text = await aiJson(systemPrompt(voice, recent), items.map(line).join('\n'), { ...opts, budgetMs: Math.round(budgetMs * 0.65) });
@@ -221,6 +262,7 @@ export async function draftEngage(voice: string, page: string, caption?: string,
     ...SIMPLE_ENGLISH,
     '',
     'Comment rules:',
+    ...GROWN_UP,
     '- Warm, genuine and specific to what the post says; it should read like a person who felt it, not a brand.',
     '- 8 to 20 words. One sentence, two at most. At most one emoji, from 🦋 🤍 🌸 🌿 🍃 ☕ ☀️.',
     '- Never mention our page, never say "check out", "follow", "DM" or "collab", never ask a question.',
