@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 15:29 UTC. 25 open, 6 done, 0 discarded.
+Copied 2026-12-27 15:31 UTC. 25 open, 6 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -70,8 +70,8 @@ Copied 2026-12-27 15:29 UTC. 25 open, 6 done, 0 discarded.
    - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. You still add the music in Instagram. Live since 27 December: open a reel in Create or Plan and scroll to Make the reel. It can join several clips. Two letter styles to pick from: Classic and Modern. Bright clips are darkened a little behind the words so they stay easy to read.
    - Waiting for: you to make one real reel with it, then tick it
 - **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
-   - Built on 27 December, not live yet. From a Ready photo or carousel on Plan, Socia puts the words on your photos and posts them now or at 7:00, only when you tap. It is made so that nothing goes up twice. Tested with a pretend Instagram only: the first real post still has to prove it. Before that it needs one more Instagram permission and a new token from you; the steps show on that screen. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
-   - Waiting for: your yes to put it live, then a new token from you
+   - Live since 27 December. Open a Ready photo or carousel on Plan and scroll to Make the photo (or Make the slides). Socia puts the words on your photos and posts them now or at 7:00, only when you tap. Instagram already lets your token ask about posting, so you may not need a new one; if you do, the screen says so and shows the steps. The first real post still has to prove it, so make it with Post now while you are watching. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
+   - Waiting for: you to post one real photo with it, then tick it
 - **Renew the token that reads other pages** (the owner does, page, soon) `discovery-token`
    - The one made on 20 December runs out around 18 February. Without it, Engage cannot read other pages' posts. The steps are in Socia's To do list.
    - Waiting for: 10 February, the day to renew it
