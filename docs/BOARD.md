@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 14:01 UTC. 26 open, 5 done, 0 discarded.
+Copied 2026-12-27 14:05 UTC. 26 open, 5 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -41,8 +41,8 @@ Copied 2026-12-27 14:01 UTC. 26 open, 5 done, 0 discarded.
 ## Waiting
 
 - **Compare remakes with fresh posts** (Claude builds, page, soon, TAKE IT NEXT) `remake-compare`
-   - Decided on 27 December: one remake a week, on Wednesday, posted as a normal reel. Sunday is for new lines again, and the Trial reel is an optional step. Why: 16 past remakes of your winners reached about as many people as new lines did, and the one Trial reel got 146 views. It is on this computer only until it is sent live.
-   - Waiting for: your yes to send it live
+   - Live since 27 December. One remake a week, on Wednesday, posted as a normal reel. Sunday is for new lines again, and the Trial reel is an optional step. Why: 16 past remakes of your winners reached about as many people as new lines did, and the one Trial reel got 146 views. If next week on Plan looks right to you, tick this.
+   - Waiting for: your tick
 - **Read the caption test, then take it out** (Claude builds, simple, now) `caption-test-end`
    - From 21 December to 3 January, half the reels open the caption with the quote and half with a short lead line. Compare how often they were sent, keep the winner and remove the test from the app.
    - Waiting for: the test to end on 3 January
