@@ -3,12 +3,14 @@ import { Download, ExternalLink, ImagePlus, LoaderCircle, Send } from 'lucide-re
 import type { CarouselPackage, ImagePackage } from '../contracts';
 import type { Post } from '../db';
 import { shortLabel, todayIST } from '../dates';
+import { pickInk, type Ink, type Need } from '../ink';
 import { drawPhoto, PHOTO, toJpeg, type PhotoText, type Place } from '../photoWords';
 import { canWait, captionProblem, isSet, planKey, type PostJob } from '../postJob';
 import { cancelPost, finishPost, loadPosting, sendPhoto, setPost, useJobs, type Posting } from '../posting';
 import { keepLook, loadReelFonts, LOOKS, savedLook, type Look } from '../reelVideo';
 import { toast } from '../toast';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
+import { InkChoice } from './InkChoice';
 
 interface Photo {
   url: string;
@@ -48,16 +50,17 @@ function Choice<K extends string>({ label, options, value, disabled, onPick }: {
 }
 
 /** One picture with its words, drawn again whenever something about it changes. */
-function Picture({ photo, text, label }: { photo: Photo; text: PhotoText; label: string }) {
+function Picture({ photo, text, label, onNeed }: { photo: Photo; text: PhotoText; label: string; onNeed: (need: Need | null) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let old = false;
     void loadReelFonts().then(() => {
-      if (!old && canvas.current) drawPhoto(canvas.current, photo.img, { width: photo.img.naturalWidth, height: photo.img.naturalHeight }, photo.move, text);
+      if (!old && canvas.current) onNeed(drawPhoto(canvas.current, photo.img, { width: photo.img.naturalWidth, height: photo.img.naturalHeight }, photo.move, text));
     });
     return () => {
       old = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onNeed only reports back
   }, [photo, text]);
   return <canvas ref={canvas} width={PHOTO.width} height={PHOTO.height} role="img" aria-label={label} className="w-full aspect-[4/5] rounded-xl bg-raised" />;
 }
@@ -71,15 +74,20 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
   const [photos, setPhotos] = useState<Record<number, Photo>>({});
   const [look, setLook] = useState<Look>(savedLook);
   const [place, setPlace] = useState<Place>('top');
+  const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the photos
+  const [needs, setNeeds] = useState<Record<number, Need>>({});
   const [plain, setPlain] = useState(false); // the photos already have their words
   const [message, setMessage] = useState('');
   const urls = useRef(new Set<string>());
   const many = words.length > 1;
-  const texts = useMemo(
-    () => words.map((w): PhotoText => ({ words: plain ? '' : w, handle: handle ? `@${handle}` : '', look, place })),
-    [words, plain, handle, look, place],
-  );
   const missing = words.map((_, i) => i).filter((i) => !photos[i]);
+  // Each photo gets the colour that suits it; one you choose goes on all of them.
+  const picked = words.map((_, i) => pickInk(photos[i] && needs[i] ? [needs[i]] : []));
+  const inks = picked.map((p) => ink ?? p).join(' ');
+  const texts = useMemo(() => {
+    const each = inks.split(' ') as Ink[];
+    return words.map((w, i): PhotoText => ({ words: plain ? '' : w, handle: handle ? `@${handle}` : '', look, place, ink: each[i] }));
+  }, [words, plain, handle, look, place, inks]);
 
   useEffect(
     () => () => {
@@ -166,7 +174,7 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
           return (
             <li key={i} className="w-[240px] shrink-0 snap-center flex flex-col gap-2">
               {photo ? (
-                <Picture photo={photo} text={texts[i]} label={`${many ? `Slide ${i + 1}` : 'Your photo'}: ${w}`} />
+                <Picture photo={photo} text={texts[i]} onNeed={(n) => n && setNeeds((all) => ({ ...all, [i]: n }))} label={`${many ? `Slide ${i + 1}` : 'Your photo'}: ${w}`} />
               ) : (
                 <div className="aspect-[4/5] rounded-xl border border-dashed border-line-strong bg-raised p-4 flex flex-col items-center justify-center gap-1 text-center text-xs text-muted">
                   {many && <span className="font-semibold">Slide {i + 1}</span>}
@@ -207,6 +215,7 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
                 }}
               />
               <Choice label="Where the words go" options={PLACES} value={place} onPick={setPlace} />
+              <InkChoice picked={picked.filter((_, i) => photos[i])} own={ink} what={many ? 'photos' : 'photo'} onPick={setInk} />
             </>
           )}
           <label className="flex items-center gap-2 text-[13px] min-h-8">

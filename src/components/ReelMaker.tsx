@@ -4,7 +4,9 @@ import type { ReelPackage } from '../contracts';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { splitCover } from '../greetings';
 import { todayIST } from '../dates';
-import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOKS, makeReel, REEL, savedLook, shadeOf, shares, wordsAt, type Look } from '../reelVideo';
+import { footInk, pickInk, together, veilFor, type Ink } from '../ink';
+import { InkChoice } from './InkChoice';
+import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOKS, makeReel, needsOf, NO_SHOT, REEL, savedLook, shares, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
   id: number;
@@ -65,18 +67,23 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
   const [message, setMessage] = useState('');
   const [made, setMade] = useState<Made | null>(null);
   const [look, setLook] = useState(savedLook);
+  const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the clips
+  const [seen, setSeen] = useState<{ of: string; ink: Ink } | null>(null); // the pick, and the clips it was made from
   const canvas = useRef<HTMLCanvasElement>(null);
   const stop = useRef<AbortController | null>(null);
   const urls = useRef(new Set<string>());
   const busy = part !== null;
 
+  const cut = JSON.stringify(clips.map((c) => [c.id, c.start]));
+  const picked = seen?.ink ?? 'plain-light';
+  const shown = ink ?? picked;
   const text = useMemo(() => {
     const p = splitCover(pkg) as ReelPackage; // older reels keep the greeting inside the first card
-    return { cards: p.cards, greeting: p.greeting ?? '', handle: handle ? `@${handle}` : '', look };
-  }, [pkg, handle, look]);
+    return { cards: p.cards, greeting: p.greeting ?? '', handle: handle ? `@${handle}` : '', look, ink: shown };
+  }, [pkg, handle, look, shown]);
   const seconds = shares(clips.map((c) => c.video.duration));
   const total = seconds.reduce((a, b) => a + b, 0);
-  const key = JSON.stringify([text, clips.map((c) => [c.id, c.start])]);
+  const key = JSON.stringify([text, cut]);
   const ready = made?.key === key ? made : null;
 
   // Leaving the screen stops the work and lets the clips go.
@@ -98,10 +105,19 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
       await loadReelFonts();
       if (old) return;
       const layer = document.createElement('canvas');
-      const end = drawWords(layer, wordsAt(fitCards(text.cards, total), text.greeting, total, 0), text.handle, text.look);
+      const words = wordsAt(fitCards(text.cards, total), text.greeting, total, 0);
+      const end = drawWords(layer, words, text.handle, text.look, text.ink, 'plain-light');
       const start = Math.min(first.start, first.video.duration - seconds[0]);
-      const shade = await shadeOf({ video: first.video, start, seconds: seconds[0] }, end).catch(() => ({ amount: 0, end }));
-      if (old) return;
+      const needs = [];
+      for (const [i, c] of clips.entries()) {
+        needs.push(await needsOf({ video: c.video, start: Math.min(c.start, c.video.duration - seconds[i]), seconds: seconds[i] }, end).catch(() => NO_SHOT));
+        if (old) return;
+      }
+      const pick = pickInk(needs.map((n) => n.words));
+      setSeen((s) => (s?.of === cut && s.ink === pick ? s : { of: cut, ink: pick }));
+      if (!ink && pick !== text.ink) return; // drawn again at once, in the colour just picked
+      drawWords(layer, words, text.handle, text.look, text.ink, footInk(together(needs.map((n) => n.foot)), text.ink));
+      const shade = { amount: veilFor(needs[0].words, text.ink), end, ink: text.ink };
       await goTo(first.video, start).catch(() => undefined);
       const ctx = canvas.current?.getContext('2d', { alpha: false });
       if (old || !ctx) return;
@@ -225,6 +241,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
               </button>
             ))}
           </div>
+          <InkChoice picked={[picked]} own={ink} disabled={busy} what={clips.length > 1 ? 'clips' : 'clip'} onPick={setInk} />
           <ol className="m-0 p-0 list-none flex flex-col divide-y divide-line rounded-xl border border-line">
             {clips.map((c, i) => {
               const spare = c.video.duration - seconds[i];
@@ -260,7 +277,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
       {picker(clips.length ? 'Add another clip' : 'Pick a clip', !clips.length)}
 
       {clips.length > 0 && !ready && (
-        <Button variant="primary" disabled={busy} onClick={() => void make()}>
+        <Button variant="primary" disabled={busy || (!ink && seen?.of !== cut)} onClick={() => void make()}>
           {busy ? `Making it… ${Math.round(part * 100)}%` : made ? 'Something changed: make it again' : `Make the reel · ${total.toFixed(1)}s`}
         </Button>
       )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipRate, fitCards, shadeFor, shares, wordsAt, wrapLines } from './reelVideo';
+import { clipRate, fitCards, shares, wordsAt, wrapLines } from './reelVideo';
 
 const letters = (s: string) => s.length;
 
@@ -24,18 +24,6 @@ describe('where the lines break', () => {
     for (const l of lines.slice(0, -1)) expect(l).not.toMatch(/ (a|to|your|not)$/);
     expect(lines.join(' ')).toBe('You do not need a map to start following your heart');
     expect(Math.max(...lines.map(letters))).toBeLessThanOrEqual(22);
-  });
-});
-
-describe('white words on a bright clip', () => {
-  const grey = (v: number) => new Uint8ClampedArray(Array.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 255 : v)));
-  it('leaves a dark clip alone, and darkens a white one until white stands out 3 to 1', () => {
-    expect(shadeFor(grey(60))).toBe(0);
-    const amount = shadeFor(grey(255));
-    const left = 1 - amount + (amount * 18) / 255; // the warm brown laid over white
-    const l = ((left + 0.055) / 1.055) ** 2.4;
-    expect(1.05 / (l + 0.05)).toBeCloseTo(3, 1);
-    expect(shadeFor(new Uint8ClampedArray())).toBe(0);
   });
 });
 

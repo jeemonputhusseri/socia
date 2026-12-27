@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 15:31 UTC. 25 open, 6 done, 0 discarded.
+Copied 2026-12-27 15:46 UTC. 26 open, 6 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -78,6 +78,12 @@ Copied 2026-12-27 15:31 UTC. 25 open, 6 done, 0 discarded.
 - **Connect Socia to Life Orbit** (Claude builds, build, later) `life-orbit-link`
    - Life Orbit shows a short summary from Socia, and can send it post ideas. Only once Life Orbit is ready for it.
    - Waiting for: Life Orbit to be ready
+
+## New from Claude, not placed by the owner yet
+
+- **Pick the right colour for the words** (Claude builds, build, now) `word-colour`
+   - Built on 27 December, not live yet. Socia looks at each photo or clip and picks a colour that goes with it: light tints on dark or busy pictures, and deep brown, green, navy, wine or charcoal on pale ones. In a carousel every slide gets its own. You can change it with one tap, or let Socia pick again. You asked for this in chat.
+   - Waiting for: your yes to put it live
 
 ## Done
 

@@ -1,4 +1,5 @@
 import type { Card } from './cards';
+import { footInk, INKS, needOf, NO_NEED, putWords, together, veilFor, type Ink, type Need } from './ink';
 import { mp4, type Mp4Picture, type Mp4Track } from './mp4';
 
 /**
@@ -16,6 +17,7 @@ export interface ReelText {
   /** The page's name, small, near the bottom; '' for none. */
   handle: string;
   look: Look;
+  ink: Ink;
 }
 
 /** What is on screen at one moment. */
@@ -166,25 +168,17 @@ export function loadReelFonts(): Promise<void> {
   return fonts;
 }
 
-/** Writes a line twice: a wide soft shadow, then a tight dark one for a firm edge. */
-export function putWords(c: CanvasRenderingContext2D, text: string, x: number, y: number) {
-  Object.assign(c, { shadowColor: 'rgba(0,0,0,.4)', shadowBlur: 40, shadowOffsetY: 4 });
-  c.fillText(text, x, y, 880);
-  Object.assign(c, { shadowColor: 'rgba(0,0,0,.6)', shadowBlur: 10, shadowOffsetY: 2 });
-  c.fillText(text, x, y, 880);
-}
-
 /**
- * White, centred words in the upper third, clear of what Instagram puts on top (its first 14% and its right
- * side) and inside the profile grid's 3:4 crop. Gives back where the words end.
+ * Centred words in the upper third, clear of what Instagram puts on top (its first 14% and its right
+ * side) and inside the profile grid's 3:4 crop. `foot` is the colour of the name. Gives back where the words end.
  */
-export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look): number {
+export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, foot: Ink): number {
   const { width: W, height: H } = REEL;
   canvas.width = W; // also clears it
   canvas.height = H;
   const c = canvas.getContext('2d')!;
-  Object.assign(c, { textAlign: 'center', fillStyle: '#fff' });
-  const put = (text: string, y: number) => putWords(c, text, W / 2, y);
+  c.textAlign = 'center';
+  const put = (text: string, y: number) => putWords(c, text, W / 2, y, ink);
   const { font, size: largest } = LOOKS[look];
   let size = largest + 4;
   let lines: string[];
@@ -204,46 +198,42 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
   const end = y + 30;
   c.font = '500 30px Inter, sans-serif';
   c.globalAlpha = 0.9;
-  if (handle) put(handle, H - 400);
+  if (handle) putWords(c, handle, W / 2, H - 400, foot);
   return end;
 }
 
-/** The darkening is a warm brown, not black: black turns a pale morning grey. Its lightness is 18 of 255. */
-export const SHADE = [32, 15, 6];
-const SHADE_GREY = 18 / 255;
-
-/**
- * Pure: how much to darken a picture (0 to 0.45) so white words on it keep a contrast of 3 to 1, the
- * accessibility rule for large text, on all but its brightest 5%.
- */
-export function shadeFor(pixels: Uint8ClampedArray): number {
-  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-  const light: number[] = [];
-  for (let i = 0; i + 3 < pixels.length; i += 4) light.push(0.2126 * lin(pixels[i] / 255) + 0.7152 * lin(pixels[i + 1] / 255) + 0.0722 * lin(pixels[i + 2] / 255));
-  if (!light.length) return 0;
-  const l = light.sort((a, b) => a - b)[Math.floor(light.length * 0.95)];
-  const grey = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
-  return grey <= 0.584 ? 0 : (grey - 0.584) / (grey - SHADE_GREY); // 0.584 is the lightest grey that white stands out from, 3 to 1
-}
-
-/** The darkening behind the words of one clip: `amount` down to `end`, then fading out. */
+/** The veil behind the words of one clip: `amount` down to `end`, then fading out. */
 export interface Shade {
   amount: number;
   end: number;
+  ink: Ink;
 }
 
-/** Looks at the start, middle and end of the part of a clip that is used, where the words will be. */
-export async function shadeOf(shot: Shot, end: number): Promise<Shade> {
+/** What a clip looks like behind the words, and at its foot, where the page's name is. */
+export interface ShotNeed {
+  words: Need;
+  foot: Need;
+}
+
+export const NO_SHOT: ShotNeed = { words: NO_NEED, foot: NO_NEED };
+
+/** Looks at the start, middle and end of the part of a clip that is used, and keeps the worst. */
+export async function needsOf(shot: Shot, end: number): Promise<ShotNeed> {
   const small = Object.assign(document.createElement('canvas'), { width: 108, height: 192 });
   const c = small.getContext('2d', { alpha: false, willReadFrequently: true })!;
-  let amount = 0;
+  const words: Need[] = [];
+  const foot: Need[] = [];
+  const look = (from: number, to: number) => {
+    const [y0, y1] = [from, to].map((y) => Math.round((y / REEL.height) * 192));
+    return needOf(c.getImageData(11, y0, 86, Math.max(1, y1 - y0)).data, c.getImageData(0, 0, 108, 192).data);
+  };
   for (const part of [0, 0.5, 1]) {
     await goTo(shot.video, Math.max(0, Math.min(shot.start + shot.seconds * part, shot.video.duration - 0.05)));
     fillFrame(c, shot.video, 108, 192);
-    const top = Math.round((300 / REEL.height) * 192);
-    amount = Math.max(amount, shadeFor(c.getImageData(11, top, 86, Math.max(1, Math.round((end / REEL.height) * 192) - top)).data));
+    words.push(look(300, end));
+    foot.push(look(REEL.height - 440, REEL.height - 380));
   }
-  return { amount, end };
+  return { words: together(words), foot: together(foot) };
 }
 
 /** The clip fills the frame: its sides or top are cut if it has another shape. */
@@ -254,14 +244,14 @@ function fillFrame(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, width
   ctx.drawImage(video, (width - vw * s) / 2, (height - vh * s) / 2, vw * s, vh * s);
 }
 
-/** The clip, the darkening where it is needed, then the words. */
+/** The clip, the veil where it is needed, then the words. */
 export function drawReel(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, words: HTMLCanvasElement, shade: Shade) {
   fillFrame(ctx, video, REEL.width, REEL.height);
   if (shade.amount > 0) {
     const fade = shade.end + 420;
     const g = ctx.createLinearGradient(0, 0, 0, fade);
     // Eased, so no edge shows where it stops.
-    for (const [at, part] of [[shade.end / fade, 1], [(shade.end + 140) / fade, 0.7], [(shade.end + 280) / fade, 0.25], [1, 0]]) g.addColorStop(at, `rgba(${SHADE},${shade.amount * part})`);
+    for (const [at, part] of [[shade.end / fade, 1], [(shade.end + 140) / fade, 0.7], [(shade.end + 280) / fade, 0.25], [1, 0]]) g.addColorStop(at, `rgba(${INKS[shade.ink].veil},${shade.amount * part})`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, REEL.width, fade);
   }
@@ -363,14 +353,17 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
     let made = drawn.get(key);
     if (!made) {
       made = document.createElement('canvas');
-      end = Math.max(end, drawWords(made, words, text.handle, text.look));
+      drawWords(made, words, text.handle, text.look, text.ink, foot);
       drawn.set(key, made);
     }
     return made;
   };
-  for (const c of cards) layer(c.from); // drawn now, to know how far down the words go
-  const shades: Shade[] = [];
-  for (const shot of shots) shades.push(await shadeOf(shot, end));
+  // Drawn once aside, to know how far down the words go.
+  for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from), text.handle, text.look, text.ink, 'plain-light'));
+  const seen: ShotNeed[] = [];
+  for (const shot of shots) seen.push(await needsOf(shot, end));
+  const foot = footInk(together(seen.map((n) => n.foot)), text.ink);
+  const shades = seen.map((n): Shade => ({ amount: veilFor(n.words, text.ink), end, ink: text.ink }));
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const pictures: Mp4Picture[] = [];
   let track: Mp4Track | undefined;
