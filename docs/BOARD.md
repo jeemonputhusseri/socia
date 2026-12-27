@@ -5,37 +5,29 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 14:05 UTC. 26 open, 5 done, 0 discarded.
+Copied 2026-12-27 14:45 UTC. 25 open, 6 done, 0 discarded.
 
 ## What comes next, in this order
 
-1. **Bring the strategy notes up to date** (Claude builds, page, later, TAKE IT NEXT) `strategy-notes`
-   - They do not have the new story sizes or the Thursday post yet.
-2. **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
-   - About a dozen choices change by date on every post: light, scene, everyday detail, hook shape, who it is for and more. Look at the numbers first, keep what helps, and make the instructions to the AI shorter.
-3. **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
-   - Name the cards and buttons you use most days, and the ones you never touch. Your answer decides what goes in the next tasks. Write it in the note here.
-4. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
+1. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
    - New name, new bio, three best reels pinned, the link taken out, and the AI label on the last 12 reels. The words to copy are on Plan, under To do. Claude cannot see which ones you have ticked there. If they are all done, tick this.
-5. **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
-   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Goal: about 2 minutes a reel in place of 15, at no cost. You still add the music in Instagram.
-6. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
+2. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - One tap: post now, or at 7:00. Never by itself. It needs one more Instagram permission and a new token from you. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
-7. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
+3. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
    - Now you paste the prompts into Gemini or Grok yourself. A script could make the week's clips every Sunday, but it is paid for by the second of video. You said to decide this later.
-8. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
+4. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
    - One day gets a name, for example Tiny joys Wednesday, so people come back for it. This adds a new writing rule, so it fits better after the simplifying.
-9. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
+5. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
    - A broadcast channel on Instagram, with the invite as the link in your bio.
-10. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
+6. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
    - Socia already has five big pages to comment on each day. The plan also asked for three pages with 30 to 100 thousand followers, and two brands. Add them in Settings.
-11. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
+7. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
    - Who follows the page and what it reaches, on one page, with a short message to send to brands.
-12. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
+8. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
    - Pages of a similar size, with a reminder once a month. On 5 December you said it is not needed now.
-13. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
+9. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
    - We spoke of this on 5 December: your own pages first, other people's later. It touches almost every part of the app, so simplifying comes before it.
-14. **Sign in with Google** (Claude builds, build, later) `google-signin`
+10. **Sign in with Google** (Claude builds, build, later) `google-signin`
    - The email link works today, so this is only a comfort. The button exists but is hidden until Google is set up.
 
 ## Waiting
@@ -43,9 +35,15 @@ Copied 2026-12-27 14:05 UTC. 26 open, 5 done, 0 discarded.
 - **Compare remakes with fresh posts** (Claude builds, page, soon, TAKE IT NEXT) `remake-compare`
    - Live since 27 December. One remake a week, on Wednesday, posted as a normal reel. Sunday is for new lines again, and the Trial reel is an optional step. Why: 16 past remakes of your winners reached about as many people as new lines did, and the one Trial reel got 146 views. If next week on Plan looks right to you, tick this.
    - Waiting for: your tick
+- **Bring the strategy notes up to date** (Claude builds, page, later, TAKE IT NEXT) `strategy-notes`
+   - Done on 27 December, in the notes and on the strategy page online. Both now have the three story sizes, the Thursday post, one remake a week, the new profile words and this month's numbers. The November version of the notes is saved beside them.
+   - Waiting for: your tick
 - **Read the caption test, then take it out** (Claude builds, simple, now) `caption-test-end`
    - From 21 December to 3 January, half the reels open the caption with the quote and half with a short lead line. Compare how often they were sent, keep the winner and remove the test from the app.
    - Waiting for: the test to end on 3 January
+- **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
+   - About a dozen choices change by date on every post: light, scene, everyday detail, hook shape, who it is for and more. Look at the numbers first, keep what helps, and make the instructions to the AI shorter.
+   - Waiting for: the caption test to end on 3 January (you said to wait)
 - **Turn the overlapping quality checks into one** (Claude builds, simple, now, TAKE IT NEXT) `one-check`
    - Live since 27 December. Create has one Check card with at most eight short lines, a button that fixes the easy ones, and Claude's reading in the same card when you ask. After posting there is one look, How it did, the same on Plan and in the Log. The score for your own quote is gone; the check reads that line too. The way posts are written did not change. Try the Ask Claude button in both cards once, then tick this if it is good.
    - Waiting for: your tick
@@ -70,6 +68,9 @@ Copied 2026-12-27 14:05 UTC. 26 open, 5 done, 0 discarded.
 - **Read the Thursday carousel test, then take it out** (Claude builds, simple, soon) `carousel-test-end`
    - Four Thursdays in a row carry a carousel in place of the image, to see if it brings more followers. Compare them with reel days, decide what Thursday should be and remove the test.
    - Waiting for: the test to end on 14 January
+- **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
+   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Goal: about 2 minutes a reel in place of 15, at no cost. You still add the music in Instagram. First step, built on 27 December: a small test page with one clip and one line. On the computer it made an 8-second video in 6 seconds with no picture missing. If it works on your phone and Instagram takes the video, it goes into Create.
+   - Waiting for: your yes to put the test page online, then a try on your phone
 - **Renew the token that reads other pages** (the owner does, page, soon) `discovery-token`
    - The one made on 20 December runs out around 18 February. Without it, Engage cannot read other pages' posts. The steps are in Socia's To do list.
    - Waiting for: 10 February, the day to renew it
@@ -81,6 +82,8 @@ Copied 2026-12-27 14:05 UTC. 26 open, 5 done, 0 discarded.
 
 - **Shall we stop adding writing rules for a few weeks?** (the owner decides, decide, now) `q-pause-rules`
    - Decided on 27 December: yes. Claude adds no new writing rules or checks for a few weeks, until you say so. Mistakes can still be fixed. Any test we still run gets an end date, and is removed when it ends.
+- **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
+   - Answered on 27 December: you use most of them. So Plan and Create keep what they have, and Claude takes nothing more out unless you name it. If there is a card or button you never touch, write it in the note here.
 - **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`
    - On 5 December it did not show, because the app was installed from Brave. Installing it from Chrome should fix it. Share any picture and see if Socia is in the list.
 - **Switch off the old passcode on the live site** (the owner does, fix, now) `done-passcode`

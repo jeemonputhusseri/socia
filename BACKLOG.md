@@ -11,7 +11,9 @@ the text is added in an editor, and only then is it posted on Instagram. Goal: a
 - Pick a clip on the phone (or a free stock clip from the package's Pexels search words).
 - Socia lays the on-screen text cards over it, in the page's style, inside the safe zone, with the
   timings from the package (cover card first, "Good morning!" last on morning posts).
-- Export a ready 9:16 reel in the browser (canvas + MediaRecorder), with no watermark and no upload.
+- Export a ready 9:16 reel in the browser, with no upload. Recording the clip while it plays (MediaRecorder)
+  dropped most pictures, so `src/reelVideo.ts` steps through it one picture at a time (WebCodecs) and
+  `src/mp4.ts` packs the file. Trial page: `reel-test.html` with `src/reelTest.ts` (27 Dec 2026).
 - The audio is still added in Instagram (the package says what to search for).
 - Done when: from a saved package, one tap gives a reel file that can be posted as it is.
 
