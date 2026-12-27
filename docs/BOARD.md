@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 13:36 UTC. 28 open, 3 done, 0 discarded.
+Copied 2026-12-27 13:38 UTC. 28 open, 3 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -58,8 +58,8 @@ Copied 2026-12-27 13:36 UTC. 28 open, 3 done, 0 discarded.
    - Live since 27 December. Each idea, to-do and skipped comment is saved and sent on its own, so two devices changing at once both keep their changes. Your old lists stay in Settings, untouched, until this is proven. A new device can also no longer replace your real settings with the default ones. To check it: open Socia on both devices, add an idea on one, and see it on the other within a minute or two. Then tick this.
    - Waiting for: your tick
 - **Save only what you changed in Settings** (Claude builds, simple, now, TAKE IT NEXT) `settings-save`
-   - Only the settings you changed yourself are saved now. The rest follows the app, so a new default needs no one-time update. The top of Settings says in one line what you changed. Your settings as they were are kept on each device, and Export backup includes them. It is on this computer only until it is sent live.
-   - Waiting for: your yes to send it live
+   - Live since 27 December. Only the settings you changed yourself are saved now. The rest follows the app, so a new default needs no one-time update. Your settings as they were are kept on each device, and Export backup includes them. To check it: open Settings and read the line at the top. If it matches what you remember changing, tick this.
+   - Waiting for: your tick
 - **Cut Plan down to today and the week** (Claude builds, simple, now, TAKE IT NEXT) `plan-screen`
    - Live since 27 December. Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. Look at it on your phone and tick this if it is good.
    - Waiting for: your tick
