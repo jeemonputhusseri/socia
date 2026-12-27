@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 16:51 UTC. 16 open, 16 done, 0 discarded.
+Copied 2026-12-27 20:31 UTC. 16 open, 16 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -40,8 +40,8 @@ Copied 2026-12-27 16:51 UTC. 16 open, 16 done, 0 discarded.
    - Four Thursdays in a row carry a carousel in place of the image, to see if it brings more followers. Compare them with reel days, decide what Thursday should be and remove the test.
    - Waiting for: the test to end on 14 January
 - **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
-   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Socia does not make the clip itself: that still comes from Gemini or Grok. You add the music in Instagram. Live since 27 December. Also live: a draft from a past day now opens, and a Make the reel button near the top of a draft takes you straight there.
-   - Waiting for: you to make one real reel with it, then tick it
+   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Socia does not make the clip itself: that still comes from Gemini or Grok. You add the music in Instagram. Live since 27 December. You found a fault: after you changed the line in a draft, the new video still showed the old words. The fix is built and waits for your yes to go live.
+   - Waiting for: your yes to put the fix live, then one real reel
 - **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - Live since 27 December. Open a Ready photo or carousel on Plan and scroll to Make the photo (or Make the slides). Socia puts the words on your photos and posts them now or at 7:00, only when you tap. Instagram already lets your token ask about posting, so you may not need a new one; if you do, the screen says so and shows the steps. The first real post still has to prove it, so make it with Post now while you are watching. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
    - Waiting for: you to post one real photo with it, then tick it

@@ -11,6 +11,7 @@ import { carouselsInMonth } from '../week';
 import { checkPost, composeCaption, fixEasy, summarise } from '../check';
 import { CheckCard } from '../components/CheckCard';
 import { ownQuote } from '../quoteMode';
+import { coverFollows } from '../cover';
 import { GoToMaker, PackageView } from '../components/PackageView';
 import { PostPreview } from '../components/PostPreview';
 import { greetingOptions, splitCover } from '../greetings';
@@ -195,6 +196,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   function pickHook(line: string) {
     // The quote line may be line 1 or, in the caption test, the line after the lead line.
     setCaption(swapQuoteLine(caption, hookLines, line));
+    if (pkg) setPkg(coverFollows(pkg, caption, line)); // the words on the video or photo too
   }
 
   async function save() {
@@ -497,6 +499,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             onEdit={setPkg}
             greetings={greetings}
             handle={handle}
+            onCover={setPkg}
           />
           {/* Always within reach while you read the package. */}
           <div className="sticky bottom-24 z-20">

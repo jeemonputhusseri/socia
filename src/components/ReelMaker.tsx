@@ -168,7 +168,8 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
         URL.revokeObjectURL(made.url);
         urls.current.delete(made.url);
       }
-      const file = new File([blob], `reel-${todayIST()}.mp4`, { type: 'video/mp4' });
+      // The time in the name keeps a second try apart from the first one on the phone.
+      const file = new File([blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
       const url = URL.createObjectURL(file);
       urls.current.add(url);
       setMade({ key, url, file, facts: `${(pictures / fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB` });

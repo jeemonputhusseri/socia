@@ -97,7 +97,12 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
         ) : open.pkg ? (
           <>
             <GoToMaker kind={open.pkg.kind} />
-            <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} post={open.status === 'ready' ? open : undefined} />
+            <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} post={open.status === 'ready' ? open : undefined}
+              onCover={(pkg) => {
+                setOpen({ ...open, pkg });
+                void upsertPost({ ...open, pkg });
+              }}
+            />
           </>
         ) : (
           <Card>

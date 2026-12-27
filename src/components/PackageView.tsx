@@ -1,10 +1,11 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import type { CreateResponse } from '../contracts';
 import type { Post } from '../db';
 import { ArrowDown, ExternalLink, Music } from 'lucide-react';
 import { stockLinks, type StockKind } from '../stock';
 import { Badge, Button, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
+import { coverLine, newerLine, quoteAt, sameLine, withCover } from '../cover';
 import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
 import type { GreetingOption } from '../greetings';
@@ -56,6 +57,7 @@ export function PackageView({
   greetings,
   handle,
   post,
+  onCover,
 }: {
   pkg: CreateResponse;
   caption?: string;
@@ -72,7 +74,17 @@ export function PackageView({
   handle?: string;
   /** The Ready post on Plan this package belongs to: a photo or carousel can then be posted from here. */
   post?: Post;
+  /** Keeps the package after its words were brought in line with the caption. */
+  onCover?: (pkg: CreateResponse) => void;
 }) {
+  // Which caption line a text is tied to, and whether the cover says the same. Kept while the line is empty, so
+  // clearing it and typing a new one still changes all three.
+  const tie = useRef({ field: '', at: -1, cover: false });
+  const tieOf = (field: string, line: string, at: number) => {
+    if (sameLine(line, line) || tie.current.field !== field) tie.current = { field, at, cover: sameLine(line, coverLine(pkg)) };
+    return tie.current;
+  };
+
   // Edits work on a copy, so the saved package only changes when you save.
   const edit = (change: (draft: any) => void) => {
     if (!onEdit) return;
@@ -107,6 +119,7 @@ export function PackageView({
     );
   }
 
+  const newer = newerLine(pkg, caption ?? '');
   return (
     <div className="flex flex-col gap-3">
       <Card>
@@ -120,10 +133,14 @@ export function PackageView({
                   value={h.line}
                   editing
                   label={`Hook ${i + 1}`}
-                  onChange={(v) => {
-                    // The hook in use is also the caption's quote line (line 1, or line 2 after a lead line): keep the two together.
-                    if (caption && inCaption(caption, h.line)) onCaptionChange?.(caption.split('\n').map((l) => (l.trim() === h.line.trim() ? v : l)).join('\n'));
-                    edit((d) => (d.hooks[i].line = v));
+                  onChange={(typed) => {
+                    // The hook in use is also the caption's quote line (line 1, or line 2 after a lead line) and the words on the cover: keep them together.
+                    const v = typed.replace(/\n/g, ' ');
+                    const { at, cover } = tieOf(`hook ${i}`, h.line, (caption ?? '').split('\n').findIndex((l) => l.trim() && l.trim() === h.line.trim()));
+                    if (at >= 0) onCaptionChange?.((caption ?? '').split('\n').map((l, k) => (k === at ? v : l)).join('\n'));
+                    const next = structuredClone(cover ? withCover(pkg, v) : pkg);
+                    next.hooks[i].line = v;
+                    onEdit?.(next);
                   }}
                 />
                 <div className="flex items-center gap-2 text-xs text-muted">
@@ -246,7 +263,17 @@ export function PackageView({
           <textarea
             id="caption-edit"
             value={caption}
-            onChange={(e) => onCaptionChange?.(e.target.value)}
+            onChange={(e) => {
+              onCaptionChange?.(e.target.value);
+              // The quote line changed here: the words on the video or photo change with it.
+              const was = caption.split('\n');
+              const now = e.target.value.split('\n');
+              const last = tie.current;
+              const at = last.field === 'caption' && !sameLine(was[last.at] ?? '', was[last.at] ?? '') ? last.at : quoteAt(pkg, caption);
+              const { cover } = tieOf('caption', was[at] ?? '', at);
+              const line = now[at]?.trim();
+              if (cover && line && now.length === was.length && line !== coverLine(pkg)) onEdit?.(withCover(pkg, line));
+            }}
             rows={12}
             className="w-full rounded-xl border border-line bg-ground p-3 text-[13px] leading-relaxed"
           />
@@ -257,7 +284,17 @@ export function PackageView({
       <VisualCard pkg={pkg} editing={editing} edit={edit} />
 
       {handle !== undefined && (
-        <div id="make" className="scroll-mt-20">
+        <div id="make" className="scroll-mt-20 flex flex-col gap-3">
+          {newer && onCover && (
+            <Card tone="warn">
+              <p className="m-0 text-sm">
+                Your caption now says “{newer}”, but {pkg.kind === 'reel' ? 'the video' : pkg.kind === 'image' ? 'the photo' : 'slide 1'} still says “{coverLine(pkg)}”.
+              </p>
+              <Button variant="primary" onClick={() => onCover(withCover(pkg, newer, true))}>
+                Use the caption’s line
+              </Button>
+            </Card>
+          )}
           <Suspense fallback={null}>
             {pkg.kind === 'reel' ? <ReelMaker pkg={pkg} caption={caption} handle={handle} /> : <PhotoPoster pkg={pkg} caption={caption} handle={handle} post={post} />}
           </Suspense>
