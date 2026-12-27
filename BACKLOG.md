@@ -1,6 +1,7 @@
 # Socia backlog
 
-Pending work, in order. Added 2026-11-29 from the product review.
+The detail behind some tasks. What is left, and in what order, is on the direction board (see `CLAUDE.md`;
+copy in `docs/BOARD.md`). Added 2026-11-29 from the product review.
 
 ## 1. Make the reel inside Socia
 
