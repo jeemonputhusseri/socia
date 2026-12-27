@@ -1,4 +1,4 @@
-import { CreateResponse, PostedReviewResult, QuoteReview, ReviewResult, type CreateRequest, type PostedReviewRequest, type QuoteReviewRequest, type ReviewRequest } from './contracts';
+import { CreateResponse, PostedReviewResult, ReviewResult, type CreateRequest, type PostedReviewRequest, type ReviewRequest } from './contracts';
 import { currentSession, freshSession, renewSession } from './supabase';
 
 /** The headers of every server call: JSON, and the sign-in when there is one. */
@@ -52,7 +52,7 @@ export interface Poll {
 const POLL: Poll = { firstMs: 4000, everyMs: 3000, startWithinMs: 20000, maxMs: 300000 };
 
 /**
- * Full-thinking work (Create, Review again): starts a background job on the server (no 30-second
+ * Full-thinking work (Create, and Claude's part of the check): starts a background job on the server (no 30-second
  * limit there), then checks back every few seconds until it is done.
  */
 export async function inBackground<T>(fn: string, body: Record<string, unknown>, parse: (v: unknown) => T, poll: Poll = POLL): Promise<T> {
@@ -84,7 +84,7 @@ export async function inBackground<T>(fn: string, body: Record<string, unknown>,
 const createInBackground = (req: CreateRequest, poll: Poll) => inBackground('create-background', { request: req }, (v) => CreateResponse.parse(v), poll);
 
 /**
- * Review again: Gemini checks a hand-edited package against the page's rules and suggests exact
+ * Claude's part of the check before posting: it reads the package against the page's rules and suggests exact
  * fixes. In the background with full thinking; the quick path when background jobs aren't there.
  */
 export async function reviewPackage(payload: ReviewRequest, poll: Poll = POLL): Promise<ReviewResult> {
@@ -143,10 +143,3 @@ export function serverError(status: number): string {
     : `Server returned ${status}`;
 }
 
-/** My quote: Gemini's rating of a line before anything is written (quick, one call). */
-export async function rateQuoteWithGemini(payload: QuoteReviewRequest): Promise<QuoteReview> {
-  const res = await apiFetch('/api/quote', { method: 'POST', body: JSON.stringify(payload) });
-  const data = await res.json().catch(() => ({ error: serverError(res.status) }));
-  if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
-  return QuoteReview.parse(data);
-}

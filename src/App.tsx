@@ -270,6 +270,7 @@ export default function App() {
           />
         ) : (
           <LogTab
+            settings={settings}
             posts={posts}
             onRemake={(remakeOf) => {
               setTarget({ remakeOf });

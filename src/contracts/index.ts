@@ -136,7 +136,7 @@ export type CarouselPackage = z.infer<typeof CarouselPackage>;
 export const CreateResponse = z.discriminatedUnion('kind', [ReelPackage, ImagePackage, CarouselPackage, StoryPackage]);
 export type CreateResponse = z.infer<typeof CreateResponse>;
 
-/* ---------- Socia: Review again (a package edited by hand) ---------- */
+/* ---------- Socia: Claude's part of the check before posting ---------- */
 
 export const ReviewRequest = z.object({
   request: CreateRequest,
@@ -162,26 +162,6 @@ export const ReviewResult = z.object({
   fixes: z.array(ReviewFix).max(6).default([]),
 });
 export type ReviewResult = z.infer<typeof ReviewResult>;
-
-/* ---------- Socia: rate a quote before writing (My quote) ---------- */
-
-export const QuoteReviewRequest = z.object({
-  /** The day's brief: voice, theme, recent lines and what has worked lately. */
-  request: CreateRequest,
-  quote: z.string().min(1).max(300),
-  quoteBy: z.string().max(80).optional(),
-});
-export type QuoteReviewRequest = z.infer<typeof QuoteReviewRequest>;
-
-export const QuoteReview = z.object({
-  score: z.coerce.number().transform((n) => Math.max(1, Math.min(10, Math.round(n)))),
-  verdict: z.string().max(400),
-  theme: z.string().max(120).default('none'),
-  good: z.array(z.string().max(240)).max(3).default([]),
-  watch: z.array(z.string().max(240)).max(3).default([]),
-  tweaks: z.array(z.object({ line: z.string().max(200), why: z.string().max(240) })).max(2).default([]),
-});
-export type QuoteReview = z.infer<typeof QuoteReview>;
 
 /* ---------- Socia: review a post as it is on Instagram ---------- */
 

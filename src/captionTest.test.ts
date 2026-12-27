@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './dates';
 import { CAPTION_TEST, captionOpenFor, captionOpenOf, opensWithLead, swapQuoteLine } from './creative';
-import { checkCaption } from './check';
+import { checkPost } from './check';
 import { defaultSettings } from './settings';
 
 const Q = 'Little joys count. Hot tea counts. You count.';
@@ -31,9 +31,9 @@ describe('caption test: a lead line before the quote', () => {
 
   it('checks a lead line for 15 to 50 characters instead of 40 to 80', () => {
     const ctx = { morning: true, hashtagSet: [], hardDay: false, year: 2026 };
-    const lead = checkCaption(`For the tired moms 🌸\n\n${Q}`, { ...ctx, lead: true }, defaultSettings).find((r) => r.id === 'first-line')!;
+    const lead = checkPost(`For the tired moms 🌸\n\n${Q}`, { ...ctx, lead: true }, defaultSettings).find((r) => r.id === 'first-line')!;
     expect(lead.status).toBe('pass');
-    const plain = checkCaption(`For the tired moms 🌸\n\n${Q}`, ctx, defaultSettings).find((r) => r.id === 'first-line')!;
+    const plain = checkPost(`For the tired moms 🌸\n\n${Q}`, ctx, defaultSettings).find((r) => r.id === 'first-line')!;
     expect(plain.status).toBe('warn');
   });
 });

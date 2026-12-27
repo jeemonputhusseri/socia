@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
-import type { PostedReviewRequest, PostedReviewResult } from '../contracts';
+import type { PostedReviewResult } from '../contracts';
 import { reviewPosted } from '../api';
-import { Button, Card, CardHeader, CopyButton } from '../ui';
+import { buildRequest } from '../brief';
+import type { Post } from '../db';
+import type { Settings } from '../settings';
+import { usualSharesPer100, usualViews } from '../stats';
+import { Button, CopyButton } from '../ui';
+import { WhyPanel } from './WhyPanel';
 
 /** Pure: the posted caption with the chosen fixes made (each one only where its text still is). */
 export function fixedCaption(caption: string, fixes: { find: string; replace: string }[]): string {
@@ -10,10 +15,11 @@ export function fixedCaption(caption: string, fixes: { find: string; replace: st
 }
 
 /**
- * Gemini's look at a post as it actually is on Instagram: the server reads the caption, the cover
- * picture and the numbers from Instagram itself, never from Socia's plan.
+ * The one look after posting, the same on Plan and in the Log: the numbers against your usual at once,
+ * and on a tap Claude's reading of the post as it is on Instagram (the server reads the caption, the
+ * cover and the numbers from there, never from Socia's plan).
  */
-export function PostedReviewCard({ build }: { build: () => PostedReviewRequest }) {
+export function PostLook({ post, posts, settings }: { post: Post; posts: Post[]; settings: Settings }) {
   const [busy, setBusy] = useState(false);
   const [secs, setSecs] = useState(0);
   const [error, setError] = useState('');
@@ -30,7 +36,13 @@ export function PostedReviewCard({ build }: { build: () => PostedReviewRequest }
     setBusy(true);
     setError('');
     try {
-      setResult(await reviewPosted(build()));
+      setResult(
+        await reviewPosted({
+          request: buildRequest({ format: post.format, date: post.date, settings, posts, ask: post.ask === 'save' ? 'save' : 'send' }),
+          mediaId: post.igId!,
+          usual: { views: usualViews(posts, post.date), sharesPer100: usualSharesPer100(posts, post.date) },
+        }),
+      );
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -39,19 +51,8 @@ export function PostedReviewCard({ build }: { build: () => PostedReviewRequest }
   }
 
   return (
-    <Card>
-      <CardHeader
-        title="Review the live post"
-        right={
-          <Button className="min-h-9 px-3 text-xs" disabled={busy} onClick={() => void run()}>
-            <Sparkles size={14} aria-hidden="true" />
-            {busy ? `Reviewing… ${secs}s` : result ? 'Review again' : 'Review it'}
-          </Button>
-        }
-      />
-      {!result && !busy && (
-        <p className="m-0 text-xs text-muted">Claude reads the post from Instagram itself (the cover, the caption as posted and its numbers) and says what worked and what to change.</p>
-      )}
+    <div className="flex flex-col gap-3 min-w-0">
+      <WhyPanel post={post} posts={posts} />
       {error && <p className="m-0 text-sm text-bad">{error}</p>}
       {result && (
         <>
@@ -95,6 +96,12 @@ export function PostedReviewCard({ build }: { build: () => PostedReviewRequest }
           <p className="m-0 text-[11px] text-muted">Read from Instagram {new Date(result.checkedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.</p>
         </>
       )}
-    </Card>
+      {post.igId && post.format !== 'story' && (
+        <Button className="min-h-10 px-3 text-[13px]" disabled={busy} onClick={() => void run()}>
+          <Sparkles size={15} aria-hidden="true" />
+          {busy ? `Claude is reading… ${secs}s` : result ? 'Ask Claude again' : 'Ask Claude what to do next time'}
+        </Button>
+      )}
+    </div>
   );
 }

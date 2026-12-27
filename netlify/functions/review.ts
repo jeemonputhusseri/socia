@@ -7,7 +7,7 @@ import { reviewPackage } from '../lib/packageReview';
 import { fail } from '../lib/problems';
 
 /**
- * POST /api/review: the quick fallback for Review again (within the 30-second limit, low thinking),
+ * POST /api/review: the quick fallback for Claude's part of the check (within the 30-second limit, low thinking),
  * used only when a background job can't start. Normally the app uses review-background.
  */
 export default async (req: Request): Promise<Response> => {

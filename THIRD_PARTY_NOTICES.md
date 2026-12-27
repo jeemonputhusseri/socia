@@ -5,8 +5,8 @@
 Parts of Socia are ported or adapted from the instagram-agent plugin,
 https://github.com/Jakeschincariol/instagram-agent-skill :
 
-- `src/slop.ts`: the "AI-sounding" word, phrase and pattern list from `skills/ig-human/slop.json`
-  ("journey" removed; the "hashtag wall" pattern is not used).
+- `src/tiredWords.ts`: a few of the "AI-sounding" words, phrases and patterns from
+  `skills/ig-human/slop.json`.
 - `src/hooks.ts`: the hook check, adapted from `skills/ig-reel/hookscore.py`, and four hook
   formulas from `skills/ig-reel/hooks.json` (Nobody Tells You, Permission, Contrarian Flip,
   The Superlative) with new examples written for this page.

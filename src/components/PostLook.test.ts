@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixedCaption } from './PostedReviewCard';
+import { fixedCaption } from './PostLook';
 import { postedPrompt } from '../../netlify/lib/postedReview';
 
 describe('reviewing a live post', () => {

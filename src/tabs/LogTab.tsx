@@ -4,7 +4,8 @@ import { Badge, Button } from '../ui';
 import type { Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf } from '../dates';
 import { compact, usualViews } from '../stats';
-import { WhyPanel } from '../components/WhyPanel';
+import type { Settings } from '../settings';
+import { PostLook } from '../components/PostLook';
 import { Thumb } from '../components/Thumb';
 import { useThumbs } from '../thumbs';
 import { useStoryDays, type StoryDay } from '../stories';
@@ -23,7 +24,7 @@ function savedView(): View {
   }
 }
 
-export function LogTab({ posts, onRemake }: { posts: Post[]; onRemake: (firstLine: string) => void }) {
+export function LogTab({ settings, posts, onRemake }: { settings: Settings; posts: Post[]; onRemake: (firstLine: string) => void }) {
   const [view, setView] = useState<View>(savedView);
   const live = posts.filter((p) => !p.deleted_at);
   const rows = live.filter((p) => p.status !== 'empty' && p.format !== 'story').sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
@@ -66,11 +67,11 @@ export function LogTab({ posts, onRemake }: { posts: Post[]; onRemake: (firstLin
       ) : view === 'list' ? (
         <div className="flex flex-col gap-2">
           {rows.map((p) => (
-            <PostCard key={p.id} p={p} live={live} onRemake={onRemake} />
+            <PostCard key={p.id} p={p} live={live} settings={settings} onRemake={onRemake} />
           ))}
         </div>
       ) : (
-        <CalendarView rows={rows} live={live} onRemake={onRemake} storyDays={storyDays} />
+        <CalendarView rows={rows} live={live} settings={settings} onRemake={onRemake} storyDays={storyDays} />
       )}
     </div>
   );
@@ -89,7 +90,7 @@ const shiftMonth = (month: string, n: number) => {
 };
 
 /** A month grid: each day shows what went out (or is planned) and how it did against usual. */
-function CalendarView({ rows, live, onRemake, storyDays }: { rows: Post[]; live: Post[]; onRemake: (firstLine: string) => void; storyDays: StoryDay[] }) {
+function CalendarView({ rows, live, settings, onRemake, storyDays }: { rows: Post[]; live: Post[]; settings: Settings; onRemake: (firstLine: string) => void; storyDays: StoryDay[] }) {
   const storyOn = new Map(storyDays.map((d) => [d.date, d]));
   const thumbs = useThumbs();
   const today = todayIST();
@@ -202,7 +203,7 @@ function CalendarView({ rows, live, onRemake, storyDays }: { rows: Post[]; live:
         <div className="flex flex-col gap-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-muted px-1">{shortLabel(selected)}</div>
           {chosen.length ? (
-            chosen.map((p) => <PostCard key={p.id} p={p} live={live} onRemake={onRemake} />)
+            chosen.map((p) => <PostCard key={p.id} p={p} live={live} settings={settings} onRemake={onRemake} />)
           ) : (
             <p className="m-0 text-sm text-muted px-1">No post this day.</p>
           )}
@@ -214,7 +215,7 @@ function CalendarView({ rows, live, onRemake, storyDays }: { rows: Post[]; live:
 }
 
 /** One post with its numbers, as in the list. */
-function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (firstLine: string) => void }) {
+function PostCard({ p, live, settings, onRemake }: { p: Post; live: Post[]; settings: Settings; onRemake: (firstLine: string) => void }) {
   const [why, setWhy] = useState(false);
   const usual = p.stats?.views != null ? usualViews(live, p.date) : null;
   const vsUsual = usual && p.stats?.views != null ? p.stats.views / usual : null;
@@ -271,12 +272,12 @@ function PostCard({ p, live, onRemake }: { p: Post; live: Post[]; onRemake: (fir
         <div className="text-xs text-muted">Numbers arrive after the next morning pull.</div>
       ) : null}
 
-      {why && <WhyPanel post={p} posts={live} />}
+      {why && <PostLook post={p} posts={live} settings={settings} />}
 
       <div className="flex flex-wrap gap-2">
         {p.stats?.views != null && (
           <Button className="min-h-9 px-3 text-xs" aria-expanded={why} onClick={() => setWhy(!why)}>
-            {why ? 'Hide why' : vsUsual != null && vsUsual < 0.8 ? 'Why so low?' : 'Why?'}
+            {why ? 'Hide' : 'How it did'}
           </Button>
         )}
         {p.status === 'posted' && lineOf(p) && (

@@ -1,10 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { CreateResponse } from '../contracts';
 import { ExternalLink, Music } from 'lucide-react';
 import { stockLinks, type StockKind } from '../stock';
 import { Badge, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
-import { checkCards } from '../cards';
 import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
 import type { GreetingOption } from '../greetings';
@@ -37,7 +36,6 @@ export function PackageView({
   remake,
   editing,
   onEdit,
-  checks,
   greetings,
 }: {
   pkg: CreateResponse;
@@ -49,8 +47,6 @@ export function PackageView({
   /** Every text part becomes editable; changes go to onEdit as a new package. */
   editing?: boolean;
   onEdit?: (pkg: CreateResponse) => void;
-  /** The caption checks, shown with the caption. */
-  checks?: ReactNode;
   /** Scored cover greetings to choose from (Create); without them the chosen one is just shown. */
   greetings?: GreetingOption[];
 }) {
@@ -137,12 +133,7 @@ export function PackageView({
                 {h.formula ? `${h.formula} · ` : ''}
                 {h.why}
               </div>
-              {s.flags.map((f) => (
-                <div key={f} className="text-xs text-bad">
-                  {f}
-                </div>
-              ))}
-              {!s.flags.length && s.verdict !== 'STRONG' && weakest && <div className="text-xs text-muted">Weakest: {weakest.detail}</div>}
+              {s.verdict === 'WEAK' && <div className="text-xs text-muted">{s.flags[0] ?? weakest?.detail}</div>}
             </button>
           );
         })}
@@ -218,18 +209,6 @@ export function PackageView({
             </div>
           </div>
         </div>
-        {(() => {
-          const issues = checkCards(pkg.cards, pkg.shotPlan.lengthSec);
-          return issues.length ? (
-            <ul className="m-0 pl-4 flex flex-col gap-1 text-xs text-warn">
-              {issues.map((x) => (
-                <li key={x.message}>{x.message}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-xs text-good">Every card is on screen long enough to read.</p>
-          );
-        })()}
       </Card>
 
       </>
@@ -238,7 +217,6 @@ export function PackageView({
       {caption !== undefined && (
         <Card>
           <CardHeader title="Caption" right={<CopyButton text={caption} label="Copy caption" primary />} />
-          {checks}
           <label className="sr-only" htmlFor="caption-edit">
             Caption
           </label>

@@ -28,6 +28,9 @@ describe('applyFix', () => {
     const out = applyFix(reel, caption, { where: 'hook 1', problem: 'filler', find: hook, replace: 'A better first line for you' });
     expect((out.pkg as typeof reel).hooks[0].line).toBe('A better first line for you');
     expect(out.caption.startsWith('A better first line for you')).toBe(true);
+    expect((out.pkg as typeof reel).cards[0].text).toBe('A better first line for you'); // the cover shows it too
+    const lead = applyFix(reel, `For the tired moms\n\n${hook}`, { where: 'hook 1', problem: 'x', find: hook, replace: 'New line' });
+    expect(lead.caption).toBe('For the tired moms\n\nNew line');
   });
 
   it('prefers the caption for a caption fix, and says so when the text is gone', () => {
@@ -51,6 +54,7 @@ describe('reviewPrompt', () => {
     expect(p).toContain(reel.cards[0].text);
     expect(p).toContain('Respect the edits');
     expect(p).not.toContain('"pexels"');
+    expect(p).toContain('Do not report those'); // what the app checks itself is not asked twice
   });
 });
 

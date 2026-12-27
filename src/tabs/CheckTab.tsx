@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Card } from '../ui';
-import { checkCaption } from '../check';
-import { CheckPanel } from '../components/CheckPanel';
+import { checkPost, fixEasy } from '../check';
+import { CheckCard } from '../components/CheckCard';
 import type { DayKey, Settings } from '../settings';
 import { todayIST, yearOf } from '../dates';
 
@@ -19,8 +19,10 @@ export function CheckTab({ settings }: { settings: Settings }) {
   const [day, setDay] = useState<DayKey | 'hard'>('sat');
   const [morning, setMorning] = useState(true);
   const results = text.trim()
-    ? checkCaption(text, { morning, hashtagSet: settings.hashtagSets[day], hardDay: day === 'hard', year: yearOf(todayIST()) }, settings)
+    ? checkPost(text, { morning, hashtagSet: settings.hashtagSets[day], hardDay: day === 'hard', year: yearOf(todayIST()) }, settings)
     : [];
+
+  const fixed = fixEasy(text, settings).text;
 
   return (
     <div className="flex flex-col gap-3">
@@ -53,7 +55,7 @@ export function CheckTab({ settings }: { settings: Settings }) {
           </label>
         </div>
       </Card>
-      {results.length > 0 && <CheckPanel results={results} text={text} onFix={setText} />}
+      {results.length > 0 && <CheckCard results={results} onFix={fixed !== text ? () => setText(fixed) : undefined} />}
     </div>
   );
 }

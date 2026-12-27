@@ -1,29 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { lockQuote, rateQuote, lineOverlap, withoutQuote } from './quoteMode';
+import { checkQuote, lockQuote, lineOverlap, ownQuote, withoutQuote } from './quoteMode';
 import { sampleImage, sampleReel, sampleCarousel } from '../netlify/lib/sample';
 import { reelPrompt, samplePackage } from '../netlify/functions/create';
-import { quotePrompt } from '../netlify/lib/quoteReview';
+import { reviewPrompt, touchesQuote } from '../netlify/lib/packageReview';
 import { buildRequest } from './brief';
 import { defaultSettings } from './settings';
-import { QuoteReview } from './contracts';
 
 const Q = 'What is meant for you will not need to be chased.';
 
-describe('My quote: instant rating', () => {
-  it('rates a plain, warm line higher than a clichéd, fancy one', () => {
-    const good = rateQuote('Your coffee is warm and the window is open. Start there.');
-    const bad = rateQuote('Embrace the serene tapestry of life and never give up.');
-    expect(good.score).toBeGreaterThan(bad.score);
-    expect(bad.points.find((p) => p.label === 'Simple words')?.ok).toBe(false);
-    expect(bad.points.find((p) => p.label === 'Fresh words')?.ok).toBe(false);
-    expect(['Strong', 'Good', 'Needs work']).toContain(good.verdict);
+describe('My quote: the check while you type', () => {
+  const status = (q: string, recent: string[] = [], by = '') => Object.fromEntries(checkQuote(q, recent, by).map((r) => [r.id, r.status]));
+  it('passes a plain, warm line and points at tired, fancy words', () => {
+    expect(status('Your coffee is warm and the window is open. Start there.')).toEqual({ 'first-line': 'pass', words: 'pass', new: 'pass' });
+    expect(checkQuote('Embrace the serene tapestry of life and never give up.').find((r) => r.id === 'words')!.detail).toMatch(/"never give up".*"tapestry"/);
   });
 
   it('catches a line too close to a recent post', () => {
-    const r = rateQuote(Q, ['What is meant for you will never need chasing.']);
-    expect(r.similarTo).toBeTruthy();
-    expect(r.points.find((p) => p.label === 'New for your page')?.ok).toBe(false);
+    expect(status(Q, ['What is meant for you will never need chasing.']).new).toBe('warn');
     expect(lineOverlap('Rain on the roof', 'Coffee by the window today')).toBe(0);
+  });
+
+  it("does not judge the words of someone else's quote", () => {
+    expect(status('Embrace the serene tapestry of life and never give up.', [], 'Tagore').words).toBe('pass');
   });
 });
 
@@ -70,9 +68,15 @@ describe('My quote: the line is kept word for word', () => {
     expect(sample.kind === 'reel' && sample.hooks[0].line).toBe(Q);
   });
 
-  it('asks Gemini for no tweaks on someone else\'s quote, and clamps its score', () => {
-    const request = buildRequest({ date: '2026-12-16', settings: defaultSettings, posts: [], ask: 'send', format: 'reel', quote: Q, quoteBy: 'Tagore' });
-    expect(quotePrompt({ request, quote: Q, quoteBy: 'Tagore' })).toContain('return no tweaks');
-    expect(QuoteReview.parse({ score: 14, verdict: 'ok' }).score).toBe(10);
+  it("the check knows the line is yours, also in a saved draft, and Claude may never change someone else's", () => {
+    expect(ownQuote(sampleReel)).toBeUndefined();
+    expect(ownQuote(lockQuote(sampleReel, Q))).toEqual({ quote: Q, by: undefined });
+    expect(ownQuote(lockQuote(sampleImage, Q, 'Tagore'))).toEqual({ quote: Q, by: 'Tagore' });
+    const base = { date: '2026-12-16', settings: defaultSettings, posts: [], ask: 'send' as const, format: 'reel' as const, quote: Q };
+    const mine = { request: buildRequest(base), pkg: sampleReel, caption: Q };
+    const theirs = { ...mine, request: buildRequest({ ...base, quoteBy: 'Tagore' }) };
+    expect(reviewPrompt(mine)).toContain("the creator's own line");
+    expect(reviewPrompt(theirs)).toContain('Never change a word of it');
+    expect([touchesQuote(mine, Q), touchesQuote(theirs, Q), touchesQuote(theirs, 'meant for you'), touchesQuote(theirs, 'Another line.')]).toEqual([false, true, true, false]);
   });
 });

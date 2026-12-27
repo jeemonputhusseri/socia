@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { CreateResponse, ReviewResult } from '../contracts';
+import type { CreateResponse, ReviewFix, ReviewResult } from '../contracts';
 import { PenLine, RefreshCw, Sparkles } from 'lucide-react';
 import { Button, Card, CardHeader } from '../ui';
-import { createPackage, rateQuoteWithGemini, reviewPackage } from '../api';
+import { createPackage, reviewPackage } from '../api';
 import { QuoteBox } from '../components/QuoteBox';
-import { ReviewPanel } from '../components/ReviewPanel';
 import { applyFix } from '../reviewApply';
 import { buildRequest, hasCaption, hashtagsFor, isRemakeDay, nextAsk, nextRemakes, planSlot, type AskKey, type Format, type PlanSlot } from '../brief';
 import { festivalOn } from '../festivals';
 import { carouselsInMonth } from '../week';
-import { checkCaption, composeCaption, summarise } from '../check';
-import { CheckPanel } from '../components/CheckPanel';
+import { checkPost, composeCaption, fixEasy, summarise } from '../check';
+import { CheckCard } from '../components/CheckCard';
+import { ownQuote } from '../quoteMode';
 import { PackageView } from '../components/PackageView';
 import { PostPreview } from '../components/PostPreview';
 import { greetingOptions, splitCover } from '../greetings';
@@ -83,25 +83,14 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const [editing, setEditing] = useState(false);
   // Once a post is written, the setup folds into one line; Change opens it again.
   const [setupOpen, setSetupOpen] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
   const [review_, setReview] = useState<ReviewResult | null>(null);
-  const [reviewError, setReviewError] = useState('');
   const [applied, setApplied] = useState<Set<number>>(new Set());
-  const [reviewSecs, setReviewSecs] = useState(0);
-  useEffect(() => {
-    if (!reviewing) return;
-    setReviewSecs(0);
-    const t0 = Date.now();
-    const tick = window.setInterval(() => setReviewSecs(Math.round((Date.now() - t0) / 1000)), 1000);
-    return () => window.clearInterval(tick);
-  }, [reviewing]);
   // A new package (written, or a draft opened) starts without an old review or edit mode.
   const pkgKind = pkg?.kind;
   useEffect(() => {
     if (!busy) return;
     setEditing(false);
     setReview(null);
-    setReviewError('');
   }, [busy, pkgKind]);
   const [caption, setCaption] = useState('');
 
@@ -146,9 +135,12 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
   const askKey: AskKey = draftAsk ?? nextAsk(live, today, settings.askMode, format);
 
   const hookLines = pkg && 'hooks' in pkg ? pkg.hooks.map((h) => h.line) : [];
-  const results = caption
-    ? checkCaption(caption, { morning: (slot?.time ?? '07:00') < '12:00', hashtagSet: hashtags, hardDay: /hard|heal/i.test(slot?.theme ?? ''), year: yearOf(date), lead: captionOpenOf(date, format, caption, hookLines) === 'lead' }, settings)
+  const results = caption && pkg
+    ? checkPost(caption, { morning: (slot?.time ?? '07:00') < '12:00', hashtagSet: hashtags, hardDay: /hard|heal/i.test(slot?.theme ?? ''), year: yearOf(date), lead: captionOpenOf(date, format, caption, hookLines) === 'lead' }, settings, pkg)
     : [];
+  // The fixes that need no decision, made in one tap (none left: no button).
+  const easy = pkg && caption ? fixEasy(caption, settings, pkg) : null;
+  const canFix = !!easy && (easy.text !== caption || JSON.stringify(easy.pkg) !== JSON.stringify(pkg));
   const { fails } = summarise(results);
   // Cover greetings for a reel, scored for this day (best first).
   const morningPost = (slot?.time ?? '07:00') < '12:00';
@@ -178,19 +170,26 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     }
   }
 
+  /** Claude reads the post as it is now; its fixes join the check. */
   async function review() {
     if (!pkg) return;
-    setReviewing(true);
-    setReviewError('');
-    try {
-      const request = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined, ...myQuote });
-      setReview(await reviewPackage({ request, pkg, caption: hasCaption(format) ? caption : '' }));
-      setApplied(new Set());
-    } catch (e) {
-      setReviewError((e as Error).message);
-    } finally {
-      setReviewing(false);
+    // A saved draft written around your own line says so itself.
+    const own = ownQuote(pkg);
+    const request = buildRequest({ format, date, settings, posts: live, ask: askKey, idea, remakeOf, lineType: lineType ?? undefined, ...(own ? { quote: own.quote, quoteBy: own.by } : {}) });
+    setReview(await reviewPackage({ request, pkg, caption: hasCaption(format) ? caption : '' }));
+    setApplied(new Set());
+  }
+
+  function applyReview(fix: ReviewFix, i: number) {
+    if (!pkg) return;
+    const out = applyFix(pkg, caption, fix);
+    if (!out.applied) {
+      toast('That text has changed since. Edit it by hand, or ask Claude again.', 'warn');
+      return;
     }
+    setPkg(out.pkg);
+    setCaption(out.caption);
+    setApplied(new Set(applied).add(i));
   }
 
   function pickHook(line: string) {
@@ -354,7 +353,6 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
               by={quoteBy}
               onBy={setQuoteBy}
               recentLines={recentLines}
-              askGemini={() => rateQuoteWithGemini({ request: buildRequest({ format, date, settings, posts: live, ask: askKey, ...myQuote }), quote: quote.trim(), quoteBy: quoteBy.trim() || undefined })}
             />
           ) : (
             <>
@@ -467,36 +465,26 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
         <>
           <PostPreview pkg={pkg} caption={hasCaption(format) ? caption : undefined} handle={handle} />
 
-          {/* Your own changes, then a second look from Gemini against the same rules. */}
-          <div className="grid grid-cols-2 gap-2">
-            <Button aria-pressed={editing} className={editing ? 'border-accent text-accent' : ''} onClick={() => setEditing(!editing)}>
-              <PenLine size={16} aria-hidden="true" />
-              {editing ? 'Done editing' : 'Edit'}
-            </Button>
-            <Button disabled={reviewing} onClick={() => void review()}>
-              <Sparkles size={16} aria-hidden="true" />
-              {reviewing ? `Reviewing… ${reviewSecs}s` : review_ ? 'Review again' : 'Review it'}
-            </Button>
-          </div>
-          {editing && <p className="m-0 -mt-1 text-xs text-muted">Every text below is editable: hooks, cards, slides, prompts and the caption. Then tap Review it for a second look.</p>}
-          {reviewError && <p className="m-0 text-sm text-bad">{reviewError}</p>}
-          {review_ && (
-            <ReviewPanel
-              result={review_}
-              applied={applied}
-              onClose={() => setReview(null)}
-              onApply={(fix, i) => {
-                const out = applyFix(pkg, caption, fix);
-                if (!out.applied) {
-                  toast('That text has changed since the review. Edit it by hand, or review again.', 'warn');
-                  return;
-                }
-                setPkg(out.pkg);
-                setCaption(out.caption);
-                setApplied(new Set(applied).add(i));
-              }}
-            />
-          )}
+          {/* The one check before posting: the page's rules at once, Claude's reading on a tap. */}
+          <CheckCard
+            key={`${date}-${format}`}
+            results={results}
+            onFix={
+              canFix
+                ? () => {
+                    setCaption(easy.text);
+                    if (easy.pkg) setPkg(easy.pkg);
+                  }
+                : undefined
+            }
+            ask={{ result: review_, applied, run: review, onApply: applyReview }}
+          />
+
+          <Button aria-pressed={editing} className={editing ? 'border-accent text-accent' : ''} onClick={() => setEditing(!editing)}>
+            <PenLine size={16} aria-hidden="true" />
+            {editing ? 'Done editing' : 'Edit the texts'}
+          </Button>
+          {editing && <p className="m-0 -mt-1 text-xs text-muted">Every text below is editable: hooks, cards, slides, prompts and the caption. The check above follows along.</p>}
 
           <PackageView
             pkg={pkg}
@@ -506,7 +494,6 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             remake={!!remakeOf}
             editing={editing}
             onEdit={setPkg}
-            checks={hasCaption(format) ? <CheckPanel results={results} text={caption} onFix={setCaption} /> : undefined}
             greetings={greetings}
           />
           {/* Always within reach while you read the package. */}

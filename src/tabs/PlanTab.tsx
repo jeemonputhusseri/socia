@@ -6,18 +6,18 @@ import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
-import { buildRequest, nextAsk, nextRemakes } from '../brief';
+import { nextAsk, nextRemakes } from '../brief';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
 import { NeedsYou } from '../components/NeedsYou';
 import { Sheet } from '../components/Sheet';
 import { Thumb } from '../components/Thumb';
 import { AsPosted } from '../components/AsPosted';
-import { PostedReviewCard } from '../components/PostedReviewCard';
+import { PostLook } from '../components/PostLook';
 import { toast } from '../toast';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
-import { checkInstagram, lastChecked, syncStats, usualSharesPer100, usualViews } from '../stats';
+import { checkInstagram, lastChecked, syncStats } from '../stats';
 import { useStoryDays } from '../stories';
 import { canCallServer } from '../api';
 import { loadThumbs } from '../thumbs';
@@ -72,13 +72,10 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
           <>
             <AsPosted post={open} />
             {open.format !== 'story' && (
-              <PostedReviewCard
-                build={() => ({
-                  request: buildRequest({ format: open.format, date: open.date, settings, posts: live, ask: open.ask === 'save' ? 'save' : 'send' }),
-                  mediaId: open.igId!,
-                  usual: { views: usualViews(live, open.date), sharesPer100: usualSharesPer100(live, open.date) },
-                })}
-              />
+              <Card>
+                <CardHeader title="How it did" />
+                <PostLook post={open} posts={live} settings={settings} />
+              </Card>
             )}
             {open.pkg && (
               <details className="rounded-2xl border border-line bg-card px-4 py-3">

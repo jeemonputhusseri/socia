@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react';
-import { CircleCheck, Sparkles, TriangleAlert } from 'lucide-react';
-import type { QuoteReview } from '../contracts';
-import { rateQuote } from '../quoteMode';
-import { Button } from '../ui';
+import { useMemo } from 'react';
+import { CircleCheck } from 'lucide-react';
+import { checkQuote } from '../quoteMode';
+import { CheckRows } from './CheckCard';
 
 interface Props {
   quote: string;
@@ -11,33 +10,11 @@ interface Props {
   onBy: (b: string) => void;
   /** Recent first lines, so a line too close to one is caught. */
   recentLines: string[];
-  /** Gemini's second opinion (needs the server). */
-  askGemini: () => Promise<QuoteReview>;
 }
 
-/** My quote on Create: type the line, see its rating at once, ask Gemini, then write the post around it. */
-export function QuoteBox({ quote, onQuote, by, onBy, recentLines, askGemini }: Props) {
-  const rating = useMemo(() => (quote.trim() ? rateQuote(quote, recentLines) : null), [quote, recentLines]);
-  const [gem, setGem] = useState<{ for: string; review: QuoteReview } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  // Gemini's rating belongs to the exact words it read.
-  const review = gem && gem.for === `${quote.trim()}|${by.trim()}` ? gem.review : null;
-
-  async function ask() {
-    setBusy(true);
-    setError('');
-    const key = `${quote.trim()}|${by.trim()}`;
-    try {
-      setGem({ for: key, review: await askGemini() });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const tone = !rating ? '' : rating.verdict === 'Strong' ? 'border-good-line bg-good-ground' : rating.verdict === 'Good' ? 'border-warn-line bg-warn-ground' : 'border-bad-line bg-bad-ground';
+/** My quote on Create: type the line and see at once if anything is off. Claude reads it with the whole post, in the check. */
+export function QuoteBox({ quote, onQuote, by, onBy, recentLines }: Props) {
+  const results = useMemo(() => (quote.trim() ? checkQuote(quote, recentLines, by) : []), [quote, recentLines, by]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -65,62 +42,14 @@ export function QuoteBox({ quote, onQuote, by, onBy, recentLines, askGemini }: P
         className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm"
       />
 
-      {rating && (
-        <div className={`rounded-xl border p-3 flex flex-col gap-1.5 ${tone}`} aria-live="polite">
-          <div className="text-sm font-medium">
-            {rating.score}/100 · {rating.verdict}
-            <span className="text-muted font-normal"> · instant check against your rules</span>
-          </div>
-          {rating.points.map((p) => (
-            <div key={p.label + p.detail} className="flex items-start gap-2 text-[13px]">
-              {p.ok ? <CircleCheck size={15} className="text-good mt-0.5 shrink-0" aria-hidden="true" /> : <TriangleAlert size={15} className="text-warn mt-0.5 shrink-0" aria-hidden="true" />}
-              <div className="flex-1">
-                <span className="font-medium">{p.label}: </span>
-                <span className="text-ink-soft">{p.detail}</span>
-              </div>
+      {results.length > 0 && (
+        <div className="rounded-xl border border-line bg-raised p-3 flex flex-col gap-2" aria-live="polite">
+          <CheckRows results={results} />
+          {results.every((r) => r.status === 'pass') && (
+            <div className="flex items-center gap-2 text-[13px] text-ink-soft">
+              <CircleCheck size={16} className="text-good shrink-0" aria-hidden="true" /> Good length, plain words, and new for your page.
             </div>
-          ))}
-        </div>
-      )}
-
-      {rating && !review && (
-        <Button onClick={ask} disabled={busy}>
-          <Sparkles size={15} aria-hidden="true" />
-          {busy ? 'Claude is reading it…' : 'Ask Claude to rate it'}
-        </Button>
-      )}
-      {error && <p className="m-0 text-sm text-bad">{error}</p>}
-
-      {review && (
-        <div className="rounded-xl border border-line bg-raised p-3 flex flex-col gap-1.5">
-          <div className="text-sm font-medium">
-            Claude: {review.score}/10{review.theme && review.theme !== 'none' ? ` · fits "${review.theme}"` : ''}
-          </div>
-          <p className="m-0 text-[13px] text-ink-soft">{review.verdict}</p>
-          {review.good.map((g) => (
-            <div key={g} className="flex items-start gap-2 text-[13px]">
-              <CircleCheck size={15} className="text-good mt-0.5 shrink-0" aria-hidden="true" />
-              <span className="text-ink-soft">{g}</span>
-            </div>
-          ))}
-          {review.watch.map((w) => (
-            <div key={w} className="flex items-start gap-2 text-[13px]">
-              <TriangleAlert size={15} className="text-warn mt-0.5 shrink-0" aria-hidden="true" />
-              <span className="text-ink-soft">{w}</span>
-            </div>
-          ))}
-          {review.tweaks.length > 0 && <div className="text-xs text-muted mt-1">Or try a tweak (your words stay unless you tap Use):</div>}
-          {review.tweaks.map((t) => (
-            <div key={t.line} className="flex items-start gap-2 rounded-lg border border-line bg-ground p-2">
-              <div className="flex-1 text-[13px]">
-                <div className="font-medium">{t.line}</div>
-                <div className="text-muted">{t.why}</div>
-              </div>
-              <Button variant="quiet" className="px-2" onClick={() => onQuote(t.line)}>
-                Use
-              </Button>
-            </div>
-          ))}
+          )}
         </div>
       )}
     </div>
