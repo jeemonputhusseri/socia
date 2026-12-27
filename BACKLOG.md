@@ -46,14 +46,12 @@ Trending audio matters for reels, so reels keep going through Instagram's own sc
 
 - A short list of similar-sized pages to do Collab posts with, and a monthly reminder.
 
-## 5. Remake test (added 2026-12-05)
+## 5. Remake test (added 2026-12-05, closed 2026-12-27)
 
-- Why: the standout reel ("If it's out of your control, let it be out of your mind too.", remake-bank #1)
-  got 3.3× usual views with usual per-view rates, posted normally (not as a Trial reel). The proven
-  line most likely brought the extra reach.
-- Two remakes a week for two weeks, posted normally; Plan my week picks the remake lines.
-- Make the Trial reel step in "Before you post" optional instead of a rule.
-- Compare remake views with fresh posts in the next 2-week review.
+- Result: over 412 reels since 2023, 16 remakes of winners reached 0.96 times the usual (new lines 0.98), with
+  about 1.1 times the sends. 3 of 16 reached twice the usual or more, the same share as new lines.
+- The one Trial reel (2 December) was not shown in the feed and got 146 views.
+- Decided: one remake a week (Wednesday), posted as a normal reel; Sunday is a new line; Trial reel is optional.
 
 ## Later
 

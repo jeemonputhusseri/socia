@@ -28,7 +28,7 @@ export const FOLLOW_LINE = 'Good morning and life quotes, waiting here for you �
 export const OLD_FOLLOW_LINES = ['A new good morning here every day at 7 ☀️'];
 
 /** More proven winners for the remake bank (19 Dec 2026, the most-shared reels not in it yet, in
- *  simple English). Two remake days a week would use up the first eight in a month. */
+ *  simple English). */
 export const MORE_REMAKES: { line: string; proof: string }[] = [
   { line: 'Let the warm morning sun fill your heart with joy.', proof: '10,842 shares' },
   { line: 'You rise bright today because you stayed strong yesterday.', proof: '7,789 shares' },
@@ -39,9 +39,6 @@ export const MORE_REMAKES: { line: string; proof: string }[] = [
   { line: 'Life has a way of replacing what is lost with something better.', proof: '2,487 shares' },
   { line: 'Chase what makes you happy, not what stresses you out.', proof: '2,068 shares' },
 ];
-
-/** Sunday is a second remake day when you haven't written your own line for it. */
-export const SECOND_REMAKE_DAY = 0;
 
 export interface Slot {
   weekday: number; // 0 = Sunday ... 6 = Saturday

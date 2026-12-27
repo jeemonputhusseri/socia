@@ -42,7 +42,7 @@ export function PackageView({
   caption?: string;
   onCaptionChange?: (v: string) => void;
   onPickHook?: (line: string) => void;
-  /** A remake of a past winner: post it as a Trial reel. */
+  /** A remake of a past winner (a Trial reel is then offered as an option). */
   remake?: boolean;
   /** Every text part becomes editable; changes go to onEdit as a new package. */
   editing?: boolean;
@@ -462,11 +462,11 @@ function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; 
           'Keep "Show in feed" (or "Also share to feed") turned on, so the reel stays on your profile grid.',
         ]
       : ['Grid: your profile grid crops posts to 3:4. Check the words on the first image still fit inside that crop.']),
-    ...(remake && kind === 'reel' ? ['Trial reel: this is a remake, so share it as a Trial reel (shown to non-followers first).'] : []),
     ...(kind === 'reel' ? ['Not up at 7? Schedule it in the Instagram app the night before (Advanced settings, then Schedule). The music library still works there.'] : []),
     'Caption: paste it as it is (sign-off and hashtags are already in).',
     'Location (optional): add your city. Instagram lists it among the sharing steps, and it can show the post to people nearby.',
     'Alt text: in Advanced settings, then Accessibility, describe the visual in one line (for example: steam rising from a cup by a sunlit window). It helps people using screen readers, and may help Instagram understand the post.',
+    ...(remake && kind === 'reel' ? ['Trial reel (optional): a Trial reel goes only to people who don\'t follow you, and stays off your feed. The one tried so far got 146 views, so a normal reel is the better choice.'] : []),
     'Brand deal? Turn on the Paid partnership label. Instagram requires it for paid or gifted posts.',
     'After posting: reshare to your story at about 7:05. Socia ticks the post and the story by itself once Instagram shows them.',
   ];

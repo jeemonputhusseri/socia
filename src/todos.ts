@@ -62,7 +62,7 @@ export const STUDY_TODOS: Todo[] = [
   {
     id: 'study-plan-week',
     text: 'Plan my week for 21 to 27 Dec',
-    detail: 'It now makes Wednesday and Sunday remakes, one cup scene at most, and adds the follow line.',
+    detail: 'It now makes a Wednesday remake, one cup scene at most, and adds the follow line.',
     due: '2026-12-20',
   },
   {

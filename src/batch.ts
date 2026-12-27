@@ -6,7 +6,7 @@ import { festivalOn } from './festivals';
 import { composeCaption } from './check';
 import { newId, upsertPost, type Post } from './db';
 import { shortLabel, yearOf } from './dates';
-import { SECOND_REMAKE_DAY, type Settings } from './settings';
+import type { Settings } from './settings';
 import type { DayPlan } from './week';
 import { markUsed } from './ideas';
 
@@ -19,7 +19,7 @@ export interface BatchJob {
   idea?: string;
   /** Reuse this post's id, so an Idea or an old empty row is filled rather than duplicated. */
   existingId?: string;
-  /** A remake-bank line for remake slots: post it as a Trial reel. */
+  /** A remake-bank line, for remake slots. */
   remakeOf?: string;
   /** The idea-bank idea this draft is written from (marked used once it is saved). */
   ideaId?: string;
@@ -59,8 +59,7 @@ export function batchJobs(
     if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg) || wrongFormat || draft) {
       const fest = festivalOn(day.date);
       // A replanned remake keeps its line (the bank skips lines a draft already uses).
-      // Sunday is a second remake day unless you gave it a line of your own.
-      const remakeDay = day.slot.format === 'reel' && !fest && (isRemakeTheme(day.slot.theme) || (day.weekday === SECOND_REMAKE_DAY && !p?.idea));
+      const remakeDay = day.slot.format === 'reel' && !fest && isRemakeTheme(day.slot.theme);
       const remakeOf = remakeDay ? (draft && p?.remakeOf ? p.remakeOf : queue.shift()) : undefined;
       let idea = p?.idea ?? (fest ? `${fest.name} greeting: ${fest.idea}` : undefined);
       // A slot with nothing of its own (not a remake, festival or carousel) takes an idea from the bank.
@@ -87,7 +86,7 @@ export function batchJobs(
 
 export function jobLabel(job: BatchJob): string {
   const what = { reel: 'Reel', image: 'Image', carousel: 'Carousel', story: 'Story sticker' }[job.format];
-  return `${shortLabel(job.date).slice(0, 6)} · ${what}${job.remakeOf ? ' · remake, post as a Trial reel' : ''}${job.ideaId ? ' · from your idea bank' : ''}`;
+  return `${shortLabel(job.date).slice(0, 6)} · ${what}${job.remakeOf ? ' · remake' : ''}${job.ideaId ? ' · from your idea bank' : ''}`;
 }
 
 /* ---------- runner: module-level, so it keeps going if you switch tabs ---------- */

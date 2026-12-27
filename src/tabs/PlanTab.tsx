@@ -269,7 +269,7 @@ function BatchCard({ week, settings, posts, today, replan = false }: { week: Day
   );
 }
 
-/** What to make for a day, at a glance: Reel, Image or Carousel (and Trial reel for remakes). */
+/** What to make for a day, at a glance: Reel, Image or Carousel (and whether it is a remake). */
 const FORMAT: Record<string, { label: string; Icon: typeof Clapperboard; tone: string }> = {
   reel: { label: 'Reel', Icon: Clapperboard, tone: 'text-socia border-socia/40' },
   image: { label: 'Image', Icon: ImageIcon, tone: 'text-info border-info/40' },
@@ -277,12 +277,12 @@ const FORMAT: Record<string, { label: string; Icon: typeof Clapperboard; tone: s
   story: { label: 'Story', Icon: Sparkles, tone: 'text-muted border-line' },
 };
 
-function FormatTag({ format, trial }: { format: string; trial?: boolean }) {
+function FormatTag({ format, remake }: { format: string; remake?: boolean }) {
   const f = FORMAT[format] ?? FORMAT.reel;
   return (
     <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-[11px] font-medium mb-0.5 ${f.tone}`}>
       <f.Icon size={12} aria-hidden="true" />
-      {trial && format === 'reel' ? 'Trial reel' : f.label}
+      {remake && format === 'reel' ? 'Reel · remake' : f.label}
     </span>
   );
 }
@@ -516,7 +516,7 @@ function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; i
           <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{lineOf(day.post) ?? theme}</div>
           <div className="text-[11px] text-muted truncate">
             {isToday ? 'Today · ' : ''}
-            {time} · {format === 'reel' && day.post?.remakeOf ? 'Trial reel' : (FORMAT[format]?.label ?? format)}
+            {time} · {format === 'reel' && day.post?.remakeOf ? 'Reel · remake' : (FORMAT[format]?.label ?? format)}
             {day.slot ? (storyDone ? ' · story ✓' : '') : ' · extra'}
           </div>
         </div>
@@ -542,7 +542,7 @@ function DaySheet({ day, onClose, onCreate, onOpen }: { day: DayPlan; onClose: (
           </div>
           <div className="font-display text-[15px] font-semibold leading-snug break-words">{lineOf(day.post) ?? day.post?.theme ?? day.slot?.theme}</div>
           <div className="mt-1">
-            <FormatTag format={format} trial={!!day.post?.remakeOf} />
+            <FormatTag format={format} remake={!!day.post?.remakeOf} />
           </div>
         </div>
         <Button variant="quiet" aria-label="Close" className="px-2" onClick={onClose}>

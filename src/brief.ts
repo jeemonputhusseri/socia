@@ -1,6 +1,6 @@
 import type { CreateRequest } from './contracts';
 import type { Post } from './db';
-import { endLines, filmDayOf, SECOND_REMAKE_DAY, type DayKey, type Settings, type Slot } from './settings';
+import { endLines, filmDayOf, type DayKey, type Settings, type Slot } from './settings';
 import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
 import { winningInsights } from './analytics';
 import { CAROUSEL_TEST_THEME, CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isCarouselThursday, isImageThursday } from './week';
@@ -43,12 +43,12 @@ export function planSlot(date: string, settings: Settings): PlanSlot | undefined
 /** Slots whose theme is a remake take the next line from the remake bank. */
 export const isRemakeTheme = (theme: string | undefined) => /remake/i.test(theme ?? '');
 
-/** A remake day: the remake slot (Wednesday), or Sunday when you haven't planned a line of your own.
- *  Remakes got 34 shares per 1,000 views against 22 for new lines (19 Dec 2026 study). */
-export function isRemakeDay(date: string, settings: Settings, ownLine = false): boolean {
+/** A remake day: the remake slot, once a week (Wednesday). Over 412 reels, remakes of winners reached as
+ *  many people as new lines did, not more (27 Dec 2026), so Sunday is a new line again. */
+export function isRemakeDay(date: string, settings: Settings): boolean {
   const slot = planSlot(date, settings);
   if (!slot || slot.format !== 'reel' || festivalOn(date)) return false;
-  return isRemakeTheme(slot.theme) || (weekdayOf(date) === SECOND_REMAKE_DAY && !ownLine);
+  return isRemakeTheme(slot.theme);
 }
 
 /** Remake-bank lines no post has used yet, in the bank's order. */

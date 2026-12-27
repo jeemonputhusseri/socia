@@ -5,43 +5,44 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 13:42 UTC. 26 open, 5 done, 0 discarded.
+Copied 2026-12-27 14:01 UTC. 26 open, 5 done, 0 discarded.
 
 ## What comes next, in this order
 
-1. **Compare remakes with fresh posts** (Claude builds, page, soon, TAKE IT NEXT) `remake-compare`
-   - Wednesday and Sunday now remake past winners. Compare their views and sends with new lines, and decide how many remakes a week to keep. Also decide if the Trial reel step should be a choice and not a rule.
-2. **Bring the strategy notes up to date** (Claude builds, page, later, TAKE IT NEXT) `strategy-notes`
+1. **Bring the strategy notes up to date** (Claude builds, page, later, TAKE IT NEXT) `strategy-notes`
    - They do not have the new story sizes or the Thursday post yet.
-3. **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
+2. **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
    - About a dozen choices change by date on every post: light, scene, everyday detail, hook shape, who it is for and more. Look at the numbers first, keep what helps, and make the instructions to the AI shorter.
-4. **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
+3. **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
    - Name the cards and buttons you use most days, and the ones you never touch. Your answer decides what goes in the next tasks. Write it in the note here.
-5. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
+4. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
    - New name, new bio, three best reels pinned, the link taken out, and the AI label on the last 12 reels. The words to copy are on Plan, under To do. Claude cannot see which ones you have ticked there. If they are all done, tick this.
-6. **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
+5. **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
    - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Goal: about 2 minutes a reel in place of 15, at no cost. You still add the music in Instagram.
-7. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
+6. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - One tap: post now, or at 7:00. Never by itself. It needs one more Instagram permission and a new token from you. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
-8. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
+7. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
    - Now you paste the prompts into Gemini or Grok yourself. A script could make the week's clips every Sunday, but it is paid for by the second of video. You said to decide this later.
-9. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
+8. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
    - One day gets a name, for example Tiny joys Wednesday, so people come back for it. This adds a new writing rule, so it fits better after the simplifying.
-10. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
+9. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
    - A broadcast channel on Instagram, with the invite as the link in your bio.
-11. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
+10. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
    - Socia already has five big pages to comment on each day. The plan also asked for three pages with 30 to 100 thousand followers, and two brands. Add them in Settings.
-12. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
+11. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
    - Who follows the page and what it reaches, on one page, with a short message to send to brands.
-13. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
+12. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
    - Pages of a similar size, with a reminder once a month. On 5 December you said it is not needed now.
-14. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
+13. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
    - We spoke of this on 5 December: your own pages first, other people's later. It touches almost every part of the app, so simplifying comes before it.
-15. **Sign in with Google** (Claude builds, build, later) `google-signin`
+14. **Sign in with Google** (Claude builds, build, later) `google-signin`
    - The email link works today, so this is only a comfort. The button exists but is hidden until Google is set up.
 
 ## Waiting
 
+- **Compare remakes with fresh posts** (Claude builds, page, soon, TAKE IT NEXT) `remake-compare`
+   - Decided on 27 December: one remake a week, on Wednesday, posted as a normal reel. Sunday is for new lines again, and the Trial reel is an optional step. Why: 16 past remakes of your winners reached about as many people as new lines did, and the one Trial reel got 146 views. It is on this computer only until it is sent live.
+   - Waiting for: your yes to send it live
 - **Read the caption test, then take it out** (Claude builds, simple, now) `caption-test-end`
    - From 21 December to 3 January, half the reels open the caption with the quote and half with a short lead line. Compare how often they were sent, keep the winner and remove the test from the app.
    - Waiting for: the test to end on 3 January

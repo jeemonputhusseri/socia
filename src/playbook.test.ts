@@ -21,23 +21,22 @@ const post = (p: Partial<Post> & Pick<Post, 'date'>): Post => ({
 });
 const bank = defaultSettings.remakeBank;
 
-describe('remake bank (playbook: one proven winner a week, as a Trial reel)', () => {
+describe('remake bank (playbook: one proven winner a week)', () => {
   it('hands out unused lines in the bank order', () => {
     expect(nextRemakes([], defaultSettings, 2).map((r) => r.line)).toEqual([bank[0].line, bank[1].line]);
     const used = [post({ date: '2026-11-28', remakeOf: bank[0].line })];
     expect(nextRemakes(used, defaultSettings, 1)[0].line).toBe(bank[1].line);
   });
 
-  it("Plan my week gives Wednesday's remake slot the next line, and Sunday the one after", () => {
+  it("Plan my week gives Wednesday's remake slot the next line, and Sunday a new one", () => {
     const week = buildWeek('2026-11-30', defaultSettings, []);
     const jobs = batchJobs(week, '2026-11-30', 'send', false, [bank[1].line, bank[2].line]);
     expect(jobs.filter((j) => j.remakeOf).map((j) => [j.date, j.remakeOf])).toEqual([
       ['2026-12-02', bank[1].line],
-      ['2026-12-06', bank[2].line],
     ]);
   });
 
-  it('keeps Sunday a new line when you gave it one of your own', () => {
+  it('keeps a Sunday line of your own', () => {
     const own = post({ date: '2026-12-06', status: 'idea', idea: 'My own Sunday line' });
     const week = buildWeek('2026-11-30', defaultSettings, [own]);
     const jobs = batchJobs(week, '2026-11-30', 'send', false, [bank[1].line, bank[2].line]);

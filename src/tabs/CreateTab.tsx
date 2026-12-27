@@ -47,8 +47,8 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
     return out;
   }, [today, settings]);
 
-  // Remake days (Wednesday, and Sunday without a line of your own) take the next unused remake-bank line.
-  const defaultRemake = (d: string) => (isRemakeDay(d, settings, !!feedPost(d)?.idea) ? nextRemakes(live, settings, 1)[0]?.line ?? '' : '');
+  // Remake days (Wednesday) take the next unused remake-bank line.
+  const defaultRemake = (d: string) => (isRemakeDay(d, settings) ? nextRemakes(live, settings, 1)[0]?.line ?? '' : '');
 
   const feedPost = (d: string) => live.find((x) => x.date === d && x.format !== 'story');
   const firstOpen = upcoming.find((u) => {
@@ -405,7 +405,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
               </select>
               {remakeOf && (
                 <p className="m-0 text-xs text-socia">
-                  Post it as a <strong>Trial reel</strong>: Instagram shows it to non-followers first. Same message, new footage and slightly new words.
+                  Same message, new footage and slightly new words. Post it like any other reel.
                 </p>
               )}
             </>
