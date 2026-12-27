@@ -234,7 +234,7 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
     c.letterSpacing = '0px';
   }
   c.font = '500 30px Inter, sans-serif';
-  c.globalAlpha = 0.9;
+  c.globalAlpha = 0.6; // the owner's choice (28 Dec 2026); at half strength so small a name is lost on pale or busy clips
   if (handle) put(handle, (y += 88));
   return Math.round(y + 40);
 }
