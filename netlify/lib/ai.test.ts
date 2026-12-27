@@ -5,6 +5,7 @@ const env = { ...process.env };
 afterEach(() => {
   process.env = { ...env };
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('ai', () => {
@@ -31,6 +32,9 @@ describe('ai', () => {
   it('falls back to Gemini when Claude is overloaded', async () => {
     process.env.ANTHROPIC_API_KEY = 'test-claude';
     process.env.GEMINI_API_KEY = 'test-gemini';
+    // The 3-second pause before the second try is skipped, so the test does not depend on the clock.
+    const later = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => later(fn, ms === 3000 ? 0 : ms)) as typeof setTimeout);
     const calls: string[] = [];
     vi.stubGlobal('fetch', async (url: string | URL | Request) => {
       const u = String(url instanceof Request ? url.url : url);
@@ -41,8 +45,7 @@ describe('ai', () => {
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
     });
     expect(await aiJson('Return only JSON.', 'Return {"ok":true}', { budgetMs: 10_000 })).toBe('{"ok":true}');
-    expect(calls[0]).toBe('claude');
-    expect(calls).toContain('gemini');
+    expect(calls).toEqual(['claude', 'claude', 'gemini']);
   });
 
   it('says why when Claude fails and there is no backup', async () => {

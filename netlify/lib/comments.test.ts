@@ -109,6 +109,8 @@ describe('what goes to Gemini for reply drafts', () => {
 describe('reading comments in time', () => {
   it('pool keeps order, runs a few at a time and stops at the deadline', async () => {
     const { pool } = await import('./comments');
+    // A made-up clock: a computer that is busy for a moment can't push the quick ones past the deadline.
+    vi.useFakeTimers();
     let running = 0;
     let most = 0;
     const work = async (n: number) => {
@@ -118,7 +120,10 @@ describe('reading comments in time', () => {
       running--;
       return n * 2;
     };
-    const out = await pool([1, 2, 3, 4, 5, 6, 9], 3, Date.now() + 150, work);
+    const done = pool([1, 2, 3, 4, 5, 6, 9], 3, Date.now() + 150, work);
+    await vi.advanceTimersByTimeAsync(150);
+    const out = await done;
+    vi.useRealTimers();
     expect(most).toBe(3);
     expect(out.slice(0, 6)).toEqual([2, 4, 6, 8, 10, 12]);
     expect(out[6]).toBeUndefined(); // too slow: left for the next refresh

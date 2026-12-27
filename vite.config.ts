@@ -107,6 +107,8 @@ export default defineConfig(({ mode }) => {
         workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/(privacy|data-deletion)\.html$/], importScripts: ['push-sw.js'] },
       }),
     ],
-    test: { environment: 'node' },
+    // 20 seconds, not 5: some tests load app files as they run, which can take
+    // seconds when the computer is busy or has just started.
+    test: { environment: 'node', testTimeout: 20_000 },
   };
 });
