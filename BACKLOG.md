@@ -19,7 +19,7 @@ the text is added in an editor, and only then is it posted on Instagram. Goal: a
   wins (within 2026 serif, modern and soft sans all reach about the usual); covers with a greeting reached twice the
   usual more often (54 of 229, against 11 of 83; could still be chance); colour, side and boxes show no clear
   difference. So the rest follows design guides: large words, 3 to 1 contrast at the brightest spot (WCAG, NN/g),
-  lines broken at pauses (Netflix), clear of Instagram's top 14%, no movement. The colour of the words follows the
+  lines broken at pauses (Netflix), clear of Instagram's top 14%, no movement. The quote is as large as fits three lines, or four (`setQuote`). The colour of the words follows the
   picture (`src/ink.ts`): a light tint on a dark or busy one, a deep shade on a pale one, from its strongest colour.
 - The audio is still added in Instagram (the package says what to search for).
 - Done when: from a saved package, one tap gives a reel file that can be posted as it is.

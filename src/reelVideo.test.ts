@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipRate, fitCards, shares, wordsAt, wrapLines } from './reelVideo';
+import { clipRate, fitCards, greetingSize, setQuote, shares, wordsAt, wrapLines } from './reelVideo';
 
 const letters = (s: string) => s.length;
 
@@ -79,5 +79,29 @@ describe('joining clips', () => {
     expect(shares([3, 3])).toEqual([3, 3]);
     expect(shares([20, 2, 20])).toEqual([4, 2, 4]);
     expect(shares([])).toEqual([]);
+  });
+});
+
+describe('setting the quote', () => {
+  const wide = (s: string, size: number) => s.length * size * 0.5; // about as wide as the real letters
+  it('takes the largest size that fits three lines', () => {
+    const { size, lines } = setQuote('Smile. The little things are waiting for you today.', 860, wide);
+    expect(lines).toHaveLength(3);
+    expect(size).toBeGreaterThanOrEqual(90);
+  });
+  it('goes to four lines before the letters get small', () => {
+    const { size, lines } = setQuote('You are allowed to start this day slowly and still be proud of yourself tonight.', 860, wide);
+    expect(lines).toHaveLength(4);
+    expect(size).toBeGreaterThanOrEqual(76);
+  });
+  it('never runs past the width', () => {
+    for (const q of ['Smile.', 'Extraordinarily unbelievable compassionately', 'one '.repeat(40)]) {
+      const { size, lines } = setQuote(q, 860, wide);
+      expect(Math.max(...lines.map((l) => wide(l, size)))).toBeLessThanOrEqual(860);
+    }
+    expect(setQuote('', 860, wide).lines).toEqual([]);
+  });
+  it('keeps the greeting no louder than the quote', () => {
+    expect([96, 86, 60, 44].map(greetingSize)).toEqual([92, 90, 64, 64]);
   });
 });

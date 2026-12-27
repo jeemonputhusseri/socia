@@ -123,7 +123,7 @@ export function clipRate(seen: Seen[]): number {
   return rate > 30 ? rate / 2 : rate;
 }
 
-/** Two looks the page already uses. Its own covers show no winner (405 reels, 27 Dec 2026), so it is a matter of taste. */
+/** Two looks the page already uses. Its own covers show no winner (405 reels, 27 Dec 2026), so it is a matter of taste. `size` is for photos; a reel fits its own (setQuote). */
 export const LOOKS = {
   classic: { label: 'Classic', font: '700 {}px Merriweather, Georgia, serif', size: 80 },
   modern: { label: 'Modern', font: '600 {}px Poppins, Arial, sans-serif', size: 84 },
@@ -146,6 +146,21 @@ export function keepLook(look: Look) {
     // not kept: the first look is used next time
   }
 }
+
+/** Lines sit closer than in body text, so the quote reads as one block and the room goes to larger letters. */
+const LEADING: Record<Look, number> = { classic: 1.25, modern: 1.22 };
+
+/** Pure: the largest size at which the quote fits three lines, or four when three would make it small. */
+export function setQuote(text: string, width: number, measure: (s: string, size: number) => number): { size: number; lines: string[] } {
+  for (const [from, to, most] of [[96, 80, 3], [88, 44, 4]])
+    for (let size = from; size >= to; size -= 2) {
+      const lines = wrapLines(text, width, (s) => measure(s, size));
+      if (lines.length <= most && lines.every((l) => measure(l, size) <= width)) return { size, lines };
+    }
+  return { size: 44, lines: wrapLines(text, width, (s) => measure(s, 44)) };
+}
+/** Pure: the greeting signs off under the quote: about its size, never the larger of the two at a glance. */
+export const greetingSize = (quote: number) => Math.max(64, Math.min(92, Math.round(quote * 1.05)));
 
 const FONT_SHEET =
   'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@500&family=Merriweather:wght@700&family=Poppins:wght@600&display=swap';
@@ -179,23 +194,19 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
   const c = canvas.getContext('2d')!;
   c.textAlign = 'center';
   const put = (text: string, y: number) => putWords(c, text, W / 2, y, ink);
-  const { font, size: largest } = LOOKS[look];
-  let size = largest + 4;
-  let lines: string[];
-  // Three lines when they fit at a good size, else four; smaller only when even that is not enough.
-  do {
-    size -= 4;
-    c.font = font.replace('{}', String(size));
-    lines = wrapLines(words.line, 840, (s) => c.measureText(s).width);
-  } while (size > 44 && (lines.length > (size > largest - 12 ? 3 : 4) || lines.some((l) => c.measureText(l).width > 860)));
-  let y = 390;
-  for (const l of lines) {
-    put(l, y);
-    y += size * 1.34;
-  }
-  c.font = '700 92px "Dancing Script", cursive';
-  if (words.greeting) put(words.greeting, (y += 40));
-  const end = y + 30;
+  const { font } = LOOKS[look];
+  const { size, lines } = setQuote(words.line, 860, (s, px) => {
+    c.font = font.replace('{}', String(px));
+    return c.measureText(s).width;
+  });
+  c.font = font.replace('{}', String(size));
+  // The tops of the letters stay at one height, whatever their size.
+  let y = 330 + size * 0.75;
+  lines.forEach((l, i) => put(l, (y += i ? size * LEADING[look] : 0)));
+  const greeting = greetingSize(size);
+  c.font = `700 ${greeting}px "Dancing Script", cursive`;
+  if (words.greeting) put(words.greeting, (y += greeting * 1.45));
+  const end = Math.round(y + 40);
   c.font = '500 30px Inter, sans-serif';
   c.globalAlpha = 0.9;
   if (handle) putWords(c, handle, W / 2, H - 400, foot);
