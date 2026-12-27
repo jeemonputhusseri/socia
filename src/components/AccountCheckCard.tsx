@@ -3,6 +3,7 @@ import { saveSettings } from '../db';
 import type { Settings } from '../settings';
 import { Button, Card, CardHeader } from '../ui';
 import { toast } from '../toast';
+import { accountCheckDue } from '../needs';
 
 /**
  * Once a month (in its first week): check Instagram's Account status, which says whether anything
@@ -10,7 +11,7 @@ import { toast } from '../toast';
  */
 export function AccountCheckCard({ settings, today }: { settings: Settings; today: string }) {
   const month = today.slice(0, 7);
-  if (Number(today.slice(8, 10)) > 7 || settings.accountCheck === month) return null;
+  if (!accountCheckDue(today, settings)) return null;
   return (
     <Card tone="info">
       <CardHeader eyebrow="Monthly check" title="Is your page still recommended?" />

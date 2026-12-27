@@ -1,21 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Circle, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Circle, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { cardTones } from '../ui/Card';
 import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
-import { buildRequest, nextAsk, nextRemakes, planSlot } from '../brief';
-import { nextFestival } from '../festivals';
+import { buildRequest, nextAsk, nextRemakes } from '../brief';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { PackageView } from '../components/PackageView';
-import { ReviewCard } from '../components/ReviewCard';
-import { recapDue, reviewDue } from '../review';
-import { RecapCard } from '../components/RecapCard';
-import { ProfileSetupCard } from '../components/ProfileSetupCard';
-import { TodoCard } from '../components/TodoCard';
-import { AccountCheckCard } from '../components/AccountCheckCard';
+import { NeedsYou } from '../components/NeedsYou';
+import { Sheet } from '../components/Sheet';
 import { Thumb } from '../components/Thumb';
 import { AsPosted } from '../components/AsPosted';
 import { PostedReviewCard } from '../components/PostedReviewCard';
@@ -40,7 +35,6 @@ type OnCreate = (date: string, format?: 'story') => void;
 
 export function PlanTab({ settings, posts, onCreate, onComments }: { settings: Settings; posts: Post[]; onCreate: OnCreate; onComments: () => void }) {
   const today = todayIST();
-  const dueReview = reviewDue(today, settings);
   const [monday, setMonday] = useState(mondayOf(today));
   const [open, setOpen] = useState<Post | null>(null);
   const [sheet, setSheet] = useState<string | null>(null); // the day whose sheet is open
@@ -111,11 +105,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
       <PullIndicator pull={pull} refreshing={refreshing} />
       {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} onComments={onComments} />}
 
-      {isThisWeek && <TodoCard settings={settings} today={today} />}
-
-      {isThisWeek && dueReview && <ReviewCard posts={live} settings={settings} end={dueReview} scheduled />}
-
-      {isThisWeek && !dueReview && recapDue(today) && <RecapCard posts={live} settings={settings} end={recapDue(today)!} />}
+      <NeedsYou settings={settings} posts={live} today={today} thisWeek={isThisWeek} warnings={warnings} onCreate={onCreate} />
 
       <div className="flex items-center justify-between">
         <Button variant="quiet" aria-label="Previous week" className="px-2" onClick={() => setMonday(addDays(monday, -7))}>
@@ -131,28 +121,13 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
 
       <BatchCard week={week} settings={settings} posts={live} today={today} />
 
-      <FestivalCard today={today} posts={live} settings={settings} onCreate={onCreate} />
-
-      {isThisWeek && <ProfileSetupCard posts={live} settings={settings} />}
-
-      {isThisWeek && <AccountCheckCard settings={settings} today={today} />}
-
-      {warnings.length > 0 && (
-        <div className="rounded-2xl border border-warn-line bg-warn-ground p-3 flex flex-col gap-1.5">
-          {warnings.map((w) => (
-            <div key={w} className="flex items-start gap-2 text-[13px]">
-              <TriangleAlert size={15} className="text-warn mt-0.5 shrink-0" aria-hidden="true" />
-              {w}
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className="flex flex-col gap-2">
         {week.map((d) => (
           <DayRow key={d.date} day={d} isToday={d.date === today} onCreate={onCreate} onOpen={setOpen} onDetails={() => setSheet(d.date)} />
         ))}
       </div>
+
+      <BatchCard week={week} settings={settings} posts={live} today={today} replan />
       {sheet && week.find((d) => d.date === sheet) && (
         <DaySheet day={week.find((d) => d.date === sheet)!} onClose={() => setSheet(null)} onCreate={onCreate} onOpen={(p) => { setSheet(null); setOpen(p); }} />
       )}
@@ -160,7 +135,11 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
   );
 }
 
-function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string }) {
+/**
+ * Plan my week, above the week while days are open (and its progress while it writes). Once every day
+ * is written, only a quiet Replan button is left, under the week (`replan`).
+ */
+function BatchCard({ week, settings, posts, today, replan = false }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string; replan?: boolean }) {
   const batch = useBatch();
   const remakes = nextRemakes(posts, settings).map((r) => r.line);
   const ideas = [...unusedIdeas(settings.ideas)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((i) => ({ id: i.id, text: [i.text, i.note].filter(Boolean).join(' · ').slice(0, 500) }));
@@ -179,6 +158,7 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   const [confirm, setConfirm] = useState(false);
   const inThisWeek = batch.items.length > 0 && week.some((d) => d.date === batch.items[0].job.date);
 
+  if (replan && (inThisWeek || jobs.length > 0)) return null;
   if (inThisWeek) {
     const done = batch.items.filter((i) => i.status === 'done').length;
     const failed = batch.items.filter((i) => i.status === 'failed').length;
@@ -250,20 +230,18 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
   if (jobs.length === 0 && drafts === 0 && readyOnes === 0) return null;
   if (jobs.length === 0) {
     // Everything open is written: offer to write it again (posted stays; Ready only if ticked).
+    if (!replan) return null;
+    if (!confirm)
+      return (
+        <Button variant="quiet" className="self-center" disabled={batch.running} onClick={() => setConfirm(true)}>
+          <RefreshCw size={16} aria-hidden="true" />
+          Replan the week
+        </Button>
+      );
     return (
       <Card>
         <CardHeader title="Replan the week" />
-        {confirm ? (
-          confirmBlock
-        ) : (
-          <p className="m-0 text-sm text-ink-soft">Not happy with this week's posts? Write them again from today on. Posted ones are always kept; Ready ones only if you choose.</p>
-        )}
-        {confirm ? null : (
-          <Button disabled={batch.running} onClick={() => setConfirm(true)}>
-            <RefreshCw size={16} aria-hidden="true" />
-            Replan the week
-          </Button>
-        )}
+        {confirmBlock}
       </Card>
     );
   }
@@ -277,7 +255,7 @@ function BatchCard({ week, settings, posts, today }: { week: DayPlan[]; settings
     <Card>
       <CardHeader title="Plan my week" />
       <p className="m-0 text-sm text-ink-soft">
-        Writes drafts for {parts} in one go, each in your voice and different from the others. You review each one before it is Ready.
+        Writes drafts for {parts} in one go. You review each one before it is Ready.
       </p>
       <Button variant="primary" disabled={batch.running} onClick={() => runBatch(jobs, settings, posts)}>
         <Sparkles size={16} aria-hidden="true" />
@@ -308,32 +286,6 @@ function FormatTag({ format, trial }: { format: string; trial?: boolean }) {
       <f.Icon size={12} aria-hidden="true" />
       {trial && format === 'reel' ? 'Trial reel' : f.label}
     </span>
-  );
-}
-
-/** The next festival within 3 weeks, from the playbook: festival greetings get forwarded. */
-function FestivalCard({ today, posts, settings, onCreate }: { today: string; posts: Post[]; settings: Settings; onCreate: OnCreate }) {
-  const fest = nextFestival(today, 21);
-  if (!fest) return null;
-  const post = posts.find((p) => p.date === fest.date && p.format !== 'story');
-  const restDay = !planSlot(fest.date, settings);
-  const when = fest.inDays === 0 ? 'today' : fest.inDays === 1 ? 'tomorrow' : `in ${fest.inDays} days`;
-  return (
-    <Card tone="info">
-      <CardHeader eyebrow="Festival" title={`${fest.name} · ${shortLabel(fest.date)}`} right={<Badge tone="info">{when}</Badge>} />
-      <p className="m-0 text-sm text-ink-soft">
-        Festival greetings get forwarded to family and friends.
-        {restDay ? ' It falls on a rest day: post one anyway.' : ' That day\'s post becomes the greeting.'}
-        {fest.approx ? ' The date can move by a day; check it closer to the time.' : ''}
-      </p>
-      {post && post.status !== 'empty' ? (
-        <p className="m-0 text-xs text-muted">Planned: {post.firstLine ?? post.theme}</p>
-      ) : (
-        <Button className="self-start" onClick={() => onCreate(fest.date)}>
-          Write the {fest.name} post
-        </Button>
-      )}
-    </Card>
   );
 }
 
@@ -581,48 +533,39 @@ function DaySheet({ day, onClose, onCreate, onOpen }: { day: DayPlan; onClose: (
   const { unseen } = dayState(day);
   const isToday = day.date === todayIST();
   const format = day.post?.format ?? day.slot?.format ?? 'reel';
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={shortLabel(day.date)}>
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40 sheet-fade" onClick={onClose} />
-      <div className="relative w-full max-w-xl max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-ground border-t border-line p-4 pb-[max(20px,env(safe-area-inset-bottom))] flex flex-col gap-3 sheet-up">
-        <div className="mx-auto w-10 h-1 rounded-full bg-line-strong" aria-hidden="true" />
-        <div className="flex items-start gap-3">
-          <Thumb igId={day.post?.igId} format={format} size={64} />
-          <div className="flex-1 min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
-              {isToday ? 'Today · ' : ''}
-              {shortLabel(day.date)} · {day.post?.time ?? day.slot?.time}
-            </div>
-            <div className="font-display text-[15px] font-semibold leading-snug break-words">{lineOf(day.post) ?? day.post?.theme ?? day.slot?.theme}</div>
-            <div className="mt-1">
-              <FormatTag format={format} trial={!!day.post?.remakeOf} />
-            </div>
+    <Sheet label={shortLabel(day.date)} onClose={onClose}>
+      <div className="flex items-start gap-3">
+        <Thumb igId={day.post?.igId} format={format} size={64} />
+        <div className="flex-1 min-w-0">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+            {isToday ? 'Today · ' : ''}
+            {shortLabel(day.date)} · {day.post?.time ?? day.slot?.time}
           </div>
-          <Button variant="quiet" aria-label="Close" className="px-2" onClick={onClose}>
-            <X size={18} aria-hidden="true" />
-          </Button>
+          <div className="font-display text-[15px] font-semibold leading-snug break-words">{lineOf(day.post) ?? day.post?.theme ?? day.slot?.theme}</div>
+          <div className="mt-1">
+            <FormatTag format={format} trial={!!day.post?.remakeOf} />
+          </div>
         </div>
-        {day.slot && isDraft(day.post) && day.post!.format !== day.slot.format && (
-          <p className="m-0 text-xs text-info">
-            This is the monthly {day.slot.format} day. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
-          </p>
-        )}
-        {unseen && <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, Socia links it on the next check (pull down on Plan to check now), even if you changed the line there.</p>}
-        <div className="flex gap-2">
-          <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} />
-        </div>
-        {day.slot && (
-          <Card>
-            <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
-          </Card>
-        )}
+        <Button variant="quiet" aria-label="Close" className="px-2" onClick={onClose}>
+          <X size={18} aria-hidden="true" />
+        </Button>
       </div>
-    </div>
+      {day.slot && isDraft(day.post) && day.post!.format !== day.slot.format && (
+        <p className="m-0 text-xs text-info">
+          This is the monthly {day.slot.format} day. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
+        </p>
+      )}
+      {unseen && <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, Socia links it on the next check (pull down on Plan to check now), even if you changed the line there.</p>}
+      <div className="flex gap-2">
+        <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} />
+      </div>
+      {day.slot && (
+        <Card>
+          <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
+        </Card>
+      )}
+    </Sheet>
   );
 }
 

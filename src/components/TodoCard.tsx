@@ -13,7 +13,6 @@ export function TodoCard({ settings, today }: { settings: Settings; today: strin
   const list = settings.todos ?? [];
   const open = openTodos(list);
   const done = list.filter((t) => t.doneAt && !t.deletedAt).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
-  if (!open.length && !done.length) return null;
 
   const save = (todos: Todo[], extra: Partial<Settings> = {}) => void saveSettings({ ...settings, ...extra, todos });
   const change = (id: string, patch: Partial<Todo>) => list.map((t) => (t.id === id ? { ...t, ...patch } : t));
@@ -29,7 +28,7 @@ export function TodoCard({ settings, today }: { settings: Settings; today: strin
 
   return (
     <Card>
-      <CardHeader title="To do" right={<span className="text-xs text-muted">{open.length ? `${open.length} open` : 'All done'}</span>} />
+      <CardHeader title="To do" right={<span className="text-xs text-muted">{open.length ? `${open.length} open` : done.length ? 'All done' : 'Nothing yet'}</span>} />
       {open.length > 0 && (
         <ul className="m-0 p-0 list-none flex flex-col gap-2.5">
           {open.map((t) => {
