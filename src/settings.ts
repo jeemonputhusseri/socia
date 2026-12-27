@@ -1,8 +1,10 @@
+import { TOP_ENGAGE_PAGES } from './quoteBank';
 import { SCENE_BANK, type Scene } from './scenes';
 import type { Idea } from './ideas';
 import type { Todo } from './todos';
 /** Default Settings, imported from ~/.claude/instagram/voice.md and plan.md (Nov 2026).
- *  Everything here is editable in the app; this is only the first-run seed. */
+ *  Only what you change in the app is saved (ownSettings); everything else is read from here, so a new
+ *  default reaches every device with the next version. */
 
 export type DayKey = 'mon' | 'wed' | 'fri' | 'sat' | 'sun';
 
@@ -94,7 +96,7 @@ export interface Settings {
   /** Send on every reel and image (the default: sends reach new people), Save, or alternate them as a test.
    *  Carousels always ask for a save. */
   askMode: 'alternate' | 'send' | 'save';
-  /** Bumped when a one-time settings update runs (2: Send became the default ask). */
+  /** Set by the last one-time update (oldSettings.ts); a new default needs no new one. */
   settingsVersion?: number;
   /** true once the first-run setup is done or skipped; false to show it again. */
   onboarded?: boolean;
@@ -161,6 +163,7 @@ export const defaultSettings: Settings = {
   imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 1 }, // every Thursday (from 15 Dec 2026)
   monthlyCarousel: { enabled: true, weekday: 6 },
   pageName: 'life.is.beautiful_._',
+  engagePages: TOP_ENGAGE_PAGES,
   sceneBank: SCENE_BANK,
   asks: {
     send: 'For anyone who needs a gentle start today 🌸',
@@ -196,7 +199,7 @@ export const defaultSettings: Settings = {
   notify: { today: true, tomorrow: true, sunday: true, comments: true, story: true },
   commentSkips: [],
   askMode: 'send',
-  // settingsVersion is left out on purpose: saved settings without it get the one-time update in App.
+  // settingsVersion is left out on purpose: saved settings without it get the one-time update (oldSettings.ts).
   lastReview: null,
   // From the Life is Beautiful Playbook (Nov 2026): the order to remake them in.
   remakeBank: [
@@ -211,6 +214,49 @@ export const defaultSettings: Settings = {
     ...MORE_REMAKES,
   ],
 };
+
+/** Pure: same content, whatever the order of an object's keys. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const [x, y] = [a, b] as Record<string, unknown>[];
+  return Object.keys({ ...x, ...y }).every((k) => same(x[k], y[k]));
+}
+
+/**
+ * Pure: only the settings that differ from the app's own. Each is kept whole (change one theme and all
+ * your posting days are yours), which the server and older versions of the app read the same way.
+ */
+export function ownSettings(s: Partial<Settings>): Partial<Settings> {
+  return Object.fromEntries(Object.entries(s).filter(([k, v]) => v !== undefined && !same(v, defaultSettings[k as keyof Settings]))) as Partial<Settings>;
+}
+
+/** Pure: the full settings, from what was saved. */
+export const withDefaults = (saved: Partial<Settings> | undefined): Settings => ({ ...defaultSettings, ...ownSettings(saved ?? {}) });
+
+/** The settings you can change on the Settings screen, by the name shown there. */
+const NAMES: [string, (keyof Settings)[]][] = [
+  ['page name', ['pageName']],
+  ['voice', ['voice']],
+  ['posting days and themes', ['slots']],
+  ['film day', ['filmDay']],
+  ['hashtags', ['hashtagSets']],
+  ['ask', ['askMode']],
+  ['Thursday image', ['imageThursday']],
+  ['monthly carousel', ['monthlyCarousel']],
+  ['sign-off', ['signOff']],
+  ['follow line', ['followLine']],
+  ['remake bank', ['remakeBank']],
+  ['pages to comment on', ['engagePages']],
+  ['scenes', ['sceneBank']],
+  ['reminders', ['notify']],
+  ['writing rules', ['captionTemplate', 'oldLine', 'asks', 'askVariants', 'askPhrases', 'greetings', 'searchWords', 'bannedEmoji', 'stockPhrases', 'promptTemplate', 'negativePrompt', 'limits']],
+];
+/** Pure: the names of what you changed, for the Settings screen. */
+export function changedNames(s: Settings): string[] {
+  const own = ownSettings(s);
+  return NAMES.filter(([, keys]) => keys.some((k) => k in own)).map(([name]) => name);
+}
 
 export function setForDay(settings: Settings, weekday: number): string[] {
   const slot = settings.slots.find((s) => s.weekday === weekday);

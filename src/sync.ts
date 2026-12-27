@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { db, OLDEST, type Post } from './db';
-import type { Settings } from './settings';
+import { SETTINGS_VERSION } from './oldSettings';
+import { ownSettings, type Settings } from './settings';
 import { syncItems, wholePushes, type ItemServer, type RemoteItem } from './items';
 import { absorbLists, deviceItems } from './itemStore';
 import { currentSession, onSession, supabase } from './supabase';
@@ -161,10 +162,11 @@ export async function syncNow(): Promise<void> {
     const { data: remote, error: sErr } = await supabase.from('settings').select('data,updated_at').maybeSingle();
     if (sErr) throw sErr;
     if (remote && (!local || Date.parse(remote.updated_at) > Date.parse(local.updated_at))) {
-      const theirs = remote.data as Settings;
+      const theirs = remote.data as Partial<Settings>;
       // A device still on the older version keeps its ideas and to-dos in there: bring in what is new.
       await absorbLists(theirs);
-      await db.settings.put({ key: 'main', value: theirs, updated_at: remote.updated_at });
+      // A full copy from an older version is trimmed: at once, or by the one-time update (oldSettings.ts).
+      await db.settings.put({ key: 'main', value: (theirs.settingsVersion ?? 1) < SETTINGS_VERSION ? theirs : ownSettings(theirs), updated_at: remote.updated_at });
     }
 
     // Posts and settings are done, whatever happens with the items below.

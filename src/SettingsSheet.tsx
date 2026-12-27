@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellOff, ChevronDown, LogOut, RefreshCw, X } from 'lucide-react';
 import { disablePush, enablePush, pushState, sendTest, type PushState } from './push';
-import { defaultSettings, filmDayOf, FOLLOW_LINE } from './settings';
+import { changedNames, defaultSettings, filmDayOf, FOLLOW_LINE } from './settings';
 import { getTheme, setTheme, type ThemeChoice } from './theme';
 import { Badge, Button, Card, CardHeader } from './ui';
 import { canCallServer } from './api';
@@ -356,6 +356,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
   const session = useSession();
   const [draft, setDraft] = useState<Settings>(settings);
   const [saved, setSaved] = useState(false);
+  const yours = changedNames(draft);
 
   async function save() {
     // Keep what other screens changed while Settings was open (the checklist, the monthly check).
@@ -379,7 +380,9 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <p className="m-0 text-sm text-muted">Tap a group to open it.</p>
+        <p className="m-0 text-sm text-muted">
+          {yours.length ? `You changed: ${yours.join(', ')}. The rest follows the app.` : 'Everything follows the app. Tap a group to change something.'}
+        </p>
         <Button variant="quiet" aria-label="Close settings" className="px-2" onClick={onClose}>
           <X size={20} aria-hidden="true" />
         </Button>

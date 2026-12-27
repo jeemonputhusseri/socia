@@ -6,7 +6,7 @@ import { watchSystemTheme } from './theme';
 import { onSession, supabase, useAuth } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarDays, ChartColumn, ListOrdered, MessageCircle, PenLine, Settings as Gear, Sparkles } from 'lucide-react';
-import { db, getSettings, saveSettings } from './db';
+import { db, getSettings } from './db';
 import { PlanTab } from './tabs/PlanTab';
 import { CreateTab } from './tabs/CreateTab';
 import { NumbersTab } from './tabs/NumbersTab';
@@ -20,13 +20,7 @@ import { Toasts } from './toast';
 import { Welcome } from './components/Welcome';
 import { Logo } from './components/Logo';
 import { AskSheet } from './components/AskSheet';
-import { famousQuoteIdeas, RETIRED_QUOTES, SEARCH_WORDS, TOP_ENGAGE_PAGES } from './quoteBank';
-import { mergeIdeas } from './ideas';
-import { viralThemeIdeas } from './viralBank';
-import { myIdeas } from './myIdeas';
-import { CAPTION_BODY, FOLLOW_LINE, OLD_FOLLOW_LINES, MORE_REMAKES, OLD_CAPTION_BODY, OLD_PROMPT_COLOUR, OLD_PROMPT_LIGHT, OLD_PROMPT_TEXT_SPACE, PROMPT_COLOUR, PROMPT_LIGHT, PROMPT_TEXT_SPACE } from './settings';
-import { OLD_SCENE_KEYS, SCENE_BANK } from './scenes';
-import { absorbLists } from './itemStore';
+import { SETTINGS_VERSION, updateOldSettings } from './oldSettings';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -83,60 +77,9 @@ export default function App() {
     void takeShared().then((msg) => msg && setShareNote(msg));
   }, []);
 
-  // One-time updates for older saved settings. 2: Send becomes the default ask.
-  // 3: the three-line sign-off becomes one line (only if it was never edited).
-  // 4: the video template stops saying "golden sunlight", so the light can rotate.
-  // 5: the Thursday image goes from every other week to every week (15 Dec 2026).
-  // 6: more search words to rotate, the 5 pages to comment on daily, and the famous-quotes pack.
-  // 7: famous quotes with hard or old words leave the idea bank (simple English), unless used.
-  // 8: 200 ideas on themes that keep going viral, each with a video idea and hashtags to try.
-  // 9: two happy Friday lines picked in chat (17 Dec).
-  // 10: 17 more happy, fun lines for every posting day (17 Dec).
-  // 11: the caption's second paragraph carries on the quote's thought (19 Dec).
-  // 12: the deep study (19 Dec): richer colour in the video prompt, and the new scene bank (fewer
-  //     cups and windows, more sky) unless the bank was edited.
-  // 13: a To do list on Plan, with the study's profile jobs and the open housekeeping (19 Dec).
-  // 14: Claude writes now: the Anthropic key job in place of Google billing (19 Dec).
-  // 15: the profile name job copies "Life is Beautiful | Good Morning & Life Quotes ☀️" (19 Dec).
-  // 16: the bio job's first line has no time in it (19 Dec).
-  // 17: good morning AND life quotes: the bio job and the follow line say both (19 Dec).
-  // 18: the Facebook-login token job, so Engage can read other pages' posts (20 Dec).
-  // 19: a reminder to renew that token before it runs out in February (20 Dec).
+  // Settings saved before 27 Dec 2026 were a full copy: keep only what you changed, once (oldSettings.ts).
   useEffect(() => {
-    const v = settings?.settingsVersion ?? 1;
-    if (!settings || v >= 19) return;
-    const next = { ...settings, settingsVersion: 19 };
-    // Ideas have their own rows: collect the packs here and add only what this device doesn't have.
-    let ideas = next.ideas ?? [];
-    if (next.followLine && OLD_FOLLOW_LINES.includes(next.followLine.trim())) next.followLine = FOLLOW_LINE;
-    next.promptTemplate = next.promptTemplate
-      .replace('Soft golden sunlight {light detail}.', OLD_PROMPT_LIGHT)
-      .replace(OLD_PROMPT_LIGHT, PROMPT_LIGHT)
-      .replace(OLD_PROMPT_COLOUR, PROMPT_COLOUR)
-      .replace(OLD_PROMPT_TEXT_SPACE, PROMPT_TEXT_SPACE);
-    if (v < 12 && (next.sceneBank ?? []).every((s) => OLD_SCENE_KEYS.includes(s.key))) next.sceneBank = SCENE_BANK;
-    if (v < 12) {
-      const have = new Set((next.remakeBank ?? []).map((r) => r.line.trim().toLowerCase()));
-      next.remakeBank = [...(next.remakeBank ?? []), ...MORE_REMAKES.filter((r) => !have.has(r.line.toLowerCase()))];
-    }
-    if (v < 2 && next.askMode === 'alternate') next.askMode = 'send';
-    if (v < 6) {
-      next.searchWords = [...new Set([...next.searchWords, ...SEARCH_WORDS])];
-      next.engagePages = [...new Set([...TOP_ENGAGE_PAGES, ...(next.engagePages ?? [])])];
-      ideas = mergeIdeas(ideas, famousQuoteIdeas());
-    }
-    if (v < 7) {
-      const at = new Date().toISOString();
-      // Dated just after the pack, not now, so a new device never overrules what another did with one since.
-      const after = (iso: string) => new Date(Date.parse(iso) + 1).toISOString();
-      ideas = ideas.map((i) => (RETIRED_QUOTES.includes(i.id) && !i.usedAt && !i.deletedAt ? { ...i, deletedAt: at, updatedAt: after(i.updatedAt) } : i));
-    }
-    if (v < 8) ideas = mergeIdeas(ideas, viralThemeIdeas());
-    if (v < 10) ideas = mergeIdeas(ideas, myIdeas());
-    next.captionTemplate = next.captionTemplate.replace(OLD_CAPTION_BODY, CAPTION_BODY);
-    if (v < 5 && next.imageThursday.everyWeeks === 2) next.imageThursday = { ...next.imageThursday, everyWeeks: 1 };
-    if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
-    void absorbLists({ ideas }).then(() => saveSettings(next, true));
+    if (settings && (settings.settingsVersion ?? 1) < SETTINGS_VERSION) void updateOldSettings(settings);
   }, [settings]);
 
   // Bring in the morning pull's numbers once per launch, and again on sign-in (quietly; Settings shows errors).

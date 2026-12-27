@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { CreateResponse } from './contracts';
 import { legacyItems, listsFrom, type Item } from './items';
-import { defaultSettings, withoutShareAsks, type Settings } from './settings';
+import { defaultSettings, ownSettings, withDefaults, withoutShareAsks, type Settings } from './settings';
 
 export type PostStatus = 'empty' | 'idea' | 'ready' | 'posted';
 
@@ -58,8 +58,10 @@ export interface Post {
 }
 
 interface SettingsRow {
-  key: 'main';
-  value: Settings;
+  /** "before" is the full copy from before 27 Dec 2026, kept to be safe (oldSettings.ts). */
+  key: 'main' | 'before';
+  /** Only what differs from the app's own settings. */
+  value: Partial<Settings>;
   updated_at: string;
 }
 
@@ -109,7 +111,7 @@ class SocialDB extends Dexie {
         if (row) await tx.table<Item, string>('items').bulkPut(legacyItems(row.value));
       });
     this.on('populate', (tx) => {
-      tx.table('settings').add({ key: 'main', value: defaultSettings, updated_at: OLDEST });
+      tx.table('settings').add({ key: 'main', value: {}, updated_at: OLDEST });
       // The two posts already in ~/.claude/instagram/log.md
       tx.table('posts').bulkAdd(seedPosts(new Date().toISOString()));
     });
@@ -130,20 +132,15 @@ export function newId(): string {
 export async function getSettings(): Promise<Settings> {
   const row = await db.settings.get('main');
   const items = await db.items.where('kind').anyOf('idea', 'todo').toArray();
-  return withoutShareAsks({ ...defaultSettings, ...(row?.value ?? {}), ...listsFrom(items) });
+  return withoutShareAsks({ ...withDefaults(row?.value), ...listsFrom(items) });
 }
 
-/**
- * Saves the settings. The old lists inside them are kept as stored, never written.
- * `upkeep` is for the one-time updates: settings nobody has edited on this device stay "oldest", so a
- * new device's defaults never replace your real settings when it first syncs.
- */
-export async function saveSettings(value: Settings, upkeep = false): Promise<void> {
+/** Saves what you changed: a setting equal to the app's own is left out. The old lists stay as stored, never written. */
+export async function saveSettings(value: Settings): Promise<void> {
   await db.transaction('rw', db.settings, async () => {
     const row = await db.settings.get('main');
-    const { ideas, todos, commentSkips } = row?.value ?? defaultSettings;
-    const updated_at = upkeep && row?.updated_at === OLDEST ? OLDEST : new Date().toISOString();
-    await db.settings.put({ key: 'main', value: { ...value, ideas, todos, commentSkips: commentSkips ?? [] }, updated_at });
+    const { ideas, todos, commentSkips } = row?.value ?? {};
+    await db.settings.put({ key: 'main', value: ownSettings({ ...value, ideas, todos, commentSkips }), updated_at: new Date().toISOString() });
   });
 }
 
