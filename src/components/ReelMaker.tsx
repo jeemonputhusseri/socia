@@ -4,9 +4,9 @@ import type { ReelPackage } from '../contracts';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { splitCover } from '../greetings';
 import { todayIST } from '../dates';
-import { footInk, pickInk, together, veilFor, type Ink } from '../ink';
+import { NO_NEED, pickInk, veilFor, type Ink } from '../ink';
 import { InkChoice } from './InkChoice';
-import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOKS, makeReel, needsOf, NO_SHOT, REEL, savedLook, shares, wordsAt, type Look } from '../reelVideo';
+import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
   id: number;
@@ -70,12 +70,13 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
   const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the clips
   const [seen, setSeen] = useState<{ of: string; ink: Ink } | null>(null); // the pick, and the clips it was made from
   const canvas = useRef<HTMLCanvasElement>(null);
+  const small = useRef<Partial<Record<Look, HTMLCanvasElement | null>>>({}); // the three versions to choose from
   const stop = useRef<AbortController | null>(null);
   const urls = useRef(new Set<string>());
   const busy = part !== null;
 
   const cut = JSON.stringify(clips.map((c) => [c.id, c.start]));
-  const picked = seen?.ink ?? 'plain-light';
+  const picked = versionInk(look, seen?.ink ?? 'plain-light');
   const shown = ink ?? picked;
   const text = useMemo(() => {
     const p = splitCover(pkg) as ReelPackage; // older reels keep the greeting inside the first card
@@ -96,7 +97,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
     [],
   );
 
-  // The first picture with its words, drawn again when the clip, its start or the words change.
+  // The first picture in each version, drawn again when the clip, its start or the words change.
   useEffect(() => {
     const first = clips[0];
     if (!first || busy) return;
@@ -105,23 +106,27 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
       await loadReelFonts();
       if (old) return;
       const layer = document.createElement('canvas');
-      const words = wordsAt(fitCards(text.cards, total), text.greeting, total, 0);
-      const end = drawWords(layer, words, text.handle, text.look, text.ink, 'plain-light');
+      const words = wordsAt(fitCards(text.cards, total), text.greeting, total, 0, text.look); // the first card: the same words in each version
+      // The colour is picked once for all versions, from as far down as any of them goes.
+      const lowest = Math.max(...LOOK_KEYS.map((l) => drawWords(layer, words, text.handle, l, text.ink)));
       const start = Math.min(first.start, first.video.duration - seconds[0]);
       const needs = [];
       for (const [i, c] of clips.entries()) {
-        needs.push(await needsOf({ video: c.video, start: Math.min(c.start, c.video.duration - seconds[i]), seconds: seconds[i] }, end).catch(() => NO_SHOT));
+        needs.push(await needsOf({ video: c.video, start: Math.min(c.start, c.video.duration - seconds[i]), seconds: seconds[i] }, lowest).catch(() => NO_NEED));
         if (old) return;
       }
-      const pick = pickInk(needs.map((n) => n.words));
+      const pick = pickInk(needs);
       setSeen((s) => (s?.of === cut && s.ink === pick ? s : { of: cut, ink: pick }));
-      if (!ink && pick !== text.ink) return; // drawn again at once, in the colour just picked
-      drawWords(layer, words, text.handle, text.look, text.ink, footInk(together(needs.map((n) => n.foot)), text.ink));
-      const shade = { amount: veilFor(needs[0].words, text.ink), end, ink: text.ink };
       await goTo(first.video, start).catch(() => undefined);
-      const ctx = canvas.current?.getContext('2d', { alpha: false });
-      if (old || !ctx) return;
-      drawReel(ctx, first.video, layer, shade);
+      if (old) return;
+      const full = Object.assign(document.createElement('canvas'), { width: REEL.width, height: REEL.height });
+      const ctx = full.getContext('2d', { alpha: false })!;
+      for (const l of LOOK_KEYS) {
+        const own = ink ?? versionInk(l, pick);
+        const end = drawWords(layer, words, text.handle, l, own);
+        drawReel(ctx, first.video, layer, { amount: veilFor(needs[0], own), end, ink: own });
+        for (const to of [small.current[l], l === text.look ? canvas.current : null]) to?.getContext('2d', { alpha: false })?.drawImage(full, 0, 0, to.width, to.height);
+      }
     })();
     return () => {
       old = true;
@@ -225,8 +230,9 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
             ))}
             <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label="Your clip with the words on it" className="absolute inset-0 w-full h-full" />
           </div>
-          <div role="group" aria-label="Letters" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
-            {(Object.keys(LOOKS) as Look[]).map((l) => (
+          <div className="text-[13px] font-semibold">Pick a version</div>
+          <div role="group" aria-label="Version" className="-mt-1 grid grid-cols-3 gap-2">
+            {LOOK_KEYS.map((l) => (
               <button
                 key={l}
                 type="button"
@@ -236,8 +242,17 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
                   setLook(l);
                   keepLook(l);
                 }}
-                className={`min-h-9 rounded-lg text-[13px] ${look === l ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}
+                className={`flex flex-col items-center gap-1 rounded-xl border p-1 pb-1.5 bg-transparent text-[13px] ${look === l ? 'border-accent outline-1 outline-accent text-ink font-semibold' : 'border-line text-muted'}`}
               >
+                <canvas
+                  ref={(c) => {
+                    small.current[l] = c;
+                  }}
+                  width={270}
+                  height={480}
+                  aria-hidden="true"
+                  className="w-full aspect-[9/16] rounded-lg bg-black"
+                />
                 {LOOKS[l].label}
               </button>
             ))}

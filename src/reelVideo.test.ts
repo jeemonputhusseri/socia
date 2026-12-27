@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipRate, fitCards, greetingSize, setQuote, shares, wordsAt, wrapLines } from './reelVideo';
+import { clipRate, fitCards, greetingSize, setQuote, shares, versionInk, wordsAt, wrapLines } from './reelVideo';
 
 const letters = (s: string) => s.length;
 
@@ -14,6 +14,10 @@ describe('reel text', () => {
     expect(wrapLines('One\nTwo three', 40, letters)).toEqual(['One', 'Two three']);
     expect(wrapLines('Unbelievablylong', 5, letters)).toEqual(['Unbelievablylong']);
     expect(wrapLines('  ', 20, letters)).toEqual([]);
+  });
+  it('sets a very long text without hanging', () => {
+    const long = 'Slow mornings are a gift you can give yourself today. '.repeat(12).trim();
+    expect(wrapLines(long, 24, letters).join(' ')).toBe(long);
   });
 });
 
@@ -64,11 +68,12 @@ describe('the cards on the reel', () => {
   });
   it('keeps the greeting under the hook, and brings it back for the last second', () => {
     const cards = fitCards(two, 8);
-    expect(wordsAt(cards, 'Good morning!', 8, 0)).toEqual({ line: 'The hook', greeting: 'Good morning!' });
-    expect(wordsAt(cards, 'Good morning!', 8, 5)).toEqual({ line: 'The second', greeting: '' });
-    expect(wordsAt(cards, 'Good morning!', 8, 7.5)).toEqual({ line: 'The second', greeting: 'Good morning!' });
+    expect(wordsAt(cards, 'Good morning!', 8, 0, 'classic')).toEqual({ line: 'The hook', greeting: 'Good morning!' });
+    expect(wordsAt(cards, 'Good morning!', 8, 5, 'classic')).toEqual({ line: 'The second', greeting: '' });
+    expect(wordsAt(cards, 'Good morning!', 8, 7.5, 'classic')).toEqual({ line: 'The second', greeting: 'Good morning!' });
+    expect(wordsAt(cards, 'Good morning!', 8, 5, 'soft').greeting).toBe('Good morning!'); // above the quote: it stays
     const one = fitCards(two.slice(0, 1), 8);
-    for (const t of [0, 4, 6.5, 7.96]) expect(wordsAt(one, 'Hi', 8, t)).toEqual({ line: 'The hook', greeting: 'Hi' });
+    for (const t of [0, 4, 6.5, 7.96]) expect(wordsAt(one, 'Hi', 8, t, 'classic')).toEqual({ line: 'The hook', greeting: 'Hi' });
   });
 });
 
@@ -89,6 +94,12 @@ describe('setting the quote', () => {
     expect(lines).toHaveLength(3);
     expect(size).toBeGreaterThanOrEqual(90);
   });
+  it('makes the letters smaller to stay on three lines', () => {
+    const { size, lines } = setQuote('The right people never make you feel like you are too much to love.', 860, wide);
+    expect(lines).toHaveLength(3);
+    expect(size).toBeGreaterThanOrEqual(68);
+    expect(size).toBeLessThan(80);
+  });
   it('goes to four lines before the letters get small', () => {
     const { size, lines } = setQuote('You are allowed to start this day slowly and still be proud of yourself tonight.', 860, wide);
     expect(lines).toHaveLength(4);
@@ -100,6 +111,10 @@ describe('setting the quote', () => {
       expect(Math.max(...lines.map((l) => wide(l, size)))).toBeLessThanOrEqual(860);
     }
     expect(setQuote('', 860, wide).lines).toEqual([]);
+  });
+  it('gives the modern version plain letters, as light or as deep as the pick', () => {
+    expect(['classic', 'modern', 'soft'].map((l) => versionInk(l as 'soft', 'rose-deep'))).toEqual(['rose-deep', 'plain-deep', 'rose-deep']);
+    expect(versionInk('modern', 'blue-light')).toBe('plain-light');
   });
   it('keeps the greeting no louder than the quote', () => {
     expect([96, 86, 60, 44].map(greetingSize)).toEqual([92, 90, 64, 64]);

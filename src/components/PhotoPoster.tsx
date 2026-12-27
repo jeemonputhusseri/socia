@@ -207,7 +207,7 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
             <>
               <Choice
                 label="Letters"
-                options={{ classic: LOOKS.classic.label, modern: LOOKS.modern.label }}
+                options={{ classic: LOOKS.classic.label, modern: LOOKS.modern.label, soft: LOOKS.soft.label }}
                 value={look}
                 onPick={(l) => {
                   setLook(l);

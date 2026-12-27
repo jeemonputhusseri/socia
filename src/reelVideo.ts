@@ -1,5 +1,5 @@
 import type { Card } from './cards';
-import { footInk, INKS, needOf, NO_NEED, putWords, together, veilFor, type Ink, type Need } from './ink';
+import { INKS, needOf, putWords, together, veilFor, type Ink, type Need } from './ink';
 import { mp4, type Mp4Picture, type Mp4Track } from './mp4';
 
 /**
@@ -14,14 +14,11 @@ export interface ReelText {
   cards: Card[];
   /** The script line under the hook; '' for none. */
   greeting: string;
-  /** The page's name, small, under the middle; '' for none. */
+  /** The page's name, small, signed under the words; '' for none. */
   handle: string;
   look: Look;
   ink: Ink;
 }
-
-/** Where the page's name sits: Instagram puts its buttons, the caption and the name again on the last 35% (from 1248). */
-const NAME_Y = 1215;
 
 /** What is on screen at one moment. */
 export interface Words {
@@ -42,11 +39,11 @@ export function fitCards(cards: Card[], seconds: number): Card[] {
   }));
 }
 
-/** Pure: the words at a moment. The greeting shows with the hook, and again for the last second. */
-export function wordsAt(cards: Card[], greeting: string, seconds: number, time: number): Words {
+/** Pure: the words at a moment. The greeting shows with the hook, and again for the last second. Soft has it above the quote, so there it stays: the quote would jump. */
+export function wordsAt(cards: Card[], greeting: string, seconds: number, time: number, look: Look): Words {
   // Where two cards overlap, the later one has begun, so it wins.
   const at = cards.reduce((found, c, i) => (time >= c.from && time < c.to ? i : found), -1);
-  const greet = at === 0 || !cards.length || time >= seconds - 1;
+  const greet = look === 'soft' || at === 0 || !cards.length || time >= seconds - 1;
   return { line: cards[at]?.text ?? '', greeting: greet ? greeting.trim() : '' };
 }
 
@@ -72,9 +69,13 @@ export function wrapLines(text: string, width: number, measure: (s: string) => n
     const words = part.trim().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
     const even = (lines: number) => measure(words.join(' ')) / lines;
+    type Lines = { cost: number; lines: string[] } | undefined;
+    let known = new Map<string, Lines>(); // each part is worked out once, or a very long text would hang the phone
     /** The best way to set the words from `from` on in exactly `lines` lines; undefined when they do not fit. */
-    const best = (from: number, lines: number, target: number): { cost: number; lines: string[] } | undefined => {
-      let found: { cost: number; lines: string[] } | undefined;
+    const best = (from: number, lines: number, target: number): Lines => {
+      const key = `${from} ${lines}`;
+      if (known.has(key)) return known.get(key);
+      let found: Lines;
       for (let to = from + 1; to <= words.length - (lines - 1); to++) {
         const line = words.slice(from, to).join(' ');
         const wide = measure(line);
@@ -87,9 +88,11 @@ export function wrapLines(text: string, width: number, measure: (s: string) => n
         const cost = ((wide - target) / width) ** 2 + pause + rest.cost;
         if (!found || cost < found.cost) found = { cost, lines: [line, ...rest.lines] };
       }
+      known.set(key, found);
       return found;
     };
     for (let lines = 1; lines < words.length; lines++) {
+      known = new Map();
       const set = best(0, lines, even(lines));
       if (set) return set.lines;
     }
@@ -126,18 +129,23 @@ export function clipRate(seen: Seen[]): number {
   return rate > 30 ? rate / 2 : rate;
 }
 
-/** Two looks the page already uses. Its own covers show no winner (405 reels, 27 Dec 2026), so it is a matter of taste. `size` is for photos; a reel fits its own (setQuote). */
+/** Three looks, in letters the page already uses. Its own covers show no winner (405 reels, 27 Dec 2026), so it is a matter of taste. `size` is for photos; a reel fits its own (setQuote). */
 export const LOOKS = {
   classic: { label: 'Classic', font: '700 {}px Merriweather, Georgia, serif', size: 80 },
   modern: { label: 'Modern', font: '600 {}px Poppins, Arial, sans-serif', size: 84 },
+  soft: { label: 'Soft', font: '700 {}px Quicksand, "Trebuchet MS", sans-serif', size: 84 },
 } as const;
 export type Look = keyof typeof LOOKS;
+export const LOOK_KEYS = Object.keys(LOOKS) as Look[];
+
+/** Pure: the colour of a reel's version. Modern is plain white or charcoal, so the three differ in more than their letters. Each also has its own place for the greeting (drawWords). */
+export const versionInk = (look: Look, pick: Ink): Ink => (look !== 'modern' ? pick : pick.endsWith('deep') ? 'plain-deep' : 'plain-light');
 
 /** The look picked last, kept on this phone. */
 const LOOK_KEY = 'socia.reelLook';
 export function savedLook(): Look {
   try {
-    return localStorage.getItem(LOOK_KEY) === 'modern' ? 'modern' : 'classic';
+    return LOOK_KEYS.find((l) => l === localStorage.getItem(LOOK_KEY)) ?? 'classic';
   } catch {
     return 'classic';
   }
@@ -151,11 +159,11 @@ export function keepLook(look: Look) {
 }
 
 /** Lines sit closer than in body text, so the quote reads as one block and the room goes to larger letters. */
-const LEADING: Record<Look, number> = { classic: 1.25, modern: 1.22 };
+const LEADING: Record<Look, number> = { classic: 1.25, modern: 1.22, soft: 1.22 };
 
-/** Pure: the largest size at which the quote fits three lines, or four when three would make it small. */
+/** Pure: the largest size at which the quote fits three lines. Four only when three would need letters under 68 (8 or 9 of 50 past quotes). */
 export function setQuote(text: string, width: number, measure: (s: string, size: number) => number): { size: number; lines: string[] } {
-  for (const [from, to, most] of [[96, 80, 3], [88, 44, 4]])
+  for (const [from, to, most] of [[96, 68, 3], [88, 44, 4]])
     for (let size = from; size >= to; size -= 2) {
       const lines = wrapLines(text, width, (s) => measure(s, size));
       if (lines.length <= most && lines.every((l) => measure(l, size) <= width)) return { size, lines };
@@ -166,7 +174,7 @@ export function setQuote(text: string, width: number, measure: (s: string, size:
 export const greetingSize = (quote: number) => Math.max(64, Math.min(92, Math.round(quote * 1.05)));
 
 const FONT_SHEET =
-  'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@500&family=Merriweather:wght@700&family=Poppins:wght@600&display=swap';
+  'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@500&family=Merriweather:wght@700&family=Poppins:wght@600&family=Quicksand:wght@700&display=swap';
 let fonts: Promise<void> | undefined;
 /** The page's text style (scenes.ts TEXT_STYLE), loaded only when a reel is made. Without a connection plain fonts are used. */
 export function loadReelFonts(): Promise<void> {
@@ -179,7 +187,7 @@ export function loadReelFonts(): Promise<void> {
     });
     document.head.append(link);
     await loaded;
-    await Promise.all(['700 80px Merriweather', '600 80px Poppins', '700 92px "Dancing Script"', '500 30px Inter'].map((f) => document.fonts.load(f)));
+    await Promise.all(['700 80px Merriweather', '600 80px Poppins', '700 80px Quicksand', '700 92px "Dancing Script"', '500 30px Inter'].map((f) => document.fonts.load(f)));
   })().catch(() => {
     fonts = undefined; // tried again for the next clip
   });
@@ -188,9 +196,10 @@ export function loadReelFonts(): Promise<void> {
 
 /**
  * Centred words in the upper half, clear of what Instagram puts on top (its first 14%, last 35% and right
- * side) and inside the profile grid's 3:4 crop. `foot` is the colour of the name. Gives back where the words end.
+ * side) and inside the profile grid's 3:4 crop. The page's name signs off right under them, so nothing small
+ * sits on the picture itself. Gives back where the words end.
  */
-export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, foot: Ink): number {
+export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink): number {
   const { width: W, height: H } = REEL;
   canvas.width = W; // also clears it
   canvas.height = H;
@@ -202,18 +211,32 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
     c.font = font.replace('{}', String(px));
     return c.measureText(s).width;
   });
-  c.font = font.replace('{}', String(size));
-  // The tops of the letters stay at one height, whatever their size.
-  let y = 330 + size * 0.75;
-  lines.forEach((l, i) => put(l, (y += i ? size * LEADING[look] : 0)));
   const greeting = greetingSize(size);
-  c.font = `700 ${greeting}px "Dancing Script", cursive`;
-  if (words.greeting) put(words.greeting, (y += greeting * 1.45));
-  const end = Math.round(y + 40);
+  const script = `700 ${greeting}px "Dancing Script", cursive`;
+  // The tops of the letters stay at one height, whatever their size.
+  let y = 330;
+  if (words.greeting && look === 'soft') {
+    c.font = script;
+    put(words.greeting, (y += greeting * 0.75));
+    y += 64;
+  }
+  c.font = font.replace('{}', String(size));
+  y += size * 0.75;
+  lines.forEach((l, i) => put(l, (y += i ? size * LEADING[look] : 0)));
+  if (words.greeting && look === 'classic') {
+    c.font = script;
+    put(words.greeting, (y += greeting * 1.45));
+  }
+  if (words.greeting && look === 'modern') {
+    c.font = font.replace('{}', '40');
+    c.letterSpacing = '6px';
+    put(words.greeting.toUpperCase(), (y += 100));
+    c.letterSpacing = '0px';
+  }
   c.font = '500 30px Inter, sans-serif';
   c.globalAlpha = 0.9;
-  if (handle) putWords(c, handle, W / 2, NAME_Y, foot);
-  return end;
+  if (handle) put(handle, (y += 88));
+  return Math.round(y + 40);
 }
 
 /** The veil behind the words of one clip: `amount` down to `end`, then fading out. */
@@ -223,31 +246,18 @@ export interface Shade {
   ink: Ink;
 }
 
-/** What a clip looks like behind the words, and at its foot, where the page's name is. */
-export interface ShotNeed {
-  words: Need;
-  foot: Need;
-}
-
-export const NO_SHOT: ShotNeed = { words: NO_NEED, foot: NO_NEED };
-
-/** Looks at the start, middle and end of the part of a clip that is used, and keeps the worst. */
-export async function needsOf(shot: Shot, end: number): Promise<ShotNeed> {
+/** What a clip looks like behind the words: the worst of the start, middle and end of the part that is used. */
+export async function needsOf(shot: Shot, end: number): Promise<Need> {
   const small = Object.assign(document.createElement('canvas'), { width: 108, height: 192 });
   const c = small.getContext('2d', { alpha: false, willReadFrequently: true })!;
   const words: Need[] = [];
-  const foot: Need[] = [];
-  const look = (from: number, to: number) => {
-    const [y0, y1] = [from, to].map((y) => Math.round((y / REEL.height) * 192));
-    return needOf(c.getImageData(11, y0, 86, Math.max(1, y1 - y0)).data, c.getImageData(0, 0, 108, 192).data);
-  };
+  const bottom = Math.round((end / REEL.height) * 192);
   for (const part of [0, 0.5, 1]) {
     await goTo(shot.video, Math.max(0, Math.min(shot.start + shot.seconds * part, shot.video.duration - 0.05)));
     fillFrame(c, shot.video, 108, 192);
-    words.push(look(300, end));
-    foot.push(look(NAME_Y - 40, NAME_Y + 20));
+    words.push(needOf(c.getImageData(11, 30, 86, Math.max(1, bottom - 30)).data, c.getImageData(0, 0, 108, 192).data));
   }
-  return { words: together(words), foot: together(foot) };
+  return together(words);
 }
 
 /** The clip fills the frame: its sides or top are cut if it has another shape. */
@@ -362,22 +372,21 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   const drawn = new Map<string, HTMLCanvasElement>(); // each set of words is drawn once
   let end = 0;
   const layer = (time: number) => {
-    const words = wordsAt(cards, text.greeting, seconds, time);
+    const words = wordsAt(cards, text.greeting, seconds, time, text.look);
     const key = JSON.stringify(words);
     let made = drawn.get(key);
     if (!made) {
       made = document.createElement('canvas');
-      drawWords(made, words, text.handle, text.look, text.ink, foot);
+      drawWords(made, words, text.handle, text.look, text.ink);
       drawn.set(key, made);
     }
     return made;
   };
   // Drawn once aside, to know how far down the words go.
-  for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from), text.handle, text.look, text.ink, 'plain-light'));
-  const seen: ShotNeed[] = [];
+  for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from, text.look), text.handle, text.look, text.ink));
+  const seen: Need[] = [];
   for (const shot of shots) seen.push(await needsOf(shot, end));
-  const foot = footInk(together(seen.map((n) => n.foot)), text.ink);
-  const shades = seen.map((n): Shade => ({ amount: veilFor(n.words, text.ink), end, ink: text.ink }));
+  const shades = seen.map((n): Shade => ({ amount: veilFor(n, text.ink), end, ink: text.ink }));
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const pictures: Mp4Picture[] = [];
   let track: Mp4Track | undefined;
