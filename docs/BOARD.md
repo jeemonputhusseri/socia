@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 14:45 UTC. 25 open, 6 done, 0 discarded.
+Copied 2026-12-27 14:47 UTC. 25 open, 6 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -69,8 +69,8 @@ Copied 2026-12-27 14:45 UTC. 25 open, 6 done, 0 discarded.
    - Four Thursdays in a row carry a carousel in place of the image, to see if it brings more followers. Compare them with reel days, decide what Thursday should be and remove the test.
    - Waiting for: the test to end on 14 January
 - **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
-   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Goal: about 2 minutes a reel in place of 15, at no cost. You still add the music in Instagram. First step, built on 27 December: a small test page with one clip and one line. On the computer it made an 8-second video in 6 seconds with no picture missing. If it works on your phone and Instagram takes the video, it goes into Create.
-   - Waiting for: your yes to put the test page online, then a try on your phone
+   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Goal: about 2 minutes a reel in place of 15, at no cost. You still add the music in Instagram. First step, online since 27 December: a small test page at socia-jp.netlify.app/reel-test.html. Try it with a real clip. Tell Claude how long it took, if it plays smoothly, and if Instagram takes it as a reel. If all is well, it goes into Create.
+   - Waiting for: you to try the test page on your phone
 - **Renew the token that reads other pages** (the owner does, page, soon) `discovery-token`
    - The one made on 20 December runs out around 18 February. Without it, Engage cannot read other pages' posts. The steps are in Socia's To do list.
    - Waiting for: 10 February, the day to renew it
