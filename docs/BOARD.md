@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 13:17 UTC. 28 open, 3 done, 0 discarded.
+Copied 2026-12-27 13:19 UTC. 28 open, 3 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -56,7 +56,7 @@ Copied 2026-12-27 13:17 UTC. 28 open, 3 done, 0 discarded.
    - From 21 December to 3 January, half the reels open the caption with the quote and half with a short lead line. Compare how often they were sent, keep the winner and remove the test from the app.
    - Waiting for: the test to end on 3 January
 - **Turn the overlapping quality checks into one** (Claude builds, simple, now, TAKE IT NEXT) `one-check`
-   - Create now has one Check card with at most eight short lines, a button that fixes the easy ones, and Claude's reading in the same card when you ask. After posting there is one look, How it did, the same on Plan and in the Log. The score for your own quote is gone; the check reads that line too. The way posts are written did not change, so the caption test is safe. It is on this computer only until it is saved and sent live.
+   - Live since 27 December. Create has one Check card with at most eight short lines, a button that fixes the easy ones, and Claude's reading in the same card when you ask. After posting there is one look, How it did, the same on Plan and in the Log. The score for your own quote is gone; the check reads that line too. The way posts are written did not change. Try the Ask Claude button in both cards once, then tick this if it is good.
    - Waiting for: your tick
 - **Cut Plan down to today and the week** (Claude builds, simple, now, TAKE IT NEXT) `plan-screen`
    - Live since 27 December. Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. Look at it on your phone and tick this if it is good.
