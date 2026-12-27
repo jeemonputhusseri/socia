@@ -9,7 +9,7 @@ import { isPermissionError } from '../lib/instagram';
 import { fail } from '../lib/problems';
 
 /**
- * /api/comments (signed in, or passcode):
+ * /api/comments (signed in):
  *   GET                  comments on the last 14 days of posts that are still waiting for a reply
  *   POST {action:"draft", items, voice}   the AI drafts a reply for each, in the page voice
  *   POST {action:"reply", commentId, message}   posts one reply as the account (only on your tap)

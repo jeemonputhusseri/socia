@@ -123,7 +123,7 @@ export function clearBatch(): void {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Errors that will fail every job the same way: stop instead of trying the rest. */
-const isFatal = (msg: string) => /passcode|not set|401|403/i.test(msg);
+const isFatal = (msg: string) => /sign in|sign-in|not set|401|403/i.test(msg);
 
 export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post[], pauseMs = 10_000): Promise<void> {
   if (state.running || jobs.length === 0) return;

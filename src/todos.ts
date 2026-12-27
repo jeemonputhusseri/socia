@@ -70,11 +70,6 @@ export const STUDY_TODOS: Todo[] = [
     due: '2026-12-20',
   },
   {
-    id: 'house-passcode',
-    text: 'Delete APP_PASSCODE in Netlify',
-    detail: 'Site configuration, then Environment variables. Sign-in has replaced it.',
-  },
-  {
     id: 'house-anthropic',
     text: 'Add ANTHROPIC_API_KEY in Netlify, so Claude writes for Socia',
     detail: 'Create the key at console.anthropic.com (API keys), add some credit under Billing, then paste it in Netlify: Site configuration, then Environment variables. Redeploy once.',
@@ -102,8 +97,8 @@ export const STUDY_TODOS: Todo[] = [
   },
 ];
 
-/** Seeded jobs no longer needed: Google billing went with the move to Claude (19 Dec 2026). */
-export const RETIRED_TODOS = ['house-billing'];
+/** Seeded jobs no longer needed: Google billing went with the move to Claude (19 Dec 2026), and the old passcode is gone (27 Dec). */
+export const RETIRED_TODOS = ['house-billing', 'house-passcode'];
 
 /** Pure: adds seeded jobs this list doesn't have yet (by id), keeping everything already there,
  *  puts away retired ones not yet done, and gives open seeded jobs their current wording. */

@@ -136,26 +136,6 @@ export type CarouselPackage = z.infer<typeof CarouselPackage>;
 export const CreateResponse = z.discriminatedUnion('kind', [ReelPackage, ImagePackage, CarouselPackage, StoryPackage]);
 export type CreateResponse = z.infer<typeof CreateResponse>;
 
-/* ---------- Socia <-> Life Orbit (used from phase 4) ---------- */
-
-export const SociaSummary = z.object({
-  today: z
-    .object({ format: PostFormat, firstLine: z.string(), status: z.enum(['empty', 'idea', 'ready', 'posted']) })
-    .nullable(),
-  next: z.object({ date: z.string(), time: z.string(), theme: z.string() }).nullable(),
-  last7VsUsual: z.number().nullable(),
-  followers: z.number().nullable(),
-  alert: z.string().nullable(),
-});
-export type SociaSummary = z.infer<typeof SociaSummary>;
-
-export const PostIdea = z.object({
-  text: z.string().min(1).max(500),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  format: PostFormat.optional(),
-});
-export type PostIdea = z.infer<typeof PostIdea>;
-
 /* ---------- Socia: Review again (a package edited by hand) ---------- */
 
 export const ReviewRequest = z.object({

@@ -35,7 +35,7 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
 
 /**
  * GET /api/health: is the server set up? Reports only yes/no per part and a fix to try,
- * never data or secret values, so it needs no passcode.
+ * never data or secret values, so it needs no sign-in.
  */
 export default async (req?: Request): Promise<Response> => {
   // The deep checks (?ai=1 makes a real request to each AI, ?comments=1 several Instagram calls)
@@ -59,7 +59,6 @@ export default async (req?: Request): Promise<Response> => {
   const out: Record<string, string> = {
     claude: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.ANTHROPIC_API_KEY ? `set · ${claudeModel()} writes everything` : 'missing (add ANTHROPIC_API_KEY in Netlify)',
     gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? (process.env.ANTHROPIC_API_KEY ? 'set · backup only' : 'set') : 'missing',
-    passcode: process.env.APP_PASSCODE ? 'set but ignored (delete APP_PASSCODE in Netlify)' : 'off',
     login: process.env.ALLOWED_EMAIL && process.env.SUPABASE_PUBLISHABLE_KEY ? 'ready' : process.env.ALLOWED_EMAIL ? 'needs SUPABASE_PUBLISHABLE_KEY' : 'needs ALLOWED_EMAIL',
   };
 

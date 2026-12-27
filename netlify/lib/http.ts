@@ -7,7 +7,6 @@ export const json = (data: unknown, status = 200) =>
 
 /**
  * Who may call the API: only the signed-in owner (a Supabase session whose email is ALLOWED_EMAIL).
- * The old shared passcode no longer opens anything, even if APP_PASSCODE is still set in Netlify.
  * Returns an error Response to send back, or null when the caller may continue.
  */
 export async function authError(req: Request): Promise<Response | null> {
@@ -26,10 +25,7 @@ export async function authError(req: Request): Promise<Response | null> {
 
   // Only the local dev server (vite.config.ts sets SOCIA_LOCAL) and tests run without sign-in.
   // NETLIFY isn't set inside deployed functions, so checking it left the live API open (found 20 Dec).
-  if (isLocal()) {
-    const passcode = process.env.APP_PASSCODE;
-    if (!passcode || req.headers.get('x-app-passcode') === passcode) return null;
-  }
+  if (isLocal()) return null;
   const error = !bearer
     ? 'Sign in first (Settings > Account).'
     : ranOut

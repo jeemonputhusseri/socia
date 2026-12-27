@@ -1,31 +1,11 @@
 import { CreateResponse, PostedReviewResult, QuoteReview, ReviewResult, type CreateRequest, type PostedReviewRequest, type QuoteReviewRequest, type ReviewRequest } from './contracts';
 import { currentSession, freshSession, renewSession } from './supabase';
 
-const PASSCODE_KEY = 'socia.passcode';
-
-export function getPasscode(): string {
-  try {
-    return localStorage.getItem(PASSCODE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function setPasscode(value: string): void {
-  try {
-    localStorage.setItem(PASSCODE_KEY, value);
-  } catch {
-    /* private mode: the passcode just won't persist */
-  }
-}
-
-/** Signed in: send the session. Either way, send the passcode too while it still exists. */
+/** The headers of every server call: JSON, and the sign-in when there is one. */
 export function authHeaders(): Record<string, string> {
   const h: Record<string, string> = { 'content-type': 'application/json' };
   const token = currentSession()?.access_token;
   if (token) h.authorization = `Bearer ${token}`;
-  const pass = getPasscode();
-  if (pass) h['x-app-passcode'] = pass;
   return h;
 }
 
@@ -43,7 +23,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 
 /** Whether the server can be called at all from this device. */
 export function canCallServer(): boolean {
-  return !!currentSession() || !!getPasscode();
+  return !!currentSession();
 }
 
 async function createOnce(req: CreateRequest): Promise<CreateResponse> {

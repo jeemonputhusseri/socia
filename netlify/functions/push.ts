@@ -4,7 +4,7 @@ import { sendToAll, vapidKeys } from '../lib/push';
 
 /**
  * GET  /api/push   → the public key the app needs to subscribe (public by design).
- * POST /api/push   → sends a test notification to all your devices (signed in, or passcode).
+ * POST /api/push   → sends a test notification to all your devices (signed in).
  */
 export default async (req: Request): Promise<Response> => {
   const db = serverDb();
