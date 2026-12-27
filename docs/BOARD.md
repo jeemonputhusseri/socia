@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 13:02 UTC. 28 open, 3 done, 0 discarded.
+Copied 2026-12-27 13:05 UTC. 28 open, 3 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -54,14 +54,14 @@ Copied 2026-12-27 13:02 UTC. 28 open, 3 done, 0 discarded.
 
 ## Waiting
 
-- **Read the caption test, then take it out** (Claude builds, simple, now, TAKE IT NEXT) `caption-test-end`
+- **Read the caption test, then take it out** (Claude builds, simple, now) `caption-test-end`
    - From 21 December to 3 January, half the reels open the caption with the quote and half with a short lead line. Compare how often they were sent, keep the winner and remove the test from the app.
    - Waiting for: the test to end on 3 January
 - **Cut Plan down to today and the week** (Claude builds, simple, now, TAKE IT NEXT) `plan-screen`
-   - Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. It is on this computer only until it is saved and sent live.
+   - Live since 27 December. Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. Look at it on your phone and tick this if it is good.
    - Waiting for: your tick
 - **Clear out the leftovers** (Claude builds, simple, now, TAKE IT NEXT) `leftovers`
-   - Gone from the code: the old passcode, the unused shapes for Life Orbit, the Check tab in the guide and the stray build file. Nothing should look different in the app. It is on this computer only until it is saved and sent live.
+   - Live since 27 December. Gone from the code: the old passcode, the unused shapes for Life Orbit, the Check tab in the guide and the stray build file. Nothing should look different in the app.
    - Waiting for: your tick
 - **Find out why two checks fail now and then** (Claude builds, fix, now) `flaky-tests`
    - Some checks had a 5-second limit and used most of it loading files or waiting, so a busy computer could make them fail. The app itself was fine. The waiting is gone and the limit is 20 seconds. All 264 now pass, also with the computer kept busy.
