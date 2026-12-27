@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 22:34 UTC. 18 open, 16 done, 0 discarded.
+Copied 2026-12-27 22:35 UTC. 15 open, 19 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -39,9 +39,6 @@ Copied 2026-12-27 22:34 UTC. 18 open, 16 done, 0 discarded.
 - **Read the Thursday carousel test, then take it out** (Claude builds, simple, soon) `carousel-test-end`
    - Four Thursdays in a row carry a carousel in place of the image, to see if it brings more followers. Compare them with reel days, decide what Thursday should be and remove the test.
    - Waiting for: the test to end on 14 January
-- **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
-   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Socia does not make the clip itself: that still comes from Gemini or Grok. You add the music in Instagram. Live since 27 December. When you change the line in a draft, the words on the video change too. Live since 28 December: a new text design with bigger words and tighter lines, a soft page name (60%, as you chose) close under the words and off the picture, and new clip prompts that ask for a clear upper half for the words.
-   - Waiting for: you to make one real reel with it, then tick it
 - **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - Live since 27 December. Open a Ready photo or carousel on Plan and scroll to Make the photo (or Make the slides). Socia puts the words on your photos and posts them now or at 7:00, only when you tap. Instagram already lets your token ask about posting, so you may not need a new one; if you do, the screen says so and shows the steps. The first real post still has to prove it, so make it with Post now while you are watching. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
    - Waiting for: you to post one real photo with it, then tick it
@@ -51,15 +48,6 @@ Copied 2026-12-27 22:34 UTC. 18 open, 16 done, 0 discarded.
 - **Connect Socia to Life Orbit** (Claude builds, build, later) `life-orbit-link`
    - Life Orbit shows a short summary from Socia, and can send it post ideas. Only once Life Orbit is ready for it.
    - Waiting for: Life Orbit to be ready
-
-## New from Claude, not placed by the owner yet
-
-- **Aim for 3 lines on a reel, 4 at most** (Claude builds, build, soon) `three-lines`
-   - You asked for this on 28 December, and it is live since then. Socia makes the letters a little smaller to keep a quote on 3 lines, and uses a 4th only when they would get too small. Of 50 past quotes, 8 or 9 still take 4 lines, down from 17 to 19. If the lines look right on your next reel, tick this.
-   - Waiting for: you to see it on a real reel, then tick it
-- **Show 3 versions of a reel to choose from** (Claude builds, build, soon) `three-versions`
-   - You asked for this on 28 December, and it is live since then. When you pick a clip, Socia shows three versions on your own video: Classic, Modern and Soft. Each has its own letters and its own place for the greeting. You tap one, change the colour if you like, and make the reel. Socia remembers the one you used last. If you like the three, tick this.
-   - Waiting for: you to try the three on a real clip, then tick it
 
 ## Done
 
@@ -85,6 +73,8 @@ Copied 2026-12-27 22:34 UTC. 18 open, 16 done, 0 discarded.
    - Answered on 27 December: you use most of them. So Plan and Create keep what they have, and Claude takes nothing more out unless you name it. If there is a card or button you never touch, write it in the note here.
 - **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
    - Live since 27 December. The job is not needed, so it is off Socia's list: the server is set up to renew the Instagram token by itself, about 40 days before it runs out. Plan warns you only if that keeps failing and less than 14 days are left. To check it: open Settings, then Account and Instagram, and read the Token line. If it expires in February, tick this.
+- **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
+   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Socia does not make the clip itself: that still comes from Gemini or Grok. You add the music in Instagram. Live since 27 December. When you change the line in a draft, the words on the video change too. Live since 28 December: a new text design with bigger words and tighter lines, a soft page name (60%, as you chose) close under the words and off the picture, and new clip prompts that ask for a clear upper half for the words.
 - **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`
    - On 5 December it did not show, because the app was installed from Brave. Installing it from Chrome should fix it. Share any picture and see if Socia is in the list.
 - **Switch off the old passcode on the live site** (the owner does, fix, now) `done-passcode`
@@ -95,3 +85,7 @@ Copied 2026-12-27 22:34 UTC. 18 open, 16 done, 0 discarded.
    - The live site says it is in place (checked 27 December).
 - **Pick the right colour for the words** (Claude builds, build, now) `word-colour`
    - Live since 27 December. Socia looks at each photo or clip and picks a colour that goes with it: light tints on dark or busy pictures, and deep brown, green, navy, wine or charcoal on pale ones. It measures the picture on your phone, with no AI. In a carousel every slide gets its own. You can change it with one tap, or let Socia pick again.
+- **Aim for 3 lines on a reel, 4 at most** (Claude builds, build, soon) `three-lines`
+   - You asked for this on 28 December, and it is live since then. Socia makes the letters a little smaller to keep a quote on 3 lines, and uses a 4th only when they would get too small. Of 50 past quotes, 8 or 9 still take 4 lines, down from 17 to 19. If the lines look right on your next reel, tick this.
+- **Show 3 versions of a reel to choose from** (Claude builds, build, soon) `three-versions`
+   - You asked for this on 28 December, and it is live since then. When you pick a clip, Socia shows three versions on your own video: Classic, Modern and Soft. Each has its own letters and its own place for the greeting. You tap one, change the colour if you like, and make the reel. Socia remembers the one you used last. If you like the three, tick this.
