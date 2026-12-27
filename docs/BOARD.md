@@ -5,29 +5,27 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 15:10 UTC. 25 open, 6 done, 0 discarded.
+Copied 2026-12-27 15:29 UTC. 25 open, 6 done, 0 discarded.
 
 ## What comes next, in this order
 
 1. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
    - New name, new bio, three best reels pinned, the link taken out, and the AI label on the last 12 reels. The words to copy are on Plan, under To do. Claude cannot see which ones you have ticked there. If they are all done, tick this.
-2. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
-   - One tap: post now, or at 7:00. Never by itself. It needs one more Instagram permission and a new token from you. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
-3. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
+2. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
    - Now you paste the prompts into Gemini or Grok yourself. A script could make the week's clips every Sunday, but it is paid for by the second of video. You said to decide this later.
-4. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
+3. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
    - One day gets a name, for example Tiny joys Wednesday, so people come back for it. This adds a new writing rule, so it fits better after the simplifying.
-5. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
+4. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
    - A broadcast channel on Instagram, with the invite as the link in your bio.
-6. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
+5. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
    - Socia already has five big pages to comment on each day. The plan also asked for three pages with 30 to 100 thousand followers, and two brands. Add them in Settings.
-7. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
+6. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
    - Who follows the page and what it reaches, on one page, with a short message to send to brands.
-8. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
+7. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
    - Pages of a similar size, with a reminder once a month. On 5 December you said it is not needed now.
-9. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
+8. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
    - We spoke of this on 5 December: your own pages first, other people's later. It touches almost every part of the app, so simplifying comes before it.
-10. **Sign in with Google** (Claude builds, build, later) `google-signin`
+9. **Sign in with Google** (Claude builds, build, later) `google-signin`
    - The email link works today, so this is only a comfort. The button exists but is hidden until Google is set up.
 
 ## Waiting
@@ -71,6 +69,9 @@ Copied 2026-12-27 15:10 UTC. 25 open, 6 done, 0 discarded.
 - **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
    - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. You still add the music in Instagram. Live since 27 December: open a reel in Create or Plan and scroll to Make the reel. It can join several clips. Two letter styles to pick from: Classic and Modern. Bright clips are darkened a little behind the words so they stay easy to read.
    - Waiting for: you to make one real reel with it, then tick it
+- **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
+   - Built on 27 December, not live yet. From a Ready photo or carousel on Plan, Socia puts the words on your photos and posts them now or at 7:00, only when you tap. It is made so that nothing goes up twice. Tested with a pretend Instagram only: the first real post still has to prove it. Before that it needs one more Instagram permission and a new token from you; the steps show on that screen. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
+   - Waiting for: your yes to put it live, then a new token from you
 - **Renew the token that reads other pages** (the owner does, page, soon) `discovery-token`
    - The one made on 20 December runs out around 18 February. Without it, Engage cannot read other pages' posts. The steps are in Socia's To do list.
    - Waiting for: 10 February, the day to renew it

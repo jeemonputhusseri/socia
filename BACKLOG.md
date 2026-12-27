@@ -29,19 +29,27 @@ Why this order: posting through the API most likely reaches the same people as p
 but the API can't use Instagram's music library (only Meta-cleared royalty-free or original sounds).
 Trending audio matters for reels, so reels keep going through Instagram's own scheduler for now.
 
-- Phase A, images and carousels: one tap in Socia ("Post now" or "Post at 7:00"), never automatic.
+- Phase A, images and carousels, built 27 Dec 2026: from a Ready post on Plan, "Make the photo" (or slides) puts the
+  words on the photos (`src/components/PhotoPoster.tsx`, `src/photoWords.ts`), then "Post now" or "Post at 7:00".
+  - Never automatic: only a tap makes a job. `netlify/functions/post.ts` handles a post for now;
+    `post-at-seven.ts` runs 6:55 to 7:15 and sends only what was set. It does not go out if the plan's words or
+    day changed after the tap, or if the post is already on Instagram.
+  - Never twice (`netlify/lib/posting.ts`): it writes down that it is sending before it sends, then only ever
+    retries the same Instagram draft. Without a clear answer it stops and says to look on Instagram.
+  - Jobs are rows named `post:<id>` in `socia.secrets`. The photos wait in a private Storage folder
+    (`socia-posting`, made by the server with the first photo) and are deleted after posting.
   - Needs the Meta permission `instagram_business_content_publish` and a new `IG_TOKEN`.
-  - The image files need a public address while Instagram fetches them: store them briefly in
-    Supabase Storage (free tier) and delete them after posting.
-  - Caption, hashtags and the collab invite (if any) come from the package; the day is marked Posted
-    straight away, with the Instagram link.
+    `/api/health?comments=1` then says `posting: ok`.
+  - The local app and the tests always use a pretend Instagram (`postingPretend.ts`), even with real keys.
+  - Left out: collab invites (not needed now) and alt text.
   - Done when: a Ready image or carousel posts from Socia and shows as Posted on Plan.
 - Meanwhile, reels: Socia's "Before you post" checklist says to schedule them in the Instagram app
   the night before (Create reel, Advanced settings, Schedule), keeping the music library, AI label
   and stickers.
 - Phase B, reels, later: only with royalty-free sounds through Meta's Instagram Audio API, or music
   built into the video by the reel maker (item 1). Trial reels are supported by the API (late 2025).
-- API limits to respect: about 100 API posts per 24 hours; reels up to 90 seconds.
+- API limits to respect: Meta's pages say both 50 and 100 API posts per 24 hours (Socia asks which); JPEG only, 4:5 to 1.91:1,
+  8 MB; reels up to 90 seconds.
 
 ## 3. A named weekly series (added 2026-12-05)
 

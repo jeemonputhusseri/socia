@@ -4,7 +4,7 @@ import type { ReelPackage } from '../contracts';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { splitCover } from '../greetings';
 import { todayIST } from '../dates';
-import { canMakeReels, drawReel, drawWords, fitCards, goTo, loadReelFonts, LOOKS, makeReel, REEL, shadeOf, shares, wordsAt, type Look } from '../reelVideo';
+import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOKS, makeReel, REEL, savedLook, shadeOf, shares, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
   id: number;
@@ -17,16 +17,6 @@ interface Made {
   url: string;
   file: File;
   facts: string;
-}
-
-/** The look picked last, kept on this phone. */
-const LOOK_KEY = 'socia.reelLook';
-function savedLook(): Look {
-  try {
-    return localStorage.getItem(LOOK_KEY) === 'modern' ? 'modern' : 'classic';
-  } catch {
-    return 'classic';
-  }
 }
 
 let nextId = 1;
@@ -227,11 +217,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
                 disabled={busy}
                 onClick={() => {
                   setLook(l);
-                  try {
-                    localStorage.setItem(LOOK_KEY, l);
-                  } catch {
-                    // not kept: the first look is used next time
-                  }
+                  keepLook(l);
                 }}
                 className={`min-h-9 rounded-lg text-[13px] ${look === l ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}
               >

@@ -2,6 +2,7 @@ import { apiFetch } from './api';
 import type { Growth } from './growth';
 import { db, type Post, type PostStats } from './db';
 import { daysBetween } from './dates';
+import { lineKey } from './lineKey';
 import { saveStories } from './stories';
 import { fillScreenText } from './screenText';
 import { saveServerProblems, type Problem } from './problems';
@@ -72,15 +73,7 @@ export function istDateTime(iso: string): { date: string; time: string } {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
 }
 
-/** First line reduced to letters and digits, so emoji, curly quotes and spacing don't break a match. */
-export function lineKey(line: string | null | undefined): string {
-  return (line ?? '')
-    .toLowerCase()
-    .replace(/[‘’]/g, "'")
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-    .slice(0, 40);
-}
+export { lineKey };
 
 const statsOf = (m: IgMediaRow): PostStats => ({
   views: m.views,

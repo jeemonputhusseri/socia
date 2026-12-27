@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import type { CreateResponse } from '../contracts';
+import type { Post } from '../db';
 import { ExternalLink, Music } from 'lucide-react';
 import { stockLinks, type StockKind } from '../stock';
 import { Badge, Card, CardHeader, CopyButton } from '../ui';
@@ -10,6 +11,7 @@ import type { GreetingOption } from '../greetings';
 
 // Loaded when a reel is shown: the video maker is no use anywhere else.
 const ReelMaker = lazy(() => import('./ReelMaker'));
+const PhotoPoster = lazy(() => import('./PhotoPoster'));
 
 /** Is this hook the caption's quote line (a line of its own, anywhere)? */
 const inCaption = (caption: string, line: string) => !!line.trim() && caption.split('\n').some((l) => l.trim() === line.trim());
@@ -41,6 +43,7 @@ export function PackageView({
   onEdit,
   greetings,
   handle,
+  post,
 }: {
   pkg: CreateResponse;
   caption?: string;
@@ -53,8 +56,10 @@ export function PackageView({
   onEdit?: (pkg: CreateResponse) => void;
   /** Scored cover greetings to choose from (Create); without them the chosen one is just shown. */
   greetings?: GreetingOption[];
-  /** The page's name, to make the finished reel here; left out where the post is already up. */
+  /** The page's name, to make the finished reel or pictures here; left out where the post is already up. */
   handle?: string;
+  /** The Ready post on Plan this package belongs to: a photo or carousel can then be posted from here. */
+  post?: Post;
 }) {
   // Edits work on a copy, so the saved package only changes when you save.
   const edit = (change: (draft: any) => void) => {
@@ -155,14 +160,14 @@ export function PackageView({
               <T value={pkg.textOnImage} editing={editing} label="Text on the photo" className="flex-1 text-sm font-semibold" onChange={(v) => edit((d) => (d.textOnImage = v))} />
               {!editing && <CopyButton text={pkg.textOnImage} label="Copy text" />}
             </div>
-            <span className="text-xs text-muted">Text on the photo · you add it · {pkg.placement}</span>
+            <span className="text-xs text-muted">Text on the photo · {handle !== undefined ? 'Make the photo, below, puts it on' : 'you add it'} · {pkg.placement}</span>
           </div>
         </Card>
       )}
 
       {pkg.kind === 'carousel' && (
         <Card>
-          <CardHeader title={`Slides · ${pkg.slides.length} at 4:5 · you add the text`} />
+          <CardHeader title={`Slides · ${pkg.slides.length} at 4:5${handle !== undefined ? '' : ' · you add the text'}`} />
           <ol className="m-0 p-0 list-none flex flex-col gap-3">
             {pkg.slides.map((s, i) => (
               <li key={s.n} className="rounded-xl border border-line p-3 flex flex-col gap-1.5">
@@ -179,7 +184,7 @@ export function PackageView({
               </li>
             ))}
           </ol>
-          <p className="m-0 text-xs text-muted">Slide 1 is the cover. Keep the photos in one light and palette so it reads as one piece.</p>
+          <p className="m-0 text-xs text-muted">{handle !== undefined ? 'Make the slides, below, puts the text on your photos. ' : ''}Slide 1 is the cover. Keep the photos in one light and palette so it reads as one piece.</p>
         </Card>
       )}
 
@@ -242,6 +247,12 @@ export function PackageView({
       {pkg.kind === 'reel' && handle !== undefined && (
         <Suspense fallback={null}>
           <ReelMaker pkg={pkg} caption={caption} handle={handle} />
+        </Suspense>
+      )}
+
+      {(pkg.kind === 'image' || pkg.kind === 'carousel') && handle !== undefined && (
+        <Suspense fallback={null}>
+          <PhotoPoster pkg={pkg} caption={caption} handle={handle} post={post} />
         </Suspense>
       )}
 

@@ -19,6 +19,8 @@ import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
 import { checkInstagram, lastChecked, savedTokenWarning, syncStats } from '../stats';
 import { useStoryDays } from '../stories';
+import { isSet } from '../postJob';
+import { loadJobs, useJobs } from '../posting';
 import { canCallServer } from '../api';
 import { loadThumbs } from '../thumbs';
 import { usePullToRefresh } from '../usePullToRefresh';
@@ -46,6 +48,11 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
   const todayPlan = week.find((d) => d.date === today);
   // Pull down: fresh comments, and a real check of Instagram (new posts, stories, numbers).
   const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), checkInstagram().catch(() => syncStats().catch(() => {})), loadThumbs(true)]));
+
+  // Which posts are set to go out at 7:00.
+  useEffect(() => {
+    if (canCallServer()) void loadJobs().catch(() => {});
+  }, []);
 
   // Once today's post or story time has passed and Instagram hasn't shown it yet, Socia checks
   // Instagram by itself (at most every 10 minutes). Nothing is ticked by hand.
@@ -88,7 +95,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
             )}
           </>
         ) : open.pkg ? (
-          <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} />
+          <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} post={open.status === 'ready' ? open : undefined} />
         ) : (
           <Card>
             <p className="m-0 text-sm text-ink-soft">{lineOf(open) ?? 'No package saved for this post.'}</p>
@@ -319,6 +326,7 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
   const waiting = comments?.totals.waiting ?? 0;
   const repliesKnown = !!comments?.ok;
   const repliesDone = repliesKnown && waiting === 0;
+  const job = useJobs().find((j) => j.id === day.post?.id);
   const allDone = (!slot || (postDone && storyDone)) && repliesDone;
 
   const tier: StoryTier = day.post?.storyTier ?? (slot?.sticker ? 'normal' : 'minimum');
@@ -342,7 +350,9 @@ function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCrea
               isDraft(day.post)
                 ? 'Draft to review'
                 : status === 'ready'
-                  ? 'Ready · ticks itself once it is on Instagram'
+                  ? isSet(job)
+                    ? 'Goes out by itself at 7:00'
+                    : 'Ready · ticks itself once it is on Instagram'
                   : postDone
                     ? 'On Instagram'
                     : handMarked
@@ -489,6 +499,7 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
 function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; onDetails: () => void }) {
   const { status, past, missed, unseen } = dayState(day);
   const storyDone = !!useStoryDays().find((d) => d.date === day.date)?.frames.length;
+  const set = isSet(useJobs().find((j) => j.id === day.post?.id));
   const time = day.post?.time ?? day.slot?.time;
   const theme = day.post?.theme ?? day.slot?.theme;
   if (!day.slot && (!day.post || status === 'empty')) {
@@ -516,7 +527,7 @@ function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; i
           <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{lineOf(day.post) ?? theme}</div>
           <div className="text-[11px] text-muted truncate">
             {isToday ? 'Today · ' : ''}
-            {time} · {format === 'reel' && day.post?.remakeOf ? 'Reel · remake' : (FORMAT[format]?.label ?? format)}
+            {set ? 'Goes out at 7:00' : time} · {format === 'reel' && day.post?.remakeOf ? 'Reel · remake' : (FORMAT[format]?.label ?? format)}
             {day.slot ? (storyDone ? ' · story ✓' : '') : ' · extra'}
           </div>
         </div>

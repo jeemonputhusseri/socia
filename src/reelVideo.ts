@@ -128,6 +128,23 @@ export const LOOKS = {
 } as const;
 export type Look = keyof typeof LOOKS;
 
+/** The look picked last, kept on this phone. */
+const LOOK_KEY = 'socia.reelLook';
+export function savedLook(): Look {
+  try {
+    return localStorage.getItem(LOOK_KEY) === 'modern' ? 'modern' : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+export function keepLook(look: Look) {
+  try {
+    localStorage.setItem(LOOK_KEY, look);
+  } catch {
+    // not kept: the first look is used next time
+  }
+}
+
 const FONT_SHEET =
   'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@500&family=Merriweather:wght@700&family=Poppins:wght@600&display=swap';
 let fonts: Promise<void> | undefined;
@@ -149,6 +166,14 @@ export function loadReelFonts(): Promise<void> {
   return fonts;
 }
 
+/** Writes a line twice: a wide soft shadow, then a tight dark one for a firm edge. */
+export function putWords(c: CanvasRenderingContext2D, text: string, x: number, y: number) {
+  Object.assign(c, { shadowColor: 'rgba(0,0,0,.4)', shadowBlur: 40, shadowOffsetY: 4 });
+  c.fillText(text, x, y, 880);
+  Object.assign(c, { shadowColor: 'rgba(0,0,0,.6)', shadowBlur: 10, shadowOffsetY: 2 });
+  c.fillText(text, x, y, 880);
+}
+
 /**
  * White, centred words in the upper third, clear of what Instagram puts on top (its first 14% and its right
  * side) and inside the profile grid's 3:4 crop. Gives back where the words end.
@@ -159,13 +184,7 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
   canvas.height = H;
   const c = canvas.getContext('2d')!;
   Object.assign(c, { textAlign: 'center', fillStyle: '#fff' });
-  /** Twice: a wide soft shadow, then a tight dark one for a firm edge. */
-  const put = (text: string, y: number) => {
-    Object.assign(c, { shadowColor: 'rgba(0,0,0,.4)', shadowBlur: 40, shadowOffsetY: 4 });
-    c.fillText(text, W / 2, y, 880);
-    Object.assign(c, { shadowColor: 'rgba(0,0,0,.6)', shadowBlur: 10, shadowOffsetY: 2 });
-    c.fillText(text, W / 2, y, 880);
-  };
+  const put = (text: string, y: number) => putWords(c, text, W / 2, y);
   const { font, size: largest } = LOOKS[look];
   let size = largest + 4;
   let lines: string[];
@@ -190,7 +209,7 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
 }
 
 /** The darkening is a warm brown, not black: black turns a pale morning grey. Its lightness is 18 of 255. */
-const SHADE = [32, 15, 6];
+export const SHADE = [32, 15, 6];
 const SHADE_GREY = 18 / 255;
 
 /**

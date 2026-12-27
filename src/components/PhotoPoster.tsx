@@ -1,0 +1,445 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, ExternalLink, ImagePlus, LoaderCircle, Send } from 'lucide-react';
+import type { CarouselPackage, ImagePackage } from '../contracts';
+import type { Post } from '../db';
+import { shortLabel, todayIST } from '../dates';
+import { drawPhoto, PHOTO, toJpeg, type PhotoText, type Place } from '../photoWords';
+import { canWait, captionProblem, isSet, planKey, type PostJob } from '../postJob';
+import { cancelPost, finishPost, loadPosting, sendPhoto, setPost, useJobs, type Posting } from '../posting';
+import { keepLook, loadReelFonts, LOOKS, savedLook, type Look } from '../reelVideo';
+import { toast } from '../toast';
+import { Button, Card, CardHeader, CopyButton } from '../ui';
+
+interface Photo {
+  url: string;
+  img: HTMLImageElement;
+  move: number;
+}
+
+/** Opens a picked photo, the right way up. */
+async function openPhoto(file: File): Promise<Photo> {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.src = url;
+  try {
+    await img.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error('This phone cannot open that photo.');
+  }
+  return { url, img, move: 0.5 };
+}
+/** How much of a photo is cut to fit 4:5; a sliver is not worth a slider. */
+const cut = ({ img }: Photo) => Math.abs(img.naturalWidth / img.naturalHeight / (PHOTO.width / PHOTO.height) - 1) > 0.03;
+
+const PLACES: Record<Place, string> = { top: 'Top', middle: 'Middle', bottom: 'Bottom' };
+
+function Choice<K extends string>({ label, options, value, disabled, onPick }: { label: string; options: Record<K, string>; value: K | null; disabled?: boolean; onPick: (k: K) => void }) {
+  const keys = Object.keys(options) as K[];
+  return (
+    <div role="group" aria-label={label} className="grid gap-1 rounded-xl border border-line bg-ground p-1" style={{ gridTemplateColumns: `repeat(${keys.length}, 1fr)` }}>
+      {keys.map((k) => (
+        <button key={k} type="button" aria-pressed={value === k} disabled={disabled} onClick={() => onPick(k)} className={`min-h-9 rounded-lg text-[13px] ${value === k ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}>
+          {options[k]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One picture with its words, drawn again whenever something about it changes. */
+function Picture({ photo, text, label }: { photo: Photo; text: PhotoText; label: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let old = false;
+    void loadReelFonts().then(() => {
+      if (!old && canvas.current) drawPhoto(canvas.current, photo.img, { width: photo.img.naturalWidth, height: photo.img.naturalHeight }, photo.move, text);
+    });
+    return () => {
+      old = true;
+    };
+  }, [photo, text]);
+  return <canvas ref={canvas} width={PHOTO.width} height={PHOTO.height} role="img" aria-label={label} className="w-full aspect-[4/5] rounded-xl bg-raised" />;
+}
+
+/**
+ * The finished photo or slides, made on the phone: pick the photos and the package's words go on them. From
+ * a Ready post on Plan they can then go straight to Instagram, now or at 7:00, only when you tap.
+ */
+export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: ImagePackage | CarouselPackage; caption?: string; handle: string; post?: Post }) {
+  const words = useMemo(() => (pkg.kind === 'image' ? [pkg.textOnImage] : pkg.slides.map((s) => s.text)), [pkg]);
+  const [photos, setPhotos] = useState<Record<number, Photo>>({});
+  const [look, setLook] = useState<Look>(savedLook);
+  const [place, setPlace] = useState<Place>('top');
+  const [plain, setPlain] = useState(false); // the photos already have their words
+  const [message, setMessage] = useState('');
+  const urls = useRef(new Set<string>());
+  const many = words.length > 1;
+  const texts = useMemo(
+    () => words.map((w): PhotoText => ({ words: plain ? '' : w, handle: handle ? `@${handle}` : '', look, place })),
+    [words, plain, handle, look, place],
+  );
+  const missing = words.map((_, i) => i).filter((i) => !photos[i]);
+
+  useEffect(
+    () => () => {
+      urls.current.forEach((u) => URL.revokeObjectURL(u));
+      urls.current.clear();
+    },
+    [],
+  );
+
+  /** The first photo goes on slide `at`; more picked together fill the empty ones after it. */
+  async function add(at: number, files: File[]) {
+    setMessage('');
+    const spots = [at, ...missing.filter((i) => i !== at).sort((a, b) => Number(a < at) - Number(b < at) || a - b)];
+    for (const [n, file] of files.slice(0, spots.length).entries()) {
+      try {
+        const photo = await openPhoto(file);
+        urls.current.add(photo.url);
+        setPhotos((all) => ({ ...all, [spots[n]]: photo }));
+      } catch (e) {
+        setMessage((e as Error).message);
+      }
+    }
+    if (files.length > spots.length) setMessage(`Only ${spots.length} of the ${files.length} photos fit.`);
+  }
+
+  /** The pictures as they will be posted. */
+  async function finished(): Promise<Blob[]> {
+    await loadReelFonts();
+    const out: Blob[] = [];
+    for (const [i, text] of texts.entries()) {
+      const { img, move } = photos[i];
+      const canvas = document.createElement('canvas');
+      drawPhoto(canvas, img, { width: img.naturalWidth, height: img.naturalHeight }, move, text);
+      out.push(await toJpeg(canvas));
+    }
+    return out;
+  }
+
+  async function keepPictures(share: boolean) {
+    setMessage('');
+    try {
+      const files = (await finished()).map((b, i) => new File([b], `${many ? `slide-${i + 1}` : 'photo'}-${post?.date ?? todayIST()}.jpg`, { type: 'image/jpeg' }));
+      if (share && navigator.canShare?.({ files })) return await navigator.share({ files });
+      for (const f of files) {
+        const url = URL.createObjectURL(f);
+        Object.assign(document.createElement('a'), { href: url, download: f.name }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        await new Promise((r) => setTimeout(r, 250)); // one at a time, or a browser drops some
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setMessage((e as Error).message);
+    }
+  }
+
+  const picker = (i: number) => (
+    <label className="relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium cursor-pointer border border-line-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+      <ImagePlus size={16} aria-hidden="true" />
+      {photos[i] ? 'Change photo' : many && missing.length > 1 ? 'Pick photos' : 'Pick a photo'}
+      <input
+        type="file"
+        accept="image/*"
+        multiple={many && !photos[i]}
+        aria-label={many ? `Photo for slide ${i + 1}` : 'Photo'}
+        className="absolute opacity-0 w-px h-px"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = ''; // the same photo can be picked again
+          void add(i, files);
+        }}
+      />
+    </label>
+  );
+
+  return (
+    <Card>
+      <CardHeader title={many ? 'Make the slides' : 'Make the photo'} right={many ? <span className="text-xs text-muted">{words.length - missing.length} of {words.length}</span> : undefined} />
+      <p className="m-0 text-xs text-muted">
+        Pick your {many ? 'photos, in order, and Socia puts the words on them' : 'photo and Socia puts the words on it'}.{many ? ' Swipe sideways to see every slide.' : ''}
+      </p>
+
+      <ol className={`m-0 p-0 list-none flex gap-3 ${many ? 'overflow-x-auto snap-x -mx-4 px-4 pb-2' : 'justify-center'}`}>
+        {words.map((w, i) => {
+          const photo = photos[i];
+          return (
+            <li key={i} className="w-[240px] shrink-0 snap-center flex flex-col gap-2">
+              {photo ? (
+                <Picture photo={photo} text={texts[i]} label={`${many ? `Slide ${i + 1}` : 'Your photo'}: ${w}`} />
+              ) : (
+                <div className="aspect-[4/5] rounded-xl border border-dashed border-line-strong bg-raised p-4 flex flex-col items-center justify-center gap-1 text-center text-xs text-muted">
+                  {many && <span className="font-semibold">Slide {i + 1}</span>}
+                  <span>{w}</span>
+                </div>
+              )}
+              {photo && cut(photo) && (
+                <label className="flex items-center gap-2 text-xs text-muted">
+                  Move
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    value={photo.move}
+                    onChange={(e) => setPhotos((all) => ({ ...all, [i]: { ...photo, move: Number(e.target.value) } }))}
+                    className="flex-1 min-w-0 accent-accent"
+                  />
+                </label>
+              )}
+              {picker(i)}
+            </li>
+          );
+        })}
+      </ol>
+
+      {missing.length < words.length && (
+        <>
+          {!plain && (
+            <>
+              <Choice
+                label="Letters"
+                options={{ classic: LOOKS.classic.label, modern: LOOKS.modern.label }}
+                value={look}
+                onPick={(l) => {
+                  setLook(l);
+                  keepLook(l);
+                }}
+              />
+              <Choice label="Where the words go" options={PLACES} value={place} onPick={setPlace} />
+            </>
+          )}
+          <label className="flex items-center gap-2 text-[13px] min-h-8">
+            <input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} />
+            {many ? 'My photos already have the words' : 'My photo already has the words'}
+          </label>
+        </>
+      )}
+      <p role="status" className={`m-0 text-sm text-bad ${message ? '' : 'hidden'}`}>
+        {message}
+      </p>
+
+      {!missing.length && (
+        <div className="flex gap-2">
+          {'canShare' in navigator && (
+            <Button className="flex-1" onClick={() => void keepPictures(true)}>
+              <Send size={16} aria-hidden="true" />
+              Share
+            </Button>
+          )}
+          <Button className="flex-1" onClick={() => void keepPictures(false)}>
+            <Download size={16} aria-hidden="true" />
+            Save
+          </Button>
+        </div>
+      )}
+
+      {post && caption !== undefined ? (
+        <PostIt kind={pkg.kind} post={{ ...post, caption, pkg }} handle={handle} pictures={missing.length ? null : finished} left={missing.length} />
+      ) : (
+        !missing.length && <p className="m-0 text-xs text-muted">Save this post to Plan as Ready, then open it there to post it from Socia.</p>
+      )}
+    </Card>
+  );
+}
+
+const STEP: Partial<Record<PostJob['state'], string>> = { waiting: 'Handing it to Instagram…', preparing: 'Instagram is reading the pictures…', prepared: 'Posting…', publishing: 'Making sure it went out…' };
+
+/** The last step: to Instagram, now or at 7:00. */
+function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carousel'; post: Post; handle: string; pictures: (() => Promise<Blob[]>) | null; left: number }) {
+  const [info, setInfo] = useState<Posting | null>(null);
+  const [problem, setProblem] = useState('');
+  const [ai, setAi] = useState<'ai' | 'real' | null>(null);
+  const [busy, setBusy] = useState('');
+  const [sure, setSure] = useState(false); // "Post now" asks once more: it cannot be taken back
+  const job = useJobs().find((j) => j.id === post.id);
+  const what = kind === 'image' ? 'photo' : 'carousel';
+  const day = shortLabel(post.date);
+  const alive = useRef(true);
+
+  const load = () => {
+    setProblem('');
+    loadPosting().then(setInfo, (e: Error) => setProblem(e.message));
+  };
+  useEffect(() => {
+    alive.current = true;
+    load();
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  async function run(step: string, act: () => Promise<unknown>) {
+    setProblem('');
+    setSure(false);
+    setBusy(step);
+    try {
+      await act();
+    } catch (e) {
+      if (alive.current) setProblem((e as Error).message);
+    } finally {
+      if (alive.current) setBusy('');
+    }
+  }
+  const finish = async () => {
+    const end = await finishPost(post.id);
+    if (end.state === 'done') toast('It is on Instagram');
+  };
+  /** Pictures already at the server (`kept`) are used again as they are. */
+  const start = (seven: boolean, kept?: PostJob) =>
+    run(kept ? 'Handing it to Instagram…' : 'Sending the pictures…', async () => {
+      let photos = kept?.photos;
+      if (!photos) {
+        photos = [];
+        for (const b of await pictures!()) photos.push(await sendPhoto(b));
+      }
+      await setPost({ id: post.id, kind, date: post.date, caption: kept?.caption ?? post.caption!, ai: kept ? kept.ai : ai === 'ai', photos, key: kept?.key ?? planKey(post), seven });
+      if (seven) toast(`Set for ${day}, 7:00`);
+      else {
+        setBusy('Handing it to Instagram…');
+        await finish();
+      }
+    });
+
+  const changed = job && job.state !== 'done' && planKey(post) !== job.key;
+  const wrong = captionProblem(post.caption ?? '');
+  const box = (tone: string, children: React.ReactNode) => <div className={`flex flex-col gap-2 rounded-xl border p-3 text-sm ${tone}`}>{children}</div>;
+  const note = problem && (
+    <p role="alert" className="m-0 text-sm text-bad">
+      {problem}
+    </p>
+  );
+  const nowButtons = (go: () => void, disabled = false) =>
+    sure ? (
+      <div className="flex flex-col gap-2 rounded-xl border border-warn-line bg-warn-ground p-3">
+        <p className="m-0 text-sm">This puts the {what} on {handle ? `@${handle}` : 'your page'} at once.{post.date !== todayIST() ? ` It is planned for ${day}.` : ''}</p>
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={() => setSure(false)}>
+            Not yet
+          </Button>
+          <Button variant="primary" className="flex-1" onClick={go}>
+            Yes, post it
+          </Button>
+        </div>
+      </div>
+    ) : (
+      <Button disabled={disabled} onClick={() => setSure(true)}>
+        Post now
+      </Button>
+    );
+
+  if (busy)
+    return box(
+      'border-info-line bg-info-ground',
+      <div role="status" className="flex items-center gap-2">
+        <LoaderCircle size={16} className="animate-spin shrink-0" aria-hidden="true" />
+        {(job && !isSet(job) && STEP[job.state]) || busy}
+      </div>,
+    );
+
+  if (job?.state === 'done')
+    return box(
+      'border-good-line bg-good-ground',
+      <>
+        <strong>It is on Instagram</strong>
+        {job.permalink && (
+          <a href={job.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 min-h-9 font-medium text-accent">
+            See the post <ExternalLink size={13} aria-hidden="true" />
+          </a>
+        )}
+        <span className="text-xs text-muted">Now reshare it to your story.</span>
+      </>,
+    );
+
+  if (job && isSet(job))
+    return box(
+      changed ? 'border-warn-line bg-warn-ground' : 'border-good-line bg-good-ground',
+      <>
+        <strong>Set for {day}, 7:00</strong>
+        <span className="text-xs text-ink-soft">
+          {changed
+            ? 'You changed the words after setting it, so it will not go out like this. Stop it, then set it again.'
+            : 'Socia posts it at 7:00, and tells you if you have notifications on. Your phone can be off.'}
+        </span>
+        {note}
+        <Button onClick={() => void run('Stopping it…', () => cancelPost(post.id))}>Stop it</Button>
+        {!changed && nowButtons(() => void start(false, job))}
+      </>,
+    );
+
+  // Left part of the way: the screen was closed, or the connection went.
+  if (job && ['waiting', 'preparing', 'prepared', 'publishing'].includes(job.state))
+    return box(
+      'border-warn-line bg-warn-ground',
+      <>
+        <strong>This {what} is only part of the way</strong>
+        {note}
+        <Button variant="primary" onClick={() => void run('Carrying on…', finish)}>
+          Finish posting it
+        </Button>
+        {job.state !== 'publishing' && <Button onClick={() => void run('Stopping it…', () => cancelPost(post.id))}>Stop it</Button>}
+      </>,
+    );
+
+  if (!info) return problem ? box('border-line', <>{note}<Button onClick={load}>Try again</Button></>) : <p className="m-0 text-xs text-muted">Checking if Socia may post…</p>;
+
+  if (!info.allowed)
+    return box(
+      'border-info-line bg-info-ground',
+      info.problem === 'needs-permission' ? (
+        <>
+          <strong>To post from here, Socia needs one more permission</strong>
+          <ol className="m-0 pl-5 flex flex-col gap-1 text-[13px]">
+            <li>
+              In your Meta developer app, open Instagram, then API setup with Instagram login, and add <strong>instagram_business_content_publish</strong>.
+            </li>
+            <li>Tap Generate token next to your page, with every permission ticked.</li>
+            <li>Paste it in Netlify over IG_TOKEN and redeploy. Then come back here.</li>
+          </ol>
+          <span className="text-xs text-muted">Until then, save or share the {what === 'photo' ? 'photo' : 'slides'} and post by hand.</span>
+          {post.caption && <CopyButton text={post.caption} label="Copy caption" />}
+          <Button onClick={load}>Check again</Button>
+        </>
+      ) : (
+        <>
+          <span>{info.problem}</span>
+          <Button onClick={load}>Try again</Button>
+        </>
+      ),
+    );
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-3">
+      <h3 className="m-0 text-sm font-semibold">Post it from Socia</h3>
+      {(job?.state === 'failed' || job?.state === 'unsure') &&
+        box(
+          'border-warn-line bg-warn-ground',
+          <>
+            <strong>{job.state === 'failed' ? 'It did not go out' : 'It may be on Instagram already'}</strong>
+            <span className="text-xs">{job.error}{job.state === 'unsure' ? ' Look on Instagram before you post it again.' : ''}</span>
+            {job.state === 'failed' && !changed && !pictures && nowButtons(() => void start(false, job))}
+          </>,
+        )}
+      {left > 0 ? (
+        <p className="m-0 text-xs text-muted">{kind === 'image' ? 'Pick the photo first.' : `${left} ${left > 1 ? 'slides need' : 'slide needs'} a photo first.`}</p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px]">How was the {kind === 'image' ? 'photo' : 'set of photos'} made?</span>
+            <Choice label="How it was made" options={{ ai: 'With AI', real: 'Real photo' }} value={ai} onPick={setAi} />
+            <span className="text-xs text-muted">{ai === 'ai' ? 'Instagram’s AI label goes on it.' : ai === 'real' ? 'No AI label.' : 'Pick one to go on. With AI, Socia adds Instagram’s label.'}</span>
+          </div>
+          {wrong && <p className="m-0 text-sm text-bad">{wrong}</p>}
+          {canWait(post.date) && (
+            <Button variant="primary" disabled={!ai || !!wrong} onClick={() => void start(true)}>
+              Post at 7:00 · {day}
+            </Button>
+          )}
+          {nowButtons(() => void start(false), !ai || !!wrong)}
+          <p className="m-0 text-xs text-muted">Goes out with the caption above and no music. Socia only posts when you tap here.</p>
+        </>
+      )}
+      {note}
+    </div>
+  );
+}

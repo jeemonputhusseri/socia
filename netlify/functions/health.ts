@@ -5,6 +5,7 @@ import { claudeJson, claudeModel, claudeReason } from '../lib/ai';
 import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
 import { loadComments, loadSkips, waitingFrom } from '../lib/comments';
+import { realInsta } from '../lib/postingReal';
 
 /** Can the token read comments? Tries the newest post; reports only ok / the fix, never the comments. */
 async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Promise<string> {
@@ -121,6 +122,11 @@ export default async (req?: Request): Promise<Response> => {
       }
       if (token.data && deepComments) {
         out.comments = await commentAccess(db);
+        // May Socia post photos and carousels? Only asks how many are left today; posts nothing.
+        out.posting = await realInsta(db)
+          .then((ig) => ig.quota())
+          .then((q) => `ok · ${q.used} of ${q.total} used in the last 24 hours`)
+          .catch((e: Error) => (isPermissionError(e.message) ? 'needs instagram_business_content_publish on the token' : `error · ${e.message.slice(0, 160)}`));
         const { data: errs } = await db.from('secrets').select('value').eq('name', 'state:draft_errors').maybeSingle();
         out.draftErrors = errs?.value ? (JSON.parse(errs.value) as { at: string; error: string }[]).slice(-3).map((x) => `${x.at.slice(5, 16)} ${x.error}`).join(' | ') : 'none logged';
       }
@@ -129,7 +135,7 @@ export default async (req?: Request): Promise<Response> => {
   if (cached) {
     Object.assign(out, cached.fields, { deepChecks: `saved ${Math.round((Date.now() - Date.parse(cached.at)) / 60_000)} min ago (they run at most every 10 min)` });
   } else if (cacheDb && (probe || deepComments)) {
-    const fields = Object.fromEntries(['claudeModel', 'geminiModel', 'comments', 'draftErrors', 'readingPages'].filter((k) => out[k]).map((k) => [k, out[k]]));
+    const fields = Object.fromEntries(['claudeModel', 'geminiModel', 'comments', 'posting', 'draftErrors', 'readingPages'].filter((k) => out[k]).map((k) => [k, out[k]]));
     await cacheDb.from('secrets').upsert({ name: 'state:health_deep', value: JSON.stringify({ at: new Date().toISOString(), fields }), expires_at: null, updated_at: new Date().toISOString() });
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
