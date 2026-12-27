@@ -244,10 +244,40 @@ export async function checkInstagram(): Promise<void> {
   await syncStats();
 }
 
+const TOKEN_KEY = 'socia.igToken';
+const DAY = 86_400_000;
+/**
+ * Pure: a warning only when the server's own renewal isn't working. It renews 40 days before the end and
+ * tries again at every pull, so under 14 days left means it keeps failing. A pasted token whose end
+ * isn't known yet is counted as Instagram's usual 60 days.
+ */
+export function tokenWarning(token: StatsResponse['token'], now = Date.now()): string | null {
+  if (!token) return null;
+  const end = token.expiresAt ? Date.parse(token.expiresAt) : Date.parse(token.renewedAt) + 60 * DAY;
+  const left = Math.floor((end - now) / DAY);
+  if (!(left < 14)) return null;
+  const how = 'Make a new one in your Meta developer app, paste it in Netlify as IG_TOKEN and redeploy.';
+  if (left < 0) return `The Instagram token has run out. New numbers and comments have stopped. ${how}`;
+  return `The Instagram token runs out ${left === 0 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`}. The server could not renew it by itself. ${how}`;
+}
+/** The warning from the last numbers this device fetched. */
+export function savedTokenWarning(): string | null {
+  try {
+    return tokenWarning(JSON.parse(localStorage.getItem(TOKEN_KEY) ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+
 /** Fetches what the server has stored and merges it into the device's posts. */
 export async function syncStats(): Promise<StatsResponse> {
   const stats = await fetchStats();
   saveServerProblems(stats.problems);
+  try {
+    localStorage.setItem(TOKEN_KEY, JSON.stringify(stats.token)); // only its dates; the token never leaves the server
+  } catch {
+    /* no warning on this device, then */
+  }
   // Stories come apart from posts; from an older server, pick them out of media.
   const storyRows = stats.stories ?? stats.media.filter((m) => m.product_type === 'STORY');
   saveStories(storyRows);

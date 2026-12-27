@@ -91,16 +91,11 @@ export const STUDY_TODOS: Todo[] = [
       'The token made on 20 Dec runs out around 18 Feb. In Graph API Explorer, Get User Access Token with instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement and business_management, then tap ⓘ, Open in Access Token Tool, Extend Access Token. Paste it over IG_DISCOVERY_TOKEN in Netlify and redeploy. Check /api/health?comments=1 says readingPages ok.',
     due: '2027-02-10',
   },
-  {
-    id: 'house-token',
-    text: 'Refresh the Instagram token',
-    detail: 'It runs out around 25 Jan. Without it, the pulls and comments stop.',
-    due: '2027-01-20',
-  },
 ];
 
-/** Seeded jobs no longer needed: Google billing went with the move to Claude (19 Dec 2026), and the old passcode is gone (27 Dec). */
-export const RETIRED_TODOS = ['house-billing', 'house-passcode'];
+/** Seeded jobs no longer needed: Google billing went with the move to Claude (19 Dec 2026), the old passcode is gone, and the
+ *  server renews the Instagram token itself, with a warning on Plan if that fails (27 Dec). */
+export const RETIRED_TODOS = ['house-billing', 'house-passcode', 'house-token'];
 
 /** Pure: adds seeded jobs this list doesn't have yet (by id), keeping everything already there,
  *  puts away retired ones not yet done, and gives open seeded jobs their current wording. */

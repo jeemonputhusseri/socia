@@ -26,6 +26,10 @@ describe('to do list', () => {
     expect(done.find((t) => t.id === 'house-billing')?.deletedAt).toBeUndefined();
   });
 
+  it('puts away the token job, which the server does itself', () => {
+    expect(openTodos(withTodos([{ id: 'house-token', text: 'Refresh the Instagram token', due: '2027-01-20' }])).some((t) => t.id === 'house-token')).toBe(false);
+  });
+
   it('lists open jobs soonest first, undated last, and leaves out done and removed ones', () => {
     const list = [
       { id: 'a', text: 'no date' },

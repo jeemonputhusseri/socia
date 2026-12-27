@@ -17,7 +17,7 @@ import { PostLook } from '../components/PostLook';
 import { toast } from '../toast';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
-import { checkInstagram, lastChecked, syncStats } from '../stats';
+import { checkInstagram, lastChecked, savedTokenWarning, syncStats } from '../stats';
 import { useStoryDays } from '../stories';
 import { canCallServer } from '../api';
 import { loadThumbs } from '../thumbs';
@@ -40,9 +40,10 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
   const [sheet, setSheet] = useState<string | null>(null); // the day whose sheet is open
   const live = posts.filter((p) => !p.deleted_at);
   const week = useMemo(() => buildWeek(monday, settings, live), [monday, settings, live]);
-  const warnings = weekWarnings(week, live);
-  const todayPlan = week.find((d) => d.date === today);
   const isThisWeek = monday === mondayOf(today);
+  const tokenLine = isThisWeek ? savedTokenWarning() : null;
+  const warnings = [...(tokenLine ? [tokenLine] : []), ...weekWarnings(week, live)];
+  const todayPlan = week.find((d) => d.date === today);
   // Pull down: fresh comments, and a real check of Instagram (new posts, stories, numbers).
   const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), checkInstagram().catch(() => syncStats().catch(() => {})), loadThumbs(true)]));
 

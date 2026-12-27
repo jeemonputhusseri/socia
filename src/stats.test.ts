@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compact, istDateTime, lineKey, reconcile, usualViews, type IgMediaRow } from './stats';
+import { compact, istDateTime, lineKey, reconcile, usualViews, type IgMediaRow, tokenWarning } from './stats';
 import type { Post } from './db';
 
 function post(p: Partial<Post> & Pick<Post, 'id' | 'date'>): Post {
@@ -116,5 +116,21 @@ describe('usualViews', () => {
 describe('compact', () => {
   it('shortens big numbers', () => {
     expect([compact(950), compact(1250), compact(12_400), compact(2_000_000), compact(null)]).toEqual(['950', '1.3K', '12K', '2M', '–']);
+  });
+});
+
+describe('the Instagram token warning', () => {
+  const now = Date.parse('2026-12-27T00:00:00Z');
+  const t = (renewedAt: string, expiresAt: string | null) => tokenWarning({ renewedAt, expiresAt }, now);
+  it('says nothing while the server renews it', () => {
+    expect(tokenWarning(null, now)).toBeNull();
+    expect(t('2026-12-18T00:30:00Z', '2027-02-16T00:30:00Z')).toBeNull();
+    expect(t('2026-11-28T00:30:00Z', null)).toBeNull();
+    expect(t('2026-11-12T00:30:00Z', '2027-01-11T00:30:00Z')).toBeNull();
+  });
+  it('warns when renewing keeps failing, and when it has run out', () => {
+    expect(t('2026-11-07T00:30:00Z', '2027-01-06T00:30:00Z')).toMatch(/runs out in 10 days\. The server could not renew/);
+    expect(t('2026-10-28T12:00:00Z', null)).toMatch(/runs out today/);
+    expect(t('2026-10-01T00:00:00Z', null)).toMatch(/has run out/);
   });
 });

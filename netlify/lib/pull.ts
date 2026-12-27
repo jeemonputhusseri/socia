@@ -140,8 +140,9 @@ export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number
         token = fresh.token;
         ig = await Ig.connect(token);
         result.tokenRefreshed = true;
-      } catch {
-        /* keep using the current token; the next pull tries again */
+      } catch (e) {
+        // Keep using the current token; the next pull tries again. Settings > Recent problems shows why.
+        await logProblem('Renewing the Instagram token', (e as Error).message);
       }
     }
 

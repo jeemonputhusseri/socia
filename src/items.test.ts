@@ -188,6 +188,6 @@ describe('the rules underneath', () => {
     const { ideas, todos } = listsFrom(legacyItems({ ideas: [idea('x', undefined, { createdAt: '2026-12-01T00:00:00Z' }), idea('y', undefined, { createdAt: '2026-12-02T00:00:00Z' })], todos: old.todos }));
     expect(ideas.map((i) => i.id)).toEqual(['y', 'x']);
     expect(todos.slice(0, 2).map((t) => t.id)).toEqual(['own-1', 'own-2']);
-    expect(todos.some((t) => t.id === 'house-token')).toBe(true);
+    expect(todos.some((t) => t.id === 'house-discovery')).toBe(true);
   });
 });

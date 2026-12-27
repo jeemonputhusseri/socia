@@ -5,45 +5,39 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 13:38 UTC. 28 open, 3 done, 0 discarded.
+Copied 2026-12-27 13:41 UTC. 26 open, 5 done, 0 discarded.
 
 ## What comes next, in this order
 
-1. **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
+1. **Bring the strategy notes up to date** (Claude builds, page, later, TAKE IT NEXT) `strategy-notes`
+   - They do not have the new story sizes or the Thursday post yet.
+2. **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
    - About a dozen choices change by date on every post: light, scene, everyday detail, hook shape, who it is for and more. Look at the numbers first, keep what helps, and make the instructions to the AI shorter.
-2. **Shall we stop adding writing rules for a few weeks?** (the owner decides, decide, now, TAKE IT NEXT) `q-pause-rules`
-   - Claude suggests yes. Each new rule brings more code, more checks and one more thing to look after. Any test we still run gets an end date, and is removed when it ends.
 3. **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
    - Name the cards and buttons you use most days, and the ones you never touch. Your answer decides what goes in the next tasks. Write it in the note here.
-4. **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
-   - Socia's own list tells you to refresh the token by 20 January. The server already renews it by itself, so the job may be needless. Check, then remove it or explain it better.
-5. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
+4. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
    - New name, new bio, three best reels pinned, the link taken out, and the AI label on the last 12 reels. The words to copy are on Plan, under To do. Claude cannot see which ones you have ticked there. If they are all done, tick this.
-6. **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
+5. **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
    - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Goal: about 2 minutes a reel in place of 15, at no cost. You still add the music in Instagram.
-7. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
+6. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - One tap: post now, or at 7:00. Never by itself. It needs one more Instagram permission and a new token from you. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
-8. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
+7. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
    - Now you paste the prompts into Gemini or Grok yourself. A script could make the week's clips every Sunday, but it is paid for by the second of video. You said to decide this later.
-9. **Compare remakes with fresh posts** (Claude builds, page, soon) `remake-compare`
+8. **Compare remakes with fresh posts** (Claude builds, page, soon) `remake-compare`
    - Wednesday and Sunday now remake past winners. Compare their views and sends with new lines, and decide how many remakes a week to keep. Also decide if the Trial reel step should be a choice and not a rule.
-10. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
+9. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
    - One day gets a name, for example Tiny joys Wednesday, so people come back for it. This adds a new writing rule, so it fits better after the simplifying.
-11. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
+10. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
    - A broadcast channel on Instagram, with the invite as the link in your bio.
-12. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
+11. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
    - Socia already has five big pages to comment on each day. The plan also asked for three pages with 30 to 100 thousand followers, and two brands. Add them in Settings.
-13. **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`
-   - On 5 December it did not show, because the app was installed from Brave. Installing it from Chrome should fix it. Share any picture and see if Socia is in the list.
-14. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
+12. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
    - Who follows the page and what it reaches, on one page, with a short message to send to brands.
-15. **Bring the strategy notes up to date** (Claude builds, page, later) `strategy-notes`
-   - They do not have the new story sizes or the Thursday post yet.
-16. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
+13. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
    - Pages of a similar size, with a reminder once a month. On 5 December you said it is not needed now.
-17. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
+14. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
    - We spoke of this on 5 December: your own pages first, other people's later. It touches almost every part of the app, so simplifying comes before it.
-18. **Sign in with Google** (Claude builds, build, later) `google-signin`
+15. **Sign in with Google** (Claude builds, build, later) `google-signin`
    - The email link works today, so this is only a comfort. The button exists but is hidden until Google is set up.
 
 ## Waiting
@@ -69,6 +63,9 @@ Copied 2026-12-27 13:38 UTC. 28 open, 3 done, 0 discarded.
 - **Find out why two checks fail now and then** (Claude builds, fix, now) `flaky-tests`
    - Some checks had a 5-second limit and used most of it loading files or waiting, so a busy computer could make them fail. The app itself was fine. The waiting is gone and the limit is 20 seconds. All 264 now pass, also with the computer kept busy.
    - Waiting for: your tick
+- **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
+   - Checked: not needed. The server renews the Instagram token by itself, 40 days before it runs out, and tries again at every pull. The job is taken off Socia's list. In its place, Plan warns you only if renewing keeps failing and less than 14 days are left. It is on this computer only until it is sent live.
+   - Waiting for: your yes to send it live
 - **Read the Thursday carousel test, then take it out** (Claude builds, simple, soon) `carousel-test-end`
    - Four Thursdays in a row carry a carousel in place of the image, to see if it brings more followers. Compare them with reel days, decide what Thursday should be and remove the test.
    - Waiting for: the test to end on 14 January
@@ -81,6 +78,10 @@ Copied 2026-12-27 13:38 UTC. 28 open, 3 done, 0 discarded.
 
 ## Done
 
+- **Shall we stop adding writing rules for a few weeks?** (the owner decides, decide, now) `q-pause-rules`
+   - Decided on 27 December: yes. Claude adds no new writing rules or checks for a few weeks, until you say so. Mistakes can still be fixed. Any test we still run gets an end date, and is removed when it ends.
+- **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`
+   - On 5 December it did not show, because the app was installed from Brave. Installing it from Chrome should fix it. Share any picture and see if Socia is in the list.
 - **Switch off the old passcode on the live site** (the owner does, fix, now) `done-passcode`
    - The live site says it is off (checked 27 December).
 - **Let Claude write for Socia** (the owner does, build, now) `done-claude-key`
