@@ -20,7 +20,7 @@ export const sampleReel: ReelPackage = {
     {
       clip: 'A',
       prompt:
-        'Vertical 9:16 video, 8 seconds. Small pink and white flowers in a glass jar on a sunny windowsill, early morning. Soft golden sunlight through sheer curtains. Petals moving gently in a light breeze. Very slow, smooth camera push-in. Calm, peaceful, warm Sunday morning mood. Shallow depth of field, cinematic, natural colours. The upper third of the frame is soft, out-of-focus light with empty space. No people, no hands, no text, no letters, no logos, no watermark.',
+        'Vertical 9:16 video, 8 seconds. Small pink and white flowers in a glass jar on a sunny windowsill, early morning. Soft golden sunlight through sheer curtains. Petals moving gently in a light breeze. Very slow, smooth camera push-in. Calm, peaceful, warm Sunday morning mood. Shallow depth of field, cinematic, natural colours. The subject sits just below the middle of the frame; the whole upper half is soft, out-of-focus light. No people, no hands, no text, no letters, no logos, no watermark.',
     },
   ],
   negativePrompt:

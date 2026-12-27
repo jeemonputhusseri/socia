@@ -17,11 +17,11 @@ export interface Scene {
 }
 
 export const HOUSE_LOOK =
-  'Rich, warm colour with clear contrast: deep shadows, bright highlights, never washed-out beige or grey. One clear subject that fills the frame, very slow calm camera, no people or hands, the upper third simple and uncluttered for the text.';
+  'Rich, warm colour with clear contrast: deep shadows, bright highlights, never washed-out beige or grey. One clear subject, large and just below the middle of the frame, very slow calm camera, no people or hands, the upper half simple and uncluttered for the text.';
 
 /** The on-screen text looks the same on every post too: people recognise a page by its type. */
 export const TEXT_STYLE =
-  'Merriweather Bold or Poppins SemiBold, large, up to four fifths of the frame wide. White or a light tint with a soft dark shadow; on a pale clip, a deep colour that goes with it. Centred in the upper third, two to four short lines, still, and on screen from the very first frame.';
+  'Merriweather Bold or Poppins SemiBold, large, up to four fifths of the frame wide. White or a light tint with a soft dark shadow; on a pale clip, a deep colour that goes with it. Centred in the upper half, two to four short lines, still, and on screen from the very first frame.';
 
 export const SCENE_BANK: Scene[] = [
   { key: 'coffee', scene: 'a steaming cup of coffee on a wooden windowsill' },

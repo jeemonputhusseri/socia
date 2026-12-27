@@ -14,11 +14,14 @@ export interface ReelText {
   cards: Card[];
   /** The script line under the hook; '' for none. */
   greeting: string;
-  /** The page's name, small, near the bottom; '' for none. */
+  /** The page's name, small, under the middle; '' for none. */
   handle: string;
   look: Look;
   ink: Ink;
 }
+
+/** Where the page's name sits: Instagram puts its buttons, the caption and the name again on the last 35% (from 1248). */
+const NAME_Y = 1215;
 
 /** What is on screen at one moment. */
 export interface Words {
@@ -184,7 +187,7 @@ export function loadReelFonts(): Promise<void> {
 }
 
 /**
- * Centred words in the upper third, clear of what Instagram puts on top (its first 14% and its right
+ * Centred words in the upper half, clear of what Instagram puts on top (its first 14%, last 35% and right
  * side) and inside the profile grid's 3:4 crop. `foot` is the colour of the name. Gives back where the words end.
  */
 export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, foot: Ink): number {
@@ -209,7 +212,7 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
   const end = Math.round(y + 40);
   c.font = '500 30px Inter, sans-serif';
   c.globalAlpha = 0.9;
-  if (handle) putWords(c, handle, W / 2, H - 400, foot);
+  if (handle) putWords(c, handle, W / 2, NAME_Y, foot);
   return end;
 }
 
@@ -242,7 +245,7 @@ export async function needsOf(shot: Shot, end: number): Promise<ShotNeed> {
     await goTo(shot.video, Math.max(0, Math.min(shot.start + shot.seconds * part, shot.video.duration - 0.05)));
     fillFrame(c, shot.video, 108, 192);
     words.push(look(300, end));
-    foot.push(look(REEL.height - 440, REEL.height - 380));
+    foot.push(look(NAME_Y - 40, NAME_Y + 20));
   }
   return { words: together(words), foot: together(foot) };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bringUpToDate, SETTINGS_VERSION, withPacks } from './oldSettings';
 import { OLD_SCENE_KEYS } from './scenes';
-import { changedNames, defaultSettings, MORE_REMAKES, OLD_CAPTION_BODY, OLD_FOLLOW_LINES, CAPTION_BODY, ownSettings, withDefaults, type Settings } from './settings';
+import { changedNames, defaultSettings, MORE_REMAKES, OLD_CAPTION_BODY, OLD_FOLLOW_LINES, CAPTION_BODY, ownSettings, PROMPT_TEXT_SPACE, THIRD_PROMPT_TEXT_SPACE, withDefaults, type Settings } from './settings';
 
 /** The settings a device saved in full in November 2026, never edited. */
 const november: Settings = {
@@ -25,6 +25,13 @@ describe('saving only what you changed', () => {
     expect(withDefaults({})).toEqual(defaultSettings);
     expect(withDefaults(undefined)).toEqual(defaultSettings);
     expect(changedNames(defaultSettings)).toEqual([]);
+  });
+
+  it('corrects the room for the text in a video prompt saved before, and keeps the rest of it', () => {
+    const before = defaultSettings.promptTemplate.replace(PROMPT_TEXT_SPACE, THIRD_PROMPT_TEXT_SPACE);
+    expect(before).not.toBe(defaultSettings.promptTemplate);
+    expect(ownSettings(withDefaults({ promptTemplate: before }))).toEqual({});
+    expect(withDefaults({ promptTemplate: `Mine. ${THIRD_PROMPT_TEXT_SPACE} End.` }).promptTemplate).toBe(`Mine. ${PROMPT_TEXT_SPACE} End.`);
   });
 
   it('keeps an edit whole, and lets go of it when it is put back', () => {

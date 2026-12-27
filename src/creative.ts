@@ -11,7 +11,7 @@ const dayIndex = (date: string) => Math.abs(daysBetween('2026-01-01', date));
 /** One in three Send posts is written for a particular person: those are the ones people forward. */
 const SEND_TO = ['your mom', 'your best friend', 'your sister', 'a friend who lives far away', 'someone having a hard week', 'the person you share your morning coffee with'];
 
-/** Light and colour rotate; softness, slow camera and the empty upper third stay (the house look). */
+/** Light and colour rotate; softness, slow camera and the empty upper half stay (the house look). */
 export const LIGHT_MOODS = [
   // Richer than before (19 Dec 2026 study: covers had drifted to pale beige). Still five, so the feed varies.
   'golden-hour sunrise, rich amber light and a deep blue sky',

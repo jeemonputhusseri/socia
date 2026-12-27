@@ -19,7 +19,9 @@ export const PROMPT_LIGHT = 'Morning light: {light and colour for this post}.';
 export const OLD_PROMPT_COLOUR = 'Shallow depth of field, cinematic, natural colours.';
 export const PROMPT_COLOUR = 'One clear subject, shallow depth of field, cinematic, rich colour and strong contrast.';
 export const OLD_PROMPT_TEXT_SPACE = 'The upper third of the frame is soft, out-of-focus light with empty space.';
-export const PROMPT_TEXT_SPACE = 'The upper third of the frame is simple and uncluttered (sky or a soft background, not bright white), with room for white text.';
+/** Until 28 Dec 2026. The words on a reel reach 42 to 47% down, and Socia picks their colour. */
+export const THIRD_PROMPT_TEXT_SPACE = 'The upper third of the frame is simple and uncluttered (sky or a soft background, not bright white), with room for white text.';
+export const PROMPT_TEXT_SPACE = 'The subject sits just below the middle of the frame; the whole upper half is simple and uncluttered (sky or a soft background).';
 
 /** The line under every caption that tells a new viewer why to follow (19 Dec 2026 study: follows per
  *  1,000 new viewers had halved). Not an ask to share or tag. */
@@ -229,7 +231,11 @@ export function ownSettings(s: Partial<Settings>): Partial<Settings> {
 }
 
 /** Pure: the full settings, from what was saved. */
-export const withDefaults = (saved: Partial<Settings> | undefined): Settings => ({ ...defaultSettings, ...ownSettings(saved ?? {}) });
+export const withDefaults = (saved: Partial<Settings> | undefined): Settings => {
+  const all = { ...defaultSettings, ...ownSettings(saved ?? {}) };
+  // A prompt you edited keeps your words; only the sentence about the room for the text is corrected.
+  return { ...all, promptTemplate: all.promptTemplate.replace(THIRD_PROMPT_TEXT_SPACE, PROMPT_TEXT_SPACE) };
+};
 
 /** The settings you can change on the Settings screen, by the name shown there. */
 const NAMES: [string, (keyof Settings)[]][] = [
