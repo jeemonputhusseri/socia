@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from 'react';
 import type { CreateResponse } from '../contracts';
 import type { Post } from '../db';
-import { ExternalLink, Music } from 'lucide-react';
+import { ArrowDown, ExternalLink, Music } from 'lucide-react';
 import { stockLinks, type StockKind } from '../stock';
-import { Badge, Card, CardHeader, CopyButton } from '../ui';
+import { Badge, Button, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
 import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
@@ -29,6 +29,18 @@ function T({ value, editing, onChange, label, className = '' }: { value: string;
       onChange={(e) => onChange(e.target.value)}
       className={`w-full min-w-0 rounded-lg border border-accent-line bg-ground px-2 py-1.5 leading-snug ${/\btext-(\[|xs|sm|base)/.test(className) ? '' : 'text-sm'} ${className}`}
     />
+  );
+}
+
+const MAKE: Partial<Record<CreateResponse['kind'], string>> = { reel: 'Make the reel', image: 'Make the photo', carousel: 'Make the slides' };
+/** The maker sits below the whole package, screens down on a phone: this goes straight to it. */
+export function GoToMaker({ kind }: { kind: CreateResponse['kind'] }) {
+  if (!MAKE[kind]) return null;
+  return (
+    <Button onClick={() => document.getElementById('make')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+      <ArrowDown size={16} aria-hidden="true" />
+      {MAKE[kind]}
+    </Button>
   );
 }
 
@@ -244,16 +256,12 @@ export function PackageView({
 
       <VisualCard pkg={pkg} editing={editing} edit={edit} />
 
-      {pkg.kind === 'reel' && handle !== undefined && (
-        <Suspense fallback={null}>
-          <ReelMaker pkg={pkg} caption={caption} handle={handle} />
-        </Suspense>
-      )}
-
-      {(pkg.kind === 'image' || pkg.kind === 'carousel') && handle !== undefined && (
-        <Suspense fallback={null}>
-          <PhotoPoster pkg={pkg} caption={caption} handle={handle} post={post} />
-        </Suspense>
+      {handle !== undefined && (
+        <div id="make" className="scroll-mt-20">
+          <Suspense fallback={null}>
+            {pkg.kind === 'reel' ? <ReelMaker pkg={pkg} caption={caption} handle={handle} /> : <PhotoPoster pkg={pkg} caption={caption} handle={handle} post={post} />}
+          </Suspense>
+        </div>
       )}
 
       <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />

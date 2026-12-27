@@ -213,7 +213,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
     <Card>
       <CardHeader title="Make the reel" />
       <p className="m-0 text-xs text-muted">
-        Pick your clip and Socia puts the words on it. Pick several to join them. It all happens on this phone: nothing is uploaded.
+        Socia puts the words on your clip, but it does not make the clip. Copy the prompt under The video, make the clip there and save it to this phone. Then pick it here, or pick several to join them. Nothing is uploaded.
       </p>
 
       {clips.length > 0 && (

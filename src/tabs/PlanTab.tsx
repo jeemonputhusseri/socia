@@ -8,7 +8,7 @@ import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
 import { nextAsk, nextRemakes } from '../brief';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
-import { PackageView } from '../components/PackageView';
+import { GoToMaker, PackageView } from '../components/PackageView';
 import { NeedsYou } from '../components/NeedsYou';
 import { Sheet } from '../components/Sheet';
 import { Thumb } from '../components/Thumb';
@@ -95,7 +95,10 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
             )}
           </>
         ) : open.pkg ? (
-          <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} post={open.status === 'ready' ? open : undefined} />
+          <>
+            <GoToMaker kind={open.pkg.kind} />
+            <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} post={open.status === 'ready' ? open : undefined} />
+          </>
         ) : (
           <Card>
             <p className="m-0 text-sm text-ink-soft">{lineOf(open) ?? 'No package saved for this post.'}</p>
@@ -456,6 +459,13 @@ function dayState(day: DayPlan) {
 function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; compact?: boolean }) {
   const { status, missed, unseen } = dayState(day);
   const size = compact ? 'min-h-9 px-3 text-xs' : 'flex-1';
+  // A day that has passed keeps what was written for it: the reel or photo can still be made from it.
+  if ((missed || unseen) && day.post?.pkg && !(compact && unseen))
+    return (
+      <Button variant={compact ? 'ghost' : 'primary'} className={size} onClick={() => onOpen(day.post!)}>
+        {missed ? 'Open draft' : 'Open package'}
+      </Button>
+    );
   if (missed) return <Badge>Not posted</Badge>;
   if (unseen) return <Badge tone="warn">{compact ? 'Not seen' : 'Not seen on Instagram'}</Badge>;
   if (isDraft(day.post))

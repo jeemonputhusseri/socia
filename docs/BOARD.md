@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 15:47 UTC. 26 open, 6 done, 0 discarded.
+Copied 2026-12-27 16:50 UTC. 16 open, 16 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -30,45 +30,18 @@ Copied 2026-12-27 15:47 UTC. 26 open, 6 done, 0 discarded.
 
 ## Waiting
 
-- **Compare remakes with fresh posts** (Claude builds, page, soon, TAKE IT NEXT) `remake-compare`
-   - Live since 27 December. One remake a week, on Wednesday, posted as a normal reel. Sunday is for new lines again, and the Trial reel is an optional step. Why: 16 past remakes of your winners reached about as many people as new lines did, and the one Trial reel got 146 views. If next week on Plan looks right to you, tick this.
-   - Waiting for: your tick
-- **Bring the strategy notes up to date** (Claude builds, page, later, TAKE IT NEXT) `strategy-notes`
-   - Done on 27 December, in the notes and on the strategy page online. Both now have the three story sizes, the Thursday post, one remake a week, the new profile words and this month's numbers. The November version of the notes is saved beside them.
-   - Waiting for: your tick
 - **Read the caption test, then take it out** (Claude builds, simple, now) `caption-test-end`
    - From 21 December to 3 January, half the reels open the caption with the quote and half with a short lead line. Compare how often they were sent, keep the winner and remove the test from the app.
    - Waiting for: the test to end on 3 January
 - **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
    - About a dozen choices change by date on every post: light, scene, everyday detail, hook shape, who it is for and more. Look at the numbers first, keep what helps, and make the instructions to the AI shorter.
    - Waiting for: the caption test to end on 3 January (you said to wait)
-- **Turn the overlapping quality checks into one** (Claude builds, simple, now, TAKE IT NEXT) `one-check`
-   - Live since 27 December. Create has one Check card with at most eight short lines, a button that fixes the easy ones, and Claude's reading in the same card when you ask. After posting there is one look, How it did, the same on Plan and in the Log. The score for your own quote is gone; the check reads that line too. The way posts are written did not change. Try the Ask Claude button in both cards once, then tick this if it is good.
-   - Waiting for: your tick
-- **Give ideas and to-dos their own place** (Claude builds, simple, now, TAKE IT NEXT) `ideas-own-place`
-   - Live since 27 December. Each idea, to-do and skipped comment is saved and sent on its own, so two devices changing at once both keep their changes. Your old lists stay in Settings, untouched, until this is proven. A new device can also no longer replace your real settings with the default ones. To check it: open Socia on both devices, add an idea on one, and see it on the other within a minute or two. Then tick this.
-   - Waiting for: your tick
-- **Save only what you changed in Settings** (Claude builds, simple, now, TAKE IT NEXT) `settings-save`
-   - Live since 27 December. Only the settings you changed yourself are saved now. The rest follows the app, so a new default needs no one-time update. Your settings as they were are kept on each device, and Export backup includes them. To check it: open Settings and read the line at the top. If it matches what you remember changing, tick this.
-   - Waiting for: your tick
-- **Cut Plan down to today and the week** (Claude builds, simple, now, TAKE IT NEXT) `plan-screen`
-   - Live since 27 December. Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. Look at it on your phone and tick this if it is good.
-   - Waiting for: your tick
-- **Clear out the leftovers** (Claude builds, simple, now, TAKE IT NEXT) `leftovers`
-   - Live since 27 December. Gone from the code: the old passcode, the unused shapes for Life Orbit, the Check tab in the guide and the stray build file. Nothing should look different in the app.
-   - Waiting for: your tick
-- **Find out why two checks fail now and then** (Claude builds, fix, now) `flaky-tests`
-   - Some checks had a 5-second limit and used most of it loading files or waiting, so a busy computer could make them fail. The app itself was fine. The waiting is gone and the limit is 20 seconds. All 264 now pass, also with the computer kept busy.
-   - Waiting for: your tick
-- **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
-   - Live since 27 December. The job is not needed, so it is off Socia's list: the server is set up to renew the Instagram token by itself, about 40 days before it runs out. Plan warns you only if that keeps failing and less than 14 days are left. To check it: open Settings, then Account and Instagram, and read the Token line. If it expires in February, tick this.
-   - Waiting for: your tick
 - **Read the Thursday carousel test, then take it out** (Claude builds, simple, soon) `carousel-test-end`
    - Four Thursdays in a row carry a carousel in place of the image, to see if it brings more followers. Compare them with reel days, decide what Thursday should be and remove the test.
    - Waiting for: the test to end on 14 January
 - **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
-   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. You still add the music in Instagram. Live since 27 December: open a reel in Create or Plan and scroll to Make the reel. It can join several clips. Two letter styles to pick from: Classic and Modern. Bright clips are darkened a little behind the words so they stay easy to read.
-   - Waiting for: you to make one real reel with it, then tick it
+   - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Socia does not make the clip itself: that still comes from Gemini or Grok. You add the music in Instagram. Live since 27 December. You could not make a video from a saved draft, so two fixes are built and wait for your yes to go live: a draft from a past day now opens, and a Make the reel button near the top takes you straight there.
+   - Waiting for: your yes to put the two fixes live, then one real reel
 - **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - Live since 27 December. Open a Ready photo or carousel on Plan and scroll to Make the photo (or Make the slides). Socia puts the words on your photos and posts them now or at 7:00, only when you tap. Instagram already lets your token ask about posting, so you may not need a new one; if you do, the screen says so and shows the steps. The first real post still has to prove it, so make it with Post now while you are watching. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
    - Waiting for: you to post one real photo with it, then tick it
@@ -79,18 +52,30 @@ Copied 2026-12-27 15:47 UTC. 26 open, 6 done, 0 discarded.
    - Life Orbit shows a short summary from Socia, and can send it post ideas. Only once Life Orbit is ready for it.
    - Waiting for: Life Orbit to be ready
 
-## New from Claude, not placed by the owner yet
-
-- **Pick the right colour for the words** (Claude builds, build, now) `word-colour`
-   - Live since 27 December. Socia looks at each photo or clip and picks a colour that goes with it: light tints on dark or busy pictures, and deep brown, green, navy, wine or charcoal on pale ones. It measures the picture on your phone, with no AI. In a carousel every slide gets its own. You can change it with one tap, or let Socia pick again. Try it on a pale and a dark picture, then tick this.
-   - Waiting for: your tick
-
 ## Done
 
+- **Compare remakes with fresh posts** (Claude builds, page, soon) `remake-compare`
+   - Live since 27 December. One remake a week, on Wednesday, posted as a normal reel. Sunday is for new lines again, and the Trial reel is an optional step. Why: 16 past remakes of your winners reached about as many people as new lines did, and the one Trial reel got 146 views. If next week on Plan looks right to you, tick this.
+- **Bring the strategy notes up to date** (Claude builds, page, later) `strategy-notes`
+   - Done on 27 December, in the notes and on the strategy page online. Both now have the three story sizes, the Thursday post, one remake a week, the new profile words and this month's numbers. The November version of the notes is saved beside them.
+- **Turn the overlapping quality checks into one** (Claude builds, simple, now) `one-check`
+   - Live since 27 December. Create has one Check card with at most eight short lines, a button that fixes the easy ones, and Claude's reading in the same card when you ask. After posting there is one look, How it did, the same on Plan and in the Log. The score for your own quote is gone; the check reads that line too. The way posts are written did not change. Try the Ask Claude button in both cards once, then tick this if it is good.
+- **Give ideas and to-dos their own place** (Claude builds, simple, now) `ideas-own-place`
+   - Live since 27 December. Each idea, to-do and skipped comment is saved and sent on its own, so two devices changing at once both keep their changes. Your old lists stay in Settings, untouched, until this is proven. A new device can also no longer replace your real settings with the default ones. To check it: open Socia on both devices, add an idea on one, and see it on the other within a minute or two. Then tick this.
+- **Save only what you changed in Settings** (Claude builds, simple, now) `settings-save`
+   - Live since 27 December. Only the settings you changed yourself are saved now. The rest follows the app, so a new default needs no one-time update. Your settings as they were are kept on each device, and Export backup includes them. To check it: open Settings and read the line at the top. If it matches what you remember changing, tick this.
 - **Shall we stop adding writing rules for a few weeks?** (the owner decides, decide, now) `q-pause-rules`
    - Decided on 27 December: yes. Claude adds no new writing rules or checks for a few weeks, until you say so. Mistakes can still be fixed. Any test we still run gets an end date, and is removed when it ends.
+- **Cut Plan down to today and the week** (Claude builds, simple, now) `plan-screen`
+   - Live since 27 December. Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. Look at it on your phone and tick this if it is good.
+- **Clear out the leftovers** (Claude builds, simple, now) `leftovers`
+   - Live since 27 December. Gone from the code: the old passcode, the unused shapes for Life Orbit, the Check tab in the guide and the stray build file. Nothing should look different in the app.
+- **Find out why two checks fail now and then** (Claude builds, fix, now) `flaky-tests`
+   - Some checks had a 5-second limit and used most of it loading files or waiting, so a busy computer could make them fail. The app itself was fine. The waiting is gone and the limit is 20 seconds. All 264 now pass, also with the computer kept busy.
 - **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
    - Answered on 27 December: you use most of them. So Plan and Create keep what they have, and Claude takes nothing more out unless you name it. If there is a card or button you never touch, write it in the note here.
+- **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
+   - Live since 27 December. The job is not needed, so it is off Socia's list: the server is set up to renew the Instagram token by itself, about 40 days before it runs out. Plan warns you only if that keeps failing and less than 14 days are left. To check it: open Settings, then Account and Instagram, and read the Token line. If it expires in February, tick this.
 - **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`
    - On 5 December it did not show, because the app was installed from Brave. Installing it from Chrome should fix it. Share any picture and see if Socia is in the list.
 - **Switch off the old passcode on the live site** (the owner does, fix, now) `done-passcode`
@@ -99,3 +84,5 @@ Copied 2026-12-27 15:47 UTC. 26 open, 6 done, 0 discarded.
    - The key is in place and the live site says Claude writes everything, with Gemini as the backup (checked 27 December).
 - **Add the token that reads other pages** (the owner does, page, now) `done-discovery-token`
    - The live site says it is in place (checked 27 December).
+- **Pick the right colour for the words** (Claude builds, build, now) `word-colour`
+   - Live since 27 December. Socia looks at each photo or clip and picks a colour that goes with it: light tints on dark or busy pictures, and deep brown, green, navy, wine or charcoal on pale ones. It measures the picture on your phone, with no AI. In a carousel every slide gets its own. You can change it with one tap, or let Socia pick again.

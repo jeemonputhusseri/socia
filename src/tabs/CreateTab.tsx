@@ -11,7 +11,7 @@ import { carouselsInMonth } from '../week';
 import { checkPost, composeCaption, fixEasy, summarise } from '../check';
 import { CheckCard } from '../components/CheckCard';
 import { ownQuote } from '../quoteMode';
-import { PackageView } from '../components/PackageView';
+import { GoToMaker, PackageView } from '../components/PackageView';
 import { PostPreview } from '../components/PostPreview';
 import { greetingOptions, splitCover } from '../greetings';
 import { captionOpenOf, LINE_TYPES, lineTypeFor, swapQuoteLine, type LineType } from '../creative';
@@ -464,6 +464,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
       {pkg && !busy && (
         <>
           <PostPreview pkg={pkg} caption={hasCaption(format) ? caption : undefined} handle={handle} />
+          <GoToMaker kind={pkg.kind} />
 
           {/* The one check before posting: the page's rules at once, Claude's reading on a tap. */}
           <CheckCard
