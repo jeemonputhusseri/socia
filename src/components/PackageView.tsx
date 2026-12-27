@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { CreateResponse } from '../contracts';
 import { ExternalLink, Music } from 'lucide-react';
 import { stockLinks, type StockKind } from '../stock';
@@ -7,6 +7,9 @@ import { scoreHook } from '../hooks';
 import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
 import type { GreetingOption } from '../greetings';
+
+// Loaded when a reel is shown: the video maker is no use anywhere else.
+const ReelMaker = lazy(() => import('./ReelMaker'));
 
 /** Is this hook the caption's quote line (a line of its own, anywhere)? */
 const inCaption = (caption: string, line: string) => !!line.trim() && caption.split('\n').some((l) => l.trim() === line.trim());
@@ -37,6 +40,7 @@ export function PackageView({
   editing,
   onEdit,
   greetings,
+  handle,
 }: {
   pkg: CreateResponse;
   caption?: string;
@@ -49,6 +53,8 @@ export function PackageView({
   onEdit?: (pkg: CreateResponse) => void;
   /** Scored cover greetings to choose from (Create); without them the chosen one is just shown. */
   greetings?: GreetingOption[];
+  /** The page's name, to make the finished reel here; left out where the post is already up. */
+  handle?: string;
 }) {
   // Edits work on a copy, so the saved package only changes when you save.
   const edit = (change: (draft: any) => void) => {
@@ -180,8 +186,8 @@ export function PackageView({
       {pkg.kind === 'reel' && (
       <>
       <Card>
-        <CardHeader title="On-screen text · you add it" />
-        <p className="m-0 text-xs text-muted">Text style: {TEXT_STYLE}</p>
+        <CardHeader title="On-screen text" />
+        <p className="m-0 text-xs text-muted">{handle !== undefined ? 'Make the reel, below, puts this on your clip. ' : ''}If you add it yourself: {TEXT_STYLE}</p>
         {pkg.cards.map((c, i) => (
           <div key={i} className="flex gap-3 text-sm">
             <span className="w-14 shrink-0 text-muted">
@@ -232,6 +238,12 @@ export function PackageView({
       )}
 
       <VisualCard pkg={pkg} editing={editing} edit={edit} />
+
+      {pkg.kind === 'reel' && handle !== undefined && (
+        <Suspense fallback={null}>
+          <ReelMaker pkg={pkg} caption={caption} handle={handle} />
+        </Suspense>
+      )}
 
       <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />
     </div>

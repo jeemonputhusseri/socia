@@ -1,0 +1,308 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp, Clapperboard, Download, Send, X } from 'lucide-react';
+import type { ReelPackage } from '../contracts';
+import { Button, Card, CardHeader, CopyButton } from '../ui';
+import { splitCover } from '../greetings';
+import { todayIST } from '../dates';
+import { canMakeReels, drawReel, drawWords, fitCards, goTo, loadReelFonts, LOOKS, makeReel, REEL, shadeOf, shares, wordsAt, type Look } from '../reelVideo';
+
+interface Clip {
+  id: number;
+  url: string;
+  video: HTMLVideoElement;
+  start: number;
+}
+interface Made {
+  key: string;
+  url: string;
+  file: File;
+  facts: string;
+}
+
+/** The look picked last, kept on this phone. */
+const LOOK_KEY = 'socia.reelLook';
+function savedLook(): Look {
+  try {
+    return localStorage.getItem(LOOK_KEY) === 'modern' ? 'modern' : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+
+let nextId = 1;
+const tall = (v: HTMLVideoElement) => Math.abs(v.videoWidth / v.videoHeight - 9 / 16) < 0.02;
+
+/** Opens a picked file far enough to show its first picture. */
+function openClip(file: File): Promise<Clip> {
+  const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
+  const url = URL.createObjectURL(file);
+  return new Promise((yes, no) => {
+    const fail = (why: string) => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      no(new Error(why));
+    };
+    const timer = setTimeout(() => fail('The clip took too long to open.'), 15_000);
+    video.onerror = () => fail('This phone cannot open that clip.');
+    video.onloadeddata = () => {
+      if (!video.videoWidth || !Number.isFinite(video.duration)) return fail('This phone cannot open that clip.');
+      clearTimeout(timer);
+      yes({ id: nextId++, url, video, start: 0 });
+    };
+    video.src = url;
+    video.load();
+  });
+}
+
+/** Keeps a clip's video in the page, behind the picture: a phone may not load one that is nowhere. */
+function Behind({ video }: { video: HTMLVideoElement }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    video.className = 'absolute inset-0 w-full h-full object-cover';
+    box.current?.append(video);
+    return () => video.remove();
+  }, [video]);
+  return <div ref={box} aria-hidden="true" />;
+}
+
+/**
+ * The finished reel, made on the phone: pick the clip (or the film day's shots), and the package's words
+ * go on it with their timings. Nothing is uploaded, and the video is not kept in Socia.
+ */
+export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; caption?: string; handle: string }) {
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [part, setPart] = useState<number | null>(null); // how much is made; null when not making
+  const [message, setMessage] = useState('');
+  const [made, setMade] = useState<Made | null>(null);
+  const [look, setLook] = useState(savedLook);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const stop = useRef<AbortController | null>(null);
+  const urls = useRef(new Set<string>());
+  const busy = part !== null;
+
+  const text = useMemo(() => {
+    const p = splitCover(pkg) as ReelPackage; // older reels keep the greeting inside the first card
+    return { cards: p.cards, greeting: p.greeting ?? '', handle: handle ? `@${handle}` : '', look };
+  }, [pkg, handle, look]);
+  const seconds = shares(clips.map((c) => c.video.duration));
+  const total = seconds.reduce((a, b) => a + b, 0);
+  const key = JSON.stringify([text, clips.map((c) => [c.id, c.start])]);
+  const ready = made?.key === key ? made : null;
+
+  // Leaving the screen stops the work and lets the clips go.
+  useEffect(
+    () => () => {
+      stop.current?.abort();
+      urls.current.forEach((u) => URL.revokeObjectURL(u));
+      urls.current.clear();
+    },
+    [],
+  );
+
+  // The first picture with its words, drawn again when the clip, its start or the words change.
+  useEffect(() => {
+    const first = clips[0];
+    if (!first || busy) return;
+    let old = false;
+    void (async () => {
+      await loadReelFonts();
+      if (old) return;
+      const layer = document.createElement('canvas');
+      const end = drawWords(layer, wordsAt(fitCards(text.cards, total), text.greeting, total, 0), text.handle, text.look);
+      const start = Math.min(first.start, first.video.duration - seconds[0]);
+      const shade = await shadeOf({ video: first.video, start, seconds: seconds[0] }, end).catch(() => ({ amount: 0, end }));
+      if (old) return;
+      await goTo(first.video, start).catch(() => undefined);
+      const ctx = canvas.current?.getContext('2d', { alpha: false });
+      if (old || !ctx) return;
+      drawReel(ctx, first.video, layer, shade);
+    })();
+    return () => {
+      old = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key holds the words, the clips and their starts
+  }, [key, busy]);
+
+  async function add(files: File[]) {
+    setMessage(files.length ? 'Opening…' : '');
+    let problem = '';
+    for (const file of files) {
+      try {
+        const clip = await openClip(file);
+        urls.current.add(clip.url);
+        setClips((list) => [...list, clip]);
+      } catch (e) {
+        problem = (e as Error).message;
+      }
+    }
+    if (!problem && files.length && !(await canMakeReels())) problem = 'This browser cannot make videos. Try Chrome.';
+    setMessage(problem);
+  }
+
+  function drop(clip: Clip) {
+    URL.revokeObjectURL(clip.url);
+    urls.current.delete(clip.url);
+    setClips((list) => list.filter((c) => c !== clip));
+  }
+  const moveUp = (i: number) => setClips((list) => list.map((c, k) => (k === i - 1 ? list[i] : k === i ? list[i - 1] : c)));
+  const setStart = (clip: Clip, start: number) => setClips((list) => list.map((c) => (c.id === clip.id ? { ...c, start } : c)));
+
+  async function make() {
+    if (busy || !canvas.current) return;
+    const work = new AbortController();
+    stop.current = work;
+    setMessage('');
+    setPart(0);
+    const lock = await navigator.wakeLock?.request('screen').catch(() => undefined);
+    try {
+      const shots = clips.map((c, i) => ({ video: c.video, start: Math.min(c.start, c.video.duration - seconds[i]), seconds: seconds[i] }));
+      const { blob, fps, pictures } = await makeReel(shots, text, canvas.current, (p) => setPart(p), work.signal);
+      if (work.signal.aborted) return;
+      if (made) {
+        URL.revokeObjectURL(made.url);
+        urls.current.delete(made.url);
+      }
+      const file = new File([blob], `reel-${todayIST()}.mp4`, { type: 'video/mp4' });
+      const url = URL.createObjectURL(file);
+      urls.current.add(url);
+      setMade({ key, url, file, facts: `${(pictures / fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB` });
+    } catch (e) {
+      if (!work.signal.aborted) setMessage((e as Error).message || 'It did not work. Please try again.');
+    } finally {
+      void lock?.release();
+      setPart(null);
+    }
+  }
+
+  async function share(file: File) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setMessage('Sharing did not work here. Save it, then open it in Instagram.');
+    }
+  }
+
+  const picker = (label: string, main: boolean) => (
+    <label
+      className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${main ? 'bg-accent text-ground font-semibold' : 'border border-line-strong font-medium'} ${busy ? 'opacity-50 pointer-events-none' : ''}`}
+    >
+      {main && <Clapperboard size={16} aria-hidden="true" />}
+      {label}
+      <input
+        type="file"
+        accept="video/*"
+        multiple
+        disabled={busy}
+        className="absolute opacity-0 w-px h-px"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = ''; // the same clip can be picked again
+          void add(files);
+        }}
+      />
+    </label>
+  );
+
+  return (
+    <Card>
+      <CardHeader title="Make the reel" />
+      <p className="m-0 text-xs text-muted">
+        Pick your clip and Socia puts the words on it. Pick several to join them. It all happens on this phone: nothing is uploaded.
+      </p>
+
+      {clips.length > 0 && (
+        <>
+          <div className="relative mx-auto w-full max-w-[240px] aspect-[9/16] overflow-hidden rounded-xl bg-black">
+            {clips.map((c) => (
+              <Behind key={c.id} video={c.video} />
+            ))}
+            <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label="Your clip with the words on it" className="absolute inset-0 w-full h-full" />
+          </div>
+          <div role="group" aria-label="Letters" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
+            {(Object.keys(LOOKS) as Look[]).map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={look === l}
+                disabled={busy}
+                onClick={() => {
+                  setLook(l);
+                  try {
+                    localStorage.setItem(LOOK_KEY, l);
+                  } catch {
+                    // not kept: the first look is used next time
+                  }
+                }}
+                className={`min-h-9 rounded-lg text-[13px] ${look === l ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}
+              >
+                {LOOKS[l].label}
+              </button>
+            ))}
+          </div>
+          <ol className="m-0 p-0 list-none flex flex-col divide-y divide-line rounded-xl border border-line">
+            {clips.map((c, i) => {
+              const spare = c.video.duration - seconds[i];
+              return (
+                <li key={c.id} className="flex flex-col gap-1 px-3 py-1.5 text-[13px]">
+                  <div className="flex items-center gap-1">
+                    <span className="flex-1 min-w-0">
+                      Clip {i + 1} · {seconds[i].toFixed(1)}s{spare > 0.05 ? ` of ${c.video.duration.toFixed(1)}s` : ''}
+                      {!tall(c.video) && <span className="text-muted"> · edges cut to fit</span>}
+                    </span>
+                    {i > 0 && (
+                      <Button variant="quiet" className="px-2" disabled={busy} aria-label={`Move clip ${i + 1} up`} onClick={() => moveUp(i)}>
+                        <ArrowUp size={16} aria-hidden="true" />
+                      </Button>
+                    )}
+                    <Button variant="quiet" className="px-2" disabled={busy} aria-label={`Remove clip ${i + 1}`} onClick={() => drop(c)}>
+                      <X size={16} aria-hidden="true" />
+                    </Button>
+                  </div>
+                  {spare > 0.05 && (
+                    <label className="flex items-center gap-2 pb-1.5 text-xs text-muted">
+                      Starts at {Math.min(c.start, spare).toFixed(1)}s
+                      <input type="range" min={0} max={spare} step={0.1} value={Math.min(c.start, spare)} disabled={busy} onChange={(e) => setStart(c, Number(e.target.value))} className="flex-1 min-w-0 accent-accent" />
+                    </label>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+
+      {picker(clips.length ? 'Add another clip' : 'Pick a clip', !clips.length)}
+
+      {clips.length > 0 && !ready && (
+        <Button variant="primary" disabled={busy} onClick={() => void make()}>
+          {busy ? `Making it… ${Math.round(part * 100)}%` : made ? 'Something changed: make it again' : `Make the reel · ${total.toFixed(1)}s`}
+        </Button>
+      )}
+      {busy && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
+      <p role="status" className={`m-0 text-sm ${message === 'Opening…' ? 'text-muted' : 'text-bad'} ${message ? '' : 'hidden'}`}>
+        {message}
+      </p>
+
+      {ready && !busy && (
+        <div className="flex flex-col gap-2 rounded-xl border border-good-line bg-good-ground p-3">
+          <div className="text-sm font-semibold">Your reel is ready</div>
+          <video src={ready.url} controls playsInline loop className="mx-auto w-full max-w-[240px] aspect-[9/16] rounded-xl bg-black" />
+          {navigator.canShare?.({ files: [ready.file] }) && (
+            <Button variant="primary" onClick={() => void share(ready.file)}>
+              <Send size={16} aria-hidden="true" />
+              Share to Instagram
+            </Button>
+          )}
+          <a href={ready.url} download={ready.file.name} className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong text-ink no-underline">
+            <Download size={16} aria-hidden="true" />
+            Save to this phone
+          </a>
+          {caption && <CopyButton text={caption} label="Copy caption" />}
+          <p className="m-0 text-xs text-muted">
+            {ready.facts}. It has no sound: add the audio in Instagram ({pkg.shotPlan.audio.split('·')[0].trim()}). Socia does not keep the video, so share or save it now.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}

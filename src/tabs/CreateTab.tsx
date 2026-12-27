@@ -495,6 +495,7 @@ export function CreateTab({ settings, posts, target, onSaved }: Props) {
             editing={editing}
             onEdit={setPkg}
             greetings={greetings}
+            handle={handle}
           />
           {/* Always within reach while you read the package. */}
           <div className="sticky bottom-24 z-20">

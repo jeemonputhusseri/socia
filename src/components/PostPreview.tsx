@@ -49,7 +49,7 @@ export function PostPreview({ pkg, caption, handle }: { pkg: CreateResponse; cap
             <p
               key={i}
               className={`m-0 text-white leading-snug ${i === 0 ? 'text-[12.5px] font-semibold' : 'text-[11px]'}`}
-              style={{ fontFamily: '"Playfair Display", Georgia, serif', textShadow: '0 1px 6px rgb(0 0 0 / 0.35)' }}
+              style={{ fontFamily: 'Merriweather, Georgia, serif', textShadow: '0 1px 6px rgb(0 0 0 / 0.35)' }}
             >
               {l}
             </p>

@@ -21,7 +21,7 @@ export const HOUSE_LOOK =
 
 /** The on-screen text looks the same on every post too: people recognise a page by its type. */
 export const TEXT_STYLE =
-  'Bold and large: the same bold serif (Playfair Display Bold or similar) on every post, the line about two thirds of the frame wide, white with a firm dark shadow so it reads on any frame. Centred in the upper third, at most two lines per card, on screen from the very first frame.';
+  'Merriweather Bold or Poppins SemiBold, large, about three quarters of the frame wide. White with a soft dark shadow, and a little darkening behind it on a bright clip. Centred in the upper third, two to four short lines, still, and on screen from the very first frame.';
 
 export const SCENE_BANK: Scene[] = [
   { key: 'coffee', scene: 'a steaming cup of coffee on a wooden windowsill' },

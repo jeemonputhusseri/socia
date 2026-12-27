@@ -104,11 +104,9 @@ export default defineConfig(({ mode }) => {
           },
         },
         // push-sw.js adds the notification handlers to the generated service worker.
-        workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/(privacy|data-deletion|reel-test)\.html$/], importScripts: ['push-sw.js'] },
+        workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/(privacy|data-deletion)\.html$/], importScripts: ['push-sw.js'] },
       }),
     ],
-    // reel-test.html is a trial page for the reel maker, apart from the app.
-    build: { rollupOptions: { input: ['index.html', 'reel-test.html'] } },
     // 20 seconds, not 5: some tests load app files as they run, which can take
     // seconds when the computer is busy or has just started.
     test: { environment: 'node', testTimeout: 20_000 },

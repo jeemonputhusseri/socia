@@ -88,7 +88,7 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
             )}
           </>
         ) : open.pkg ? (
-          <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} />
+          <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} />
         ) : (
           <Card>
             <p className="m-0 text-sm text-ink-soft">{lineOf(open) ?? 'No package saved for this post.'}</p>

@@ -13,7 +13,13 @@ the text is added in an editor, and only then is it posted on Instagram. Goal: a
   timings from the package (cover card first, "Good morning!" last on morning posts).
 - Export a ready 9:16 reel in the browser, with no upload. Recording the clip while it plays (MediaRecorder)
   dropped most pictures, so `src/reelVideo.ts` steps through it one picture at a time (WebCodecs) and
-  `src/mp4.ts` packs the file. Trial page: `reel-test.html` with `src/reelTest.ts` (27 Dec 2026).
+  `src/mp4.ts` packs the file. A trial page worked on the owner's phone (27 Dec 2026), so it is now in the
+  package as "Make the reel" (`src/components/ReelMaker.tsx`), also for the film day's several shots.
+  Text style, checked on 27 Dec 2026 against 405 reel covers since 2024 (each against the reels around it): no font
+  wins (within 2026 serif, modern and soft sans all reach about the usual); covers with a greeting reached twice the
+  usual more often (54 of 229, against 11 of 83; could still be chance); colour, side and boxes show no clear
+  difference. So the rest follows design guides: large words, 3 to 1 contrast at the brightest spot (WCAG, NN/g),
+  lines broken at pauses (Netflix), clear of Instagram's top 14%, no movement.
 - The audio is still added in Instagram (the package says what to search for).
 - Done when: from a saved package, one tap gives a reel file that can be posted as it is.
 
