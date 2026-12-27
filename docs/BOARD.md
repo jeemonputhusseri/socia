@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 13:26 UTC. 28 open, 3 done, 0 discarded.
+Copied 2026-12-27 13:30 UTC. 28 open, 3 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -57,8 +57,8 @@ Copied 2026-12-27 13:26 UTC. 28 open, 3 done, 0 discarded.
    - Live since 27 December. Create has one Check card with at most eight short lines, a button that fixes the easy ones, and Claude's reading in the same card when you ask. After posting there is one look, How it did, the same on Plan and in the Log. The score for your own quote is gone; the check reads that line too. The way posts are written did not change. Try the Ask Claude button in both cards once, then tick this if it is good.
    - Waiting for: your tick
 - **Give ideas and to-dos their own place** (Claude builds, simple, now, TAKE IT NEXT) `ideas-own-place`
-   - Each idea, to-do and skipped comment is now saved and sent on its own, so two devices changing at once both keep their changes. Your old lists stay in Settings, untouched, until this is proven. A new device can also no longer replace your real settings with the default ones. It is on this computer only. Before it goes live, you run one script in Supabase, once: the file 0006_items.sql.
-   - Waiting for: you to run one script in Supabase
+   - Live since 27 December. Each idea, to-do and skipped comment is saved and sent on its own, so two devices changing at once both keep their changes. Your old lists stay in Settings, untouched, until this is proven. A new device can also no longer replace your real settings with the default ones. To check it: open Socia on both devices, add an idea on one, and see it on the other within a minute or two. Then tick this.
+   - Waiting for: your tick
 - **Cut Plan down to today and the week** (Claude builds, simple, now, TAKE IT NEXT) `plan-screen`
    - Live since 27 December. Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. Look at it on your phone and tick this if it is good.
    - Waiting for: your tick
