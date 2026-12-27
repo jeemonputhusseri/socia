@@ -26,7 +26,7 @@ import { viralThemeIdeas } from './viralBank';
 import { myIdeas } from './myIdeas';
 import { CAPTION_BODY, FOLLOW_LINE, OLD_FOLLOW_LINES, MORE_REMAKES, OLD_CAPTION_BODY, OLD_PROMPT_COLOUR, OLD_PROMPT_LIGHT, OLD_PROMPT_TEXT_SPACE, PROMPT_COLOUR, PROMPT_LIGHT, PROMPT_TEXT_SPACE } from './settings';
 import { OLD_SCENE_KEYS, SCENE_BANK } from './scenes';
-import { withTodos } from './todos';
+import { absorbLists } from './itemStore';
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -106,8 +106,9 @@ export default function App() {
     const v = settings?.settingsVersion ?? 1;
     if (!settings || v >= 19) return;
     const next = { ...settings, settingsVersion: 19 };
+    // Ideas have their own rows: collect the packs here and add only what this device doesn't have.
+    let ideas = next.ideas ?? [];
     if (next.followLine && OLD_FOLLOW_LINES.includes(next.followLine.trim())) next.followLine = FOLLOW_LINE;
-    next.todos = withTodos(next.todos);
     next.promptTemplate = next.promptTemplate
       .replace('Soft golden sunlight {light detail}.', OLD_PROMPT_LIGHT)
       .replace(OLD_PROMPT_LIGHT, PROMPT_LIGHT)
@@ -122,18 +123,20 @@ export default function App() {
     if (v < 6) {
       next.searchWords = [...new Set([...next.searchWords, ...SEARCH_WORDS])];
       next.engagePages = [...new Set([...TOP_ENGAGE_PAGES, ...(next.engagePages ?? [])])];
-      next.ideas = mergeIdeas(next.ideas ?? [], famousQuoteIdeas());
+      ideas = mergeIdeas(ideas, famousQuoteIdeas());
     }
     if (v < 7) {
       const at = new Date().toISOString();
-      next.ideas = (next.ideas ?? []).map((i) => (RETIRED_QUOTES.includes(i.id) && !i.usedAt && !i.deletedAt ? { ...i, deletedAt: at, updatedAt: at } : i));
+      // Dated just after the pack, not now, so a new device never overrules what another did with one since.
+      const after = (iso: string) => new Date(Date.parse(iso) + 1).toISOString();
+      ideas = ideas.map((i) => (RETIRED_QUOTES.includes(i.id) && !i.usedAt && !i.deletedAt ? { ...i, deletedAt: at, updatedAt: after(i.updatedAt) } : i));
     }
-    if (v < 8) next.ideas = mergeIdeas(next.ideas ?? [], viralThemeIdeas());
-    if (v < 10) next.ideas = mergeIdeas(next.ideas ?? [], myIdeas());
+    if (v < 8) ideas = mergeIdeas(ideas, viralThemeIdeas());
+    if (v < 10) ideas = mergeIdeas(ideas, myIdeas());
     next.captionTemplate = next.captionTemplate.replace(OLD_CAPTION_BODY, CAPTION_BODY);
     if (v < 5 && next.imageThursday.everyWeeks === 2) next.imageThursday = { ...next.imageThursday, everyWeeks: 1 };
     if (next.signOff.length === 3 && next.signOff[2].startsWith('©') && next.signOff[1] === '@life.is.beautiful_._') next.signOff = [next.signOff[0]];
-    void saveSettings(next);
+    void absorbLists({ ideas }).then(() => saveSettings(next, true));
   }, [settings]);
 
   // Bring in the morning pull's numbers once per launch, and again on sign-in (quietly; Settings shows errors).

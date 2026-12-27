@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { apiFetch, canCallServer, inBackground, NotStarted, serverError } from './api';
-import { getSettings, saveSettings } from './db';
+import { editItem } from './itemStore';
 
 /** Comments waiting for a reply: fetched from /api/comments, shared by Plan and the Comments screen. */
 
@@ -190,8 +190,7 @@ export async function sendReply(commentId: string, message: string): Promise<voi
 /** Leaves a comment without a reply (emoji-only, spam). Synced, so other devices skip it too. */
 export async function skipComment(c: WaitingComment): Promise<void> {
   const key = c.lastId ?? c.id;
-  const s = await getSettings();
-  await saveSettings({ ...s, commentSkips: [...(s.commentSkips ?? []).filter((x) => x !== key), key].slice(-500) });
+  await editItem('skip', key, () => ({ id: key }));
   drop(c.id);
 }
 

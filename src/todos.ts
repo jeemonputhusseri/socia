@@ -1,8 +1,8 @@
 import { daysBetween, shortLabel } from './dates';
 
 /**
- * Your own jobs outside Socia (profile changes, housekeeping), ticked off on Plan. Kept in Settings,
- * so they sync between devices. Seeded jobs have fixed ids, so seeding twice adds nothing.
+ * Your own jobs outside Socia (profile changes, housekeeping), ticked off on Plan. Each has its own
+ * row (items.ts). Seeded jobs have fixed ids and are added when the list is read, stored once touched.
  */
 export interface Todo {
   id: string;
@@ -14,6 +14,8 @@ export interface Todo {
   /** YYYY-MM-DD, IST. */
   due?: string;
   doneAt?: string | null;
+  /** Sets its place in the list. */
+  createdAt?: string;
   /** Hidden for good (a job you added and no longer want). */
   deletedAt?: string | null;
 }

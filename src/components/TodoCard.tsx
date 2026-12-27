@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { saveSettings } from '../db';
+import { editItem } from '../itemStore';
 import type { Settings } from '../settings';
 import { Card, CardHeader } from '../ui';
 import { CopyButton } from '../ui/CopyButton';
@@ -14,15 +15,16 @@ export function TodoCard({ settings, today }: { settings: Settings; today: strin
   const open = openTodos(list);
   const done = list.filter((t) => t.doneAt && !t.deletedAt).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
 
-  const save = (todos: Todo[], extra: Partial<Settings> = {}) => void saveSettings({ ...settings, ...extra, todos });
-  const change = (id: string, patch: Partial<Todo>) => list.map((t) => (t.id === id ? { ...t, ...patch } : t));
-  const tick = (t: Todo, on: boolean) =>
+  const save = (t: Todo) => void editItem<Todo>('todo', t.id, (saved) => ({ ...saved, ...t }));
+  const tick = (t: Todo, on: boolean) => {
+    save({ ...t, doneAt: on ? new Date().toISOString() : null });
     // Pinning is also the profile card's first job: tick it there too.
-    save(change(t.id, { doneAt: on ? new Date().toISOString() : null }), t.id === 'study-pin' && on ? { profileSetup: { highlight: false, ...settings.profileSetup, pinned: true } } : {});
+    if (t.id === 'study-pin' && on) void saveSettings({ ...settings, profileSetup: { highlight: false, ...settings.profileSetup, pinned: true } });
+  };
   const add = () => {
     const text = adding.trim();
     if (!text) return;
-    save([...list, { id: `own-${Date.now().toString(36)}`, text }]);
+    save({ id: `own-${Date.now().toString(36)}`, text, createdAt: new Date().toISOString() });
     setAdding('');
   };
 
@@ -50,7 +52,7 @@ export function TodoCard({ settings, today }: { settings: Settings; today: strin
                   )}
                 </div>
                 {t.id.startsWith('own-') && (
-                  <button type="button" aria-label={`Remove: ${t.text}`} className="shrink-0 p-1 text-muted" onClick={() => save(change(t.id, { deletedAt: new Date().toISOString() }))}>
+                  <button type="button" aria-label={`Remove: ${t.text}`} className="shrink-0 p-1 text-muted" onClick={() => save({ ...t, deletedAt: new Date().toISOString() })}>
                     <X size={14} aria-hidden="true" />
                   </button>
                 )}

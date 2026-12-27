@@ -358,16 +358,16 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
   const [saved, setSaved] = useState(false);
 
   async function save() {
-    // Keep what other screens changed while Settings was open (ideas, skipped comments, the checklist).
+    // Keep what other screens changed while Settings was open (the checklist, the monthly check).
     const latest = await getSettings();
-    await saveSettings({ ...draft, ideas: latest.ideas, commentSkips: latest.commentSkips, profileSetup: latest.profileSetup, accountCheck: latest.accountCheck });
+    await saveSettings({ ...draft, profileSetup: latest.profileSetup, accountCheck: latest.accountCheck });
     toast('Settings saved');
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }
 
   async function exportAll() {
-    const data = { exportedAt: new Date().toISOString(), settings: await db.settings.toArray(), posts: await db.posts.toArray() };
+    const data = { exportedAt: new Date().toISOString(), settings: await db.settings.toArray(), items: await db.items.toArray(), posts: await db.posts.toArray() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

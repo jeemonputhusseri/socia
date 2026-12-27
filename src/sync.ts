@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { db, OLDEST, type Post } from './db';
 import type { Settings } from './settings';
-import { mergeIdeas } from './ideas';
+import { syncItems, wholePushes, type ItemServer, type RemoteItem } from './items';
+import { absorbLists, deviceItems } from './itemStore';
 import { currentSession, onSession, supabase } from './supabase';
 
 /**
- * Two-way sync between this device (Dexie) and Supabase (socia.posts, socia.settings).
+ * Two-way sync between this device (Dexie) and Supabase (socia.posts, socia.settings, socia.items).
  * Local-first: the app always works from the device; sync runs in the background when signed in.
  * Push: rows edited here since the last push (the server keeps a row only if it is newer).
  * Pull: rows the server took since the last pull (kept here only if newer than the local copy).
@@ -58,6 +59,8 @@ export function useSync(): SyncState {
 interface Cursor {
   pushedAt: string;
   pulledAt: string;
+  /** The last server time seen for the items (ideas, to-dos, skipped comments). */
+  itemsAt?: string;
 }
 const cursorKey = (uid: string) => `socia.sync.${uid}`;
 function loadCursor(uid: string): Cursor {
@@ -78,6 +81,27 @@ function saveCursor(uid: string, c: Cursor) {
 }
 
 /* ---------- one sync ---------- */
+
+const itemServer: ItemServer = {
+  async push(rows) {
+    const { data, error } = await supabase!.rpc('push_items', { rows: rows.map((r) => ({ ...r, deleted_at: r.deleted_at ?? '' })) });
+    if (error) throw error;
+    return Number(data ?? 0);
+  },
+  async pull(after, limit) {
+    const { data, error } = await supabase!
+      .from('items')
+      .select('id,kind,data,updated_at,deleted_at,server_updated_at')
+      .gt('server_updated_at', after)
+      .order('server_updated_at')
+      .limit(limit);
+    if (error) throw error;
+    return (data ?? []) as RemoteItem[];
+  },
+};
+
+/** The first sync of each launch looks back a minute, for a push that was still being saved during the last pull. */
+let lookBack = true;
 
 let running = false;
 
@@ -119,8 +143,9 @@ export async function syncNow(): Promise<void> {
         .order('server_updated_at')
         .limit(500);
       if (error) throw error;
-      const rows = (data ?? []) as RemoteRow[];
-      if (!rows.length) break;
+      const page = (data ?? []) as RemoteRow[];
+      if (!page.length) break;
+      const rows = wholePushes(page, 500);
       const mine = await db.posts.bulkGet(rows.map((r) => r.id));
       const localMap = new Map(mine.filter((p): p is Post => !!p).map((p) => [p.id, p]));
       const take = newerRemote(localMap, rows);
@@ -129,30 +154,35 @@ export async function syncNow(): Promise<void> {
         pulled += take.length;
       }
       pulledAt = rows[rows.length - 1].server_updated_at;
-      if (rows.length < 500) break;
+      if (page.length < 500) break;
     }
 
     // Pull settings if the server's are newer.
     const { data: remote, error: sErr } = await supabase.from('settings').select('data,updated_at').maybeSingle();
     if (sErr) throw sErr;
     if (remote && (!local || Date.parse(remote.updated_at) > Date.parse(local.updated_at))) {
-      // Ideas merge one by one, so an idea added here since the last sync isn't lost.
       const theirs = remote.data as Settings;
-      const merged = mergeIdeas(local?.value.ideas, theirs.ideas);
-      const keptMine = merged.some((i) => !(theirs.ideas ?? []).some((t) => t.id === i.id && t.updatedAt === i.updatedAt));
-      await db.settings.put({
-        key: 'main',
-        value: { ...theirs, ideas: merged },
-        // If this device had ideas the server lacked, mark the settings as edited so they go up next time.
-        updated_at: keptMine ? new Date().toISOString() : remote.updated_at,
-      });
+      // A device still on the older version keeps its ideas and to-dos in there: bring in what is new.
+      await absorbLists(theirs);
+      await db.settings.put({ key: 'main', value: theirs, updated_at: remote.updated_at });
     }
 
-    saveCursor(uid, { pushedAt: startedAt, pulledAt });
+    // Posts and settings are done, whatever happens with the items below.
+    saveCursor(uid, { pushedAt: startedAt, pulledAt, itemsAt: cursor.itemsAt });
+
+    // Ideas, to-dos and skipped comments, each on its own.
+    const from = cursor.itemsAt && lookBack ? new Date(Date.parse(cursor.itemsAt) - 60_000).toISOString() : cursor.itemsAt;
+    const items = await syncItems(deviceItems, itemServer, from);
+    lookBack = false;
+    pushed += items.pushed;
+    pulled += items.pulled;
+
+    saveCursor(uid, { pushedAt: startedAt, pulledAt, itemsAt: items.cursor });
     set({ status: 'idle', lastSyncAt: new Date().toISOString(), pushed, pulled });
   } catch (e) {
     const msg = (e as { message?: string }).message ?? String(e);
-    set({ status: 'error', error: /schema|permission|function .* does not exist|relation .* does not exist/i.test(msg) ? `${msg}. Run supabase/migrations/0002_sync.sql.` : msg });
+    const script = /items/.test(msg) ? '0006_items.sql' : '0002_sync.sql';
+    set({ status: 'error', error: /schema|permission|function .* does not exist|relation .* does not exist/i.test(msg) ? `${msg}. Run supabase/migrations/${script}.` : msg });
   } finally {
     running = false;
   }
@@ -172,7 +202,7 @@ export function startSync(): () => void {
   const onVisible = () => document.visibilityState === 'visible' && void syncNow();
 
   const hooks: [string, (...args: any[]) => void][] = [];
-  const watch = (table: 'posts' | 'settings', ev: 'creating' | 'updating' | 'deleting') => {
+  const watch = (table: 'posts' | 'settings' | 'items', ev: 'creating' | 'updating' | 'deleting') => {
     const fn = () => {
       if (!running) soon();
     };
@@ -183,6 +213,8 @@ export function startSync(): () => void {
   watch('posts', 'updating');
   watch('settings', 'creating');
   watch('settings', 'updating');
+  watch('items', 'creating');
+  watch('items', 'updating');
 
   const off = onSession((s) => {
     if (s) void syncNow();
@@ -198,7 +230,7 @@ export function startSync(): () => void {
     clearInterval(every);
     document.removeEventListener('visibilitychange', onVisible);
     for (const [name, fn] of hooks) {
-      const [table, ev] = name.split('.') as ['posts' | 'settings', string];
+      const [table, ev] = name.split('.') as ['posts' | 'settings' | 'items', string];
       (db[table].hook as any)(ev).unsubscribe(fn);
     }
   };

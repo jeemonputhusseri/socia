@@ -1,9 +1,9 @@
-import { getSettings, saveSettings } from './db';
+import { editItem } from './itemStore';
 
 /**
  * The idea bank: anything that might become a post. Text, a few random words, a link, or an
- * image that Gemini read. Ideas sync with the other settings and are merged one by one, so ideas
- * added on two devices at once both survive. A deleted idea keeps a `deletedAt` so the delete syncs.
+ * image that Gemini read. Each idea is saved and synced on its own (items.ts), so ideas added on
+ * two devices at once both survive. A deleted idea keeps a `deletedAt` so the delete syncs.
  */
 export interface Idea {
   id: string;
@@ -42,20 +42,14 @@ export function mergeIdeas(a: Idea[] = [], b: Idea[] = [], at = Date.now()): Ide
 export const liveIdeas = (ideas: Idea[] = []) => ideas.filter((i) => !i.deletedAt);
 export const unusedIdeas = (ideas: Idea[] = []) => liveIdeas(ideas).filter((i) => !i.usedAt);
 
-/** Writes against the latest saved settings, so nothing changed meanwhile is lost. */
-async function change(fn: (ideas: Idea[]) => Idea[]): Promise<void> {
-  const s = await getSettings();
-  await saveSettings({ ...s, ideas: fn(s.ideas ?? []) });
-}
-
 export async function addIdea(i: Omit<Idea, 'id' | 'createdAt' | 'updatedAt'>): Promise<Idea> {
   const idea: Idea = { ...i, id: newId(), createdAt: now(), updatedAt: now() };
-  await change((list) => [idea, ...list]);
+  await editItem<Idea>('idea', idea.id, () => idea);
   return idea;
 }
 
 export async function updateIdea(id: string, patch: Partial<Idea>): Promise<void> {
-  await change((list) => list.map((i) => (i.id === id ? { ...i, ...patch, updatedAt: now() } : i)));
+  await editItem<Idea>('idea', id, (i) => (i ? { ...i, ...patch, updatedAt: now() } : null));
 }
 
 export const deleteIdea = (id: string) => {

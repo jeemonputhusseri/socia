@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { CreateResponse } from './contracts';
+import { legacyItems, listsFrom, type Item } from './items';
 import { defaultSettings, withoutShareAsks, type Settings } from './settings';
 
 export type PostStatus = 'empty' | 'idea' | 'ready' | 'posted';
@@ -65,6 +66,8 @@ interface SettingsRow {
 class SocialDB extends Dexie {
   posts!: Table<Post, string>;
   settings!: Table<SettingsRow, string>;
+  /** Ideas, to-dos and skipped comments, one row each (items.ts). */
+  items!: Table<Item, string>;
 
   constructor() {
     super('socia');
@@ -98,6 +101,13 @@ class SocialDB extends Dexie {
           if (line) await posts.put({ ...p, remakeOf: line });
         }
       });
+    // v4: ideas, to-dos and skipped comments get a row each. The lists in Settings stay as they were.
+    this.version(4)
+      .stores({ posts: 'id, date, status, updated_at', settings: 'key', items: 'id, kind, dirty' })
+      .upgrade(async (tx) => {
+        const row = await tx.table<SettingsRow, string>('settings').get('main');
+        if (row) await tx.table<Item, string>('items').bulkPut(legacyItems(row.value));
+      });
     this.on('populate', (tx) => {
       tx.table('settings').add({ key: 'main', value: defaultSettings, updated_at: OLDEST });
       // The two posts already in ~/.claude/instagram/log.md
@@ -116,13 +126,25 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
+/** The settings, with the ideas and to-dos from their own rows (to change those, see itemStore.ts). */
 export async function getSettings(): Promise<Settings> {
   const row = await db.settings.get('main');
-  return withoutShareAsks({ ...defaultSettings, ...(row?.value ?? {}) });
+  const items = await db.items.where('kind').anyOf('idea', 'todo').toArray();
+  return withoutShareAsks({ ...defaultSettings, ...(row?.value ?? {}), ...listsFrom(items) });
 }
 
-export async function saveSettings(value: Settings): Promise<void> {
-  await db.settings.put({ key: 'main', value, updated_at: new Date().toISOString() });
+/**
+ * Saves the settings. The old lists inside them are kept as stored, never written.
+ * `upkeep` is for the one-time updates: settings nobody has edited on this device stay "oldest", so a
+ * new device's defaults never replace your real settings when it first syncs.
+ */
+export async function saveSettings(value: Settings, upkeep = false): Promise<void> {
+  await db.transaction('rw', db.settings, async () => {
+    const row = await db.settings.get('main');
+    const { ideas, todos, commentSkips } = row?.value ?? defaultSettings;
+    const updated_at = upkeep && row?.updated_at === OLDEST ? OLDEST : new Date().toISOString();
+    await db.settings.put({ key: 'main', value: { ...value, ideas, todos, commentSkips: commentSkips ?? [] }, updated_at });
+  });
 }
 
 export async function upsertPost(post: Omit<Post, 'created_at' | 'updated_at' | 'deleted_at'> & Partial<Post>): Promise<void> {

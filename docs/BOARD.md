@@ -5,49 +5,47 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 13:19 UTC. 28 open, 3 done, 0 discarded.
+Copied 2026-12-27 13:26 UTC. 28 open, 3 done, 0 discarded.
 
 ## What comes next, in this order
 
 1. **Drop the writing rotations that your numbers do not support** (Claude builds, simple, now, TAKE IT NEXT) `fewer-dials`
    - About a dozen choices change by date on every post: light, scene, everyday detail, hook shape, who it is for and more. Look at the numbers first, keep what helps, and make the instructions to the AI shorter.
-2. **Give ideas and to-dos their own place** (Claude builds, simple, now, TAKE IT NEXT) `ideas-own-place`
-   - Your ideas, to-dos and skipped comments are stored inside Settings and travel between devices as one lump. Store each on its own, so that nothing is lost when two devices change at once.
-3. **Save only what you changed in Settings** (Claude builds, simple, now, TAKE IT NEXT) `settings-save`
+2. **Save only what you changed in Settings** (Claude builds, simple, now, TAKE IT NEXT) `settings-save`
    - Settings are kept twice now, in the app and on your device, so every small wording change needs a one-time update. There have been 18 of those in a month. After this they are not needed.
-4. **Shall we stop adding writing rules for a few weeks?** (the owner decides, decide, now, TAKE IT NEXT) `q-pause-rules`
+3. **Shall we stop adding writing rules for a few weeks?** (the owner decides, decide, now, TAKE IT NEXT) `q-pause-rules`
    - Claude suggests yes. Each new rule brings more code, more checks and one more thing to look after. Any test we still run gets an end date, and is removed when it ends.
-5. **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
+4. **Which parts of Plan and Create do you really use?** (the owner decides, decide, now) `q-daily-use`
    - Name the cards and buttons you use most days, and the ones you never touch. Your answer decides what goes in the next tasks. Write it in the note here.
-6. **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
+5. **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
    - Socia's own list tells you to refresh the token by 20 January. The server already renews it by itself, so the job may be needless. Check, then remove it or explain it better.
-7. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
+6. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
    - New name, new bio, three best reels pinned, the link taken out, and the AI label on the last 12 reels. The words to copy are on Plan, under To do. Claude cannot see which ones you have ticked there. If they are all done, tick this.
-8. **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
+7. **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
    - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Goal: about 2 minutes a reel in place of 15, at no cost. You still add the music in Instagram.
-9. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
+8. **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - One tap: post now, or at 7:00. Never by itself. It needs one more Instagram permission and a new token from you. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
-10. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
+9. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
    - Now you paste the prompts into Gemini or Grok yourself. A script could make the week's clips every Sunday, but it is paid for by the second of video. You said to decide this later.
-11. **Compare remakes with fresh posts** (Claude builds, page, soon) `remake-compare`
+10. **Compare remakes with fresh posts** (Claude builds, page, soon) `remake-compare`
    - Wednesday and Sunday now remake past winners. Compare their views and sends with new lines, and decide how many remakes a week to keep. Also decide if the Trial reel step should be a choice and not a rule.
-12. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
+11. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
    - One day gets a name, for example Tiny joys Wednesday, so people come back for it. This adds a new writing rule, so it fits better after the simplifying.
-13. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
+12. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
    - A broadcast channel on Instagram, with the invite as the link in your bio.
-14. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
+13. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
    - Socia already has five big pages to comment on each day. The plan also asked for three pages with 30 to 100 thousand followers, and two brands. Add them in Settings.
-15. **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`
+14. **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`
    - On 5 December it did not show, because the app was installed from Brave. Installing it from Chrome should fix it. Share any picture and see if Socia is in the list.
-16. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
+15. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
    - Who follows the page and what it reaches, on one page, with a short message to send to brands.
-17. **Bring the strategy notes up to date** (Claude builds, page, later) `strategy-notes`
+16. **Bring the strategy notes up to date** (Claude builds, page, later) `strategy-notes`
    - They do not have the new story sizes or the Thursday post yet.
-18. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
+17. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
    - Pages of a similar size, with a reminder once a month. On 5 December you said it is not needed now.
-19. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
+18. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
    - We spoke of this on 5 December: your own pages first, other people's later. It touches almost every part of the app, so simplifying comes before it.
-20. **Sign in with Google** (Claude builds, build, later) `google-signin`
+19. **Sign in with Google** (Claude builds, build, later) `google-signin`
    - The email link works today, so this is only a comfort. The button exists but is hidden until Google is set up.
 
 ## Waiting
@@ -58,6 +56,9 @@ Copied 2026-12-27 13:19 UTC. 28 open, 3 done, 0 discarded.
 - **Turn the overlapping quality checks into one** (Claude builds, simple, now, TAKE IT NEXT) `one-check`
    - Live since 27 December. Create has one Check card with at most eight short lines, a button that fixes the easy ones, and Claude's reading in the same card when you ask. After posting there is one look, How it did, the same on Plan and in the Log. The score for your own quote is gone; the check reads that line too. The way posts are written did not change. Try the Ask Claude button in both cards once, then tick this if it is good.
    - Waiting for: your tick
+- **Give ideas and to-dos their own place** (Claude builds, simple, now, TAKE IT NEXT) `ideas-own-place`
+   - Each idea, to-do and skipped comment is now saved and sent on its own, so two devices changing at once both keep their changes. Your old lists stay in Settings, untouched, until this is proven. A new device can also no longer replace your real settings with the default ones. It is on this computer only. Before it goes live, you run one script in Supabase, once: the file 0006_items.sql.
+   - Waiting for: you to run one script in Supabase
 - **Cut Plan down to today and the week** (Claude builds, simple, now, TAKE IT NEXT) `plan-screen`
    - Live since 27 December. Plan is now today, one short Needs you list, and the week. The to-dos, review, recap, festival, profile and account check are lines in that list, and a tap opens each one. Warnings are lines there too. Replan is a small button under the week. Look at it on your phone and tick this if it is good.
    - Waiting for: your tick

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { waitingFrom } from './comments';
+import { loadSkips, waitingFrom } from './comments';
 import { foldReplies, isPermissionError, type IgComment } from './instagram';
 import './drafts'; // loaded here (it brings in the Anthropic SDK), so a slow load can't time out a test
 
@@ -174,5 +174,20 @@ describe('comments as Instagram really sends them (17 Dec 2026)', () => {
     expect(calls).toHaveLength(2); // the list, and one name for t2
     expect(threads.find((t) => t.id === 't2')?.username).toBe('meera_k');
     expect(waitingFrom(threads, me, new Set()).waiting.map((x) => x.id)).toEqual(['t2']);
+  });
+});
+
+describe('skipped comments', () => {
+  const fake = (settings: unknown, items: unknown) => {
+    const q = (result: unknown): any => new Proxy({}, { get: (_, k) => (k === 'then' ? (ok: any) => ok(result) : () => q(result)) });
+    return { from: (t: string) => q(t === 'settings' ? settings : items) } as any;
+  };
+  it('reads the rows and the old list in Settings together', async () => {
+    const skips = await loadSkips(fake({ data: { data: { commentSkips: ['1'] } } }, { data: [{ id: 'skip:2' }] }));
+    expect([...skips]).toEqual(['1', '2']);
+  });
+  it('still reads the old list before the new table exists', async () => {
+    const skips = await loadSkips(fake({ data: { data: { commentSkips: ['1'] } } }, { data: null, error: { message: 'no table' } }));
+    expect([...skips]).toEqual(['1']);
   });
 });

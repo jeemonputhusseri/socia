@@ -181,10 +181,14 @@ export async function loadComments(db: SupabaseClient<any, 'socia'>, skips: Set<
   return out;
 }
 
-/** The skipped comment ids, from the synced Settings. */
+/** The skipped comment ids: the latest 500 rows, and the old list in Settings (which is all there is until 0006 has run). */
 export async function loadSkips(db: SupabaseClient<any, 'socia'>): Promise<Set<string>> {
-  const { data } = await db.from('settings').select('data').limit(1).maybeSingle();
-  return new Set(((data?.data as { commentSkips?: string[] } | undefined)?.commentSkips ?? []).map(String));
+  const [old, rows] = await Promise.all([
+    db.from('settings').select('data').limit(1).maybeSingle(),
+    db.from('items').select('id').eq('kind', 'skip').is('deleted_at', null).order('updated_at', { ascending: false }).limit(500),
+  ]);
+  const list = (old.data?.data as { commentSkips?: string[] } | undefined)?.commentSkips ?? [];
+  return new Set([...list.map(String), ...(rows.data ?? []).map((r) => String(r.id).replace(/^skip:/, ''))]);
 }
 
 /** Posts a reply as the account. */

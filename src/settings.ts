@@ -68,11 +68,11 @@ export interface Settings {
   engagePages?: string[];
   /** The Instagram handle this Socia manages, shown in the header (without @). */
   pageName?: string;
-  /** The idea bank (see ideas.ts); merged idea by idea when settings sync. */
+  /** The idea bank (ideas.ts). Read here, saved in its own rows (items.ts); the stored list is an old copy. */
   ideas?: Idea[];
   /** One-time profile jobs ticked off on Plan. */
   profileSetup?: { pinned: boolean; highlight: boolean };
-  /** Your own jobs outside Socia, ticked off on Plan (todos.ts). */
+  /** Your own jobs outside Socia, ticked off on Plan (todos.ts). Saved in their own rows, like ideas. */
   todos?: Todo[];
   /** The month (YYYY-MM) Instagram's Account status was last checked. */
   accountCheck?: string;
@@ -102,7 +102,7 @@ export interface Settings {
   lastReview: string | null;
   /** Proven past winners to remake, in order, one a week (the playbook's remake bank). */
   remakeBank: { line: string; proof: string }[];
-  /** Comment ids you chose not to reply to (kept to the latest 500). */
+  /** The old copy of the comment ids you chose not to reply to; new ones get their own rows (items.ts). */
   commentSkips: string[];
 }
 
