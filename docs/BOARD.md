@@ -5,12 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:07 UTC. 29 open, 20 done, 0 discarded.
-
-## Going on now
-
-1. **Plan 7 reels and 2 posts a week** (Claude builds, build, now) `seven-two`
-   - From Monday 4 January: a reel every morning at 7:00, and a photo or carousel on Tuesday and Thursday at 7 pm. Plan, Create, the reminders, the targets and posting by itself all know it. It is built on top of the new Plan screen, so the two go live together.
+Copied 2026-12-31 19:09 UTC. 29 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -58,23 +53,26 @@ Copied 2026-12-31 19:07 UTC. 29 open, 20 done, 0 discarded.
    - Live since 31 December. Claude makes a draft reel on the laptop: clips, words, letters, timing and music. It shows up by itself in Socia on Plan, under Reel drafts, with no file or link. You change what you like, also the animation of each line and your page name as a watermark, and your phone makes the video. The New Year reel is the first draft. To check it: open it on Plan, get the clips on Wi-Fi, change a word, make the reel, and listen for the music. Then tick this.
    - Waiting for: you to open the New Year draft on your phone, change something and make the video, then tick it
 - **Step 1: never lose what you typed, and make the phone's Back button work** (Claude builds, fix, now) `ux-keep-work`
-   - Built and tested on the laptop, not live yet. What you type stays on your phone until you save or send it: posts, replies, to-dos, ideas and settings. Back closes what is on top, then goes to Plan, and only from there leaves Socia. Once live, try Back on your phone.
-   - Waiting for: going live after your New Year post, on 1 January after 7 pm
+   - Live since 1 January. What you type stays on your phone until you save or send it: posts, replies, to-dos, ideas and settings. Back closes what is on top, then goes to Plan, and only from there leaves Socia.
+   - Waiting for: It is live. You to type something in Create, leave, come back and press your phone's Back button, then tick it
 - **Step 3: one post, one short page: Words, Video, Post** (Claude builds, simple, soon) `ux-one-post`
    - Reviewing one post is about six phone screens long with around 40 things to tap. Make it three short steps: read and approve the words, make the reel or photo, then post it. Ready must mean the video is made too, not only the words. Keep the finished video on the phone, because today it is gone when you leave the page. The prompts, other first lines and the long checklist fold away until you want them.
    - Waiting for: Built and tested on the laptop, not live yet. Look at the three pictures in the chat, then say when it may go live.
 - **Step 1: a post that is gone from Instagram should not count in your numbers** (Claude builds, fix, now) `removed-post-counts`
-   - Built and tested on the laptop, not live yet. When Socia reads Instagram, it notices a post that is gone and stops counting it. The day shows the post that is really there, as a reel, image or carousel, as Instagram says. Once live, Claude checks that 31 December shows your real reel.
-   - Waiting for: going live after your New Year post, on 1 January after 7 pm
+   - Live since 1 January. When Socia reads Instagram, it notices a post that is gone and stops counting it. The day shows the post that is really there, as a reel, image or carousel, as Instagram says. To check it: on Plan, open Week by week and look at 31 December.
+   - Waiting for: It is live. You to look if 31 December shows the right reel and number, then tick it
 - **Step 2: Plan shows one thing to do next** (Claude builds, simple, now) `plan-one-next`
-   - Built and tested on the laptop, not live yet. One card on top says the next step and has one button: write, read, make the video, post, share to your story, answer comments. Below it are the days coming up. Your jobs and tips are behind When you have time, and all other days are behind Week by week. A reel draft from Claude sits on its own day, in every list and in the reminders.
-   - Waiting for: going live with step 1, on 1 January after 7 pm
+   - Live since 1 January. One card on top says the next step and has one button: write, read, make the video, post, share to your story, answer comments. Below it are the days coming up. Your jobs and tips are behind When you have time, and all other days are behind Week by week. A reel draft from Claude sits on its own day, in every list and in the reminders.
+   - Waiting for: It is live. You to use the new Plan for a day, then tick it
 - **Step 1: reminders and Create open the draft you already have** (Claude builds, fix, now) `right-draft-opens`
-   - Built and tested on the laptop, not live yet. The 6:15 and 9 pm reminders open the draft they speak of. Create starts on the next day with nothing written, and asks before it replaces a draft. A post that went out is never written over. The false warnings about tomorrow and about Thursday carousels are gone.
-   - Waiting for: going live after your New Year post, on 1 January after 7 pm
+   - Live since 1 January. The 6:15 and 9 pm reminders open the draft they speak of. Create starts on the next day with nothing written, and asks before it replaces a draft. A post that went out is never written over. The false warnings about tomorrow and about Thursday carousels are gone.
+   - Waiting for: It is live. You to tap a reminder and see that the right post opens, then tick it
+- **Plan 7 reels and 2 posts a week** (Claude builds, build, now) `seven-two`
+   - Live since 1 January. From Monday 4 January: a reel every morning at 7:00, and a photo or carousel on Tuesday and Thursday at 7 pm. Plan, Create, the reminders, the targets and posting by itself all know it. To check it: on Tuesday 5 January, set a photo to go out at 7 pm and see that it does. Then tick this.
+   - Waiting for: your first 7 pm photo, on Tuesday 5 January
 - **Your key numbers on top of Plan** (Claude builds, build, now) `key-numbers`
-   - You asked for this on 1 January. One line at the top of the first screen: followers and the change in a week, views of the last 7 days, and how many reels and posts of this week are out. A tap opens Numbers.
-   - Waiting for: going live tonight, 1 January, at about 7:10 pm (you said yes)
+   - Live since 1 January. One line at the top of the first screen: followers and the change in a week, views of the last 7 days, and how many reels and posts of this week are out. A tap opens Numbers.
+   - Waiting for: you to look at it on your phone, then tick it
 
 ## New from Claude, not placed by the owner yet
 
