@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, ExternalLink, ImagePlus, Sparkles, X } from 'lucide-react';
+import { ChevronRight, Copy, ExternalLink, ImagePlus, Sparkles, X } from 'lucide-react';
 import type { Settings } from '../settings';
-import { Button, Card, CardHeader } from '../ui';
+import { Button } from '../ui';
+import { cardTones } from '../ui/Card';
 import { daysBetween, todayIST } from '../dates';
 import { draftEngageComment, type OtherPost } from '../comments';
 import { shrinkImage } from '../ideas';
@@ -77,7 +78,7 @@ function doneToday(today: string): string[] {
  * of their audience. With a Facebook-login token Socia reads each page's latest post itself
  * (Instagram's Business Discovery); otherwise you add a screenshot or caption. You post it yourself.
  */
-export function EngageSection({ settings }: { settings: Settings }) {
+export function EngageSection({ settings, quiet = false }: { settings: Settings; /** Something above it matters more now. */ quiet?: boolean }) {
   const today = todayIST();
   const pages = pagesForToday(settings.engagePages ?? [], today);
   const [done, setDone] = useState<string[]>(() => doneToday(today));
@@ -97,6 +98,7 @@ export function EngageSection({ settings }: { settings: Settings }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null); // the page that is open
 
   const mark = (page: string, on: boolean) => {
     const next = on ? [...new Set([...done, page])] : done.filter((p) => p !== page);
@@ -136,8 +138,10 @@ export function EngageSection({ settings }: { settings: Settings }) {
     setBusy(null);
   }
 
+  const started = useRef(false);
   /** Options for every page not done yet, one after another. */
   async function draftAll(onlyNew = false) {
+    started.current = true; // the first post it can read must not start a second round
     for (const page of pages.filter((p) => !done.includes(p) && !(onlyNew && drafts[p]?.length))) {
       setBusy(page);
       await draftOne(page);
@@ -146,11 +150,9 @@ export function EngageSection({ settings }: { settings: Settings }) {
   }
 
   // Once reading works, today's pages are drafted when the section opens, once a day.
-  const started = useRef(false);
   useEffect(() => {
     if (started.current || !reads || !pages.length || stored(AUTO_KEY) === today) return;
     if (pages.every((p) => done.includes(p) || drafts[p]?.length)) return;
-    started.current = true;
     store(AUTO_KEY, today);
     void draftAll(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -176,99 +178,117 @@ export function EngageSection({ settings }: { settings: Settings }) {
     setTimeout(() => setCopied(null), 1500);
   }
 
+  const count = done.filter((p) => pages.includes(p)).length;
+  const left = pages.filter((p) => !done.includes(p));
+  const toWrite = left.filter((p) => !drafts[p]?.length).length;
+
+  if (!pages.length)
+    return (
+      <section className="flex flex-col gap-1 px-1">
+        <h2 className="m-0 font-display text-xl font-semibold">Comment on bigger pages</h2>
+        <p className="m-0 text-sm text-ink-soft">
+          Add 10 to 20 bigger pages like yours (good morning, quotes, gentle wellness) under Settings → Captions and ideas. Socia picks 5 of them each day.
+        </p>
+      </section>
+    );
   return (
-    <>
-      <div className="mt-2 px-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Grow · comment on bigger pages</div>
-        <p className="m-0 text-xs text-muted">
-          5 a day, around their posting time. A warm, specific comment puts your page in front of their audience. Never promote your page.
+    <section className="flex flex-col gap-3">
+      <div className="px-1">
+        <h2 className="m-0 font-display text-xl font-semibold">{left.length ? 'Comment on bigger pages' : 'Today’s pages are done'}</h2>
+        <p className="m-0 text-[13px] text-muted">
+          {count} of {pages.length} done today. {left.length > 0 && 'Be warm, and never promote your page.'}
         </p>
       </div>
-      <Card>
-        {!pages.length ? (
-          <p className="m-0 text-sm text-ink-soft">
-            Add 10 to 20 bigger pages in your niche (good-morning, quote and gentle wellness pages) under Settings → Captions and ideas. Socia picks 5 of them each day.
-          </p>
-        ) : (
-          <>
-            <CardHeader title={`Today's pages · ${done.filter((p) => pages.includes(p)).length} of ${pages.length} done`} />
-            <p className="m-0 text-xs text-muted">
-              {reads
-                ? "Socia reads each page's latest post and drafts 3 comments for it. Open the post, paste the one you like and post it yourself."
-                : 'Socia tries to read each page\'s latest post (this needs a Facebook-login token). If it can\'t, screenshot their latest post or copy its caption, add it here, and Socia drafts 3 comments that fit it.'}
-            </p>
-            <Button variant="primary" disabled={busy !== null} onClick={() => void draftAll()}>
-              <Sparkles size={16} aria-hidden="true" />
-              {busy ? `Drafting for @${busy}…` : 'Draft comments for all pages'}
-            </Button>
-            {pages.map((page) => (
-              <div key={page} className={`rounded-xl border border-line p-3 flex flex-col gap-2 ${done.includes(page) ? 'opacity-60' : ''}`}>
-                <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-2 flex-1 min-w-0 text-sm font-medium">
-                    <input type="checkbox" checked={done.includes(page)} onChange={(e) => mark(page, e.target.checked)} />
-                    <span className="truncate">@{page}</span>
-                  </label>
-                  <a
-                    href={posts[page]?.permalink ?? `https://www.instagram.com/${page}/`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-xl text-xs font-medium border border-line-strong text-ink"
-                  >
-                    <ExternalLink size={14} aria-hidden="true" />
-                    {posts[page]?.permalink ? 'Open post' : 'Open'}
-                  </a>
-                </div>
-                {posts[page] && (
-                  <div className="text-xs text-ink-soft">
-                    <span className="text-muted">Their latest post · {postAge(posts[page].timestamp)}</span>
-                    {posts[page].caption && <p className="m-0 mt-0.5 line-clamp-2">{posts[page].caption}</p>}
-                  </div>
-                )}
-                {notes[page] && <p className="m-0 text-xs text-muted">{notes[page]}</p>}
-                {!posts[page] && (
-                <>
-                <label className="sr-only" htmlFor={`cap-${page}`}>
-                  Their latest caption
+      {toWrite > 1 && (
+        <Button variant={quiet ? 'ghost' : 'primary'} className="min-h-13 text-base" disabled={busy !== null} onClick={() => void draftAll(true)}>
+          <Sparkles size={18} aria-hidden="true" />
+          {busy ? `Writing for @${busy}…` : `Write comments for ${toWrite} pages`}
+        </Button>
+      )}
+      <ul className={`m-0 p-0 list-none rounded-2xl border divide-y divide-line ${cardTones.default}`}>
+        {pages.map((page) => {
+          const open = picked === page;
+          const ready = drafts[page]?.length ?? 0;
+          const isDone = done.includes(page);
+          return (
+            <li key={page}>
+              <div className="flex items-center">
+                <label className="grid place-items-center w-12 min-h-14 shrink-0 cursor-pointer">
+                  <input type="checkbox" className="w-5 h-5 accent-accent" aria-label={`Done with @${page}`} checked={isDone} onChange={(e) => { mark(page, e.target.checked); if (e.target.checked && open) setPicked(null); }} />
                 </label>
-                <textarea
-                  id={`cap-${page}`}
-                  rows={2}
-                  placeholder="Or paste their latest caption"
-                  value={captions[page] ?? ''}
-                  onChange={(e) => setCaptions({ ...captions, [page]: e.target.value })}
-                  className="w-full rounded-xl border border-line bg-ground p-2.5 text-[13px]"
-                />
-                <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
-                  <ImagePlus size={14} aria-hidden="true" />
-                  {shots[page] ? 'Screenshot added' : 'Add a screenshot of their latest post'}
-                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => void addShot(page, e.target.files?.[0])} />
-                  {shots[page] && (
-                    <button type="button" aria-label="Remove screenshot" className="text-muted" onClick={(e) => { e.preventDefault(); setShots((x) => { const { [page]: _, ...rest } = x; return rest; }); }}>
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  )}
-                </label>
-                </>
-                )}
-                {(drafts[page] ?? []).map((option, i) => (
-                  <div key={i} className="flex items-start gap-2 rounded-xl border border-accent-line bg-accent-ground p-2.5">
-                    <span className="flex-1 text-[13px]">{option}</span>
-                    <Button variant="quiet" className="min-h-8 px-2 text-xs shrink-0" onClick={() => void copy(`${page}-${i}`, option)}>
-                      <Copy size={14} aria-hidden="true" />
-                      {copied === `${page}-${i}` ? 'Copied' : 'Copy'}
-                    </Button>
-                  </div>
-                ))}
-                {errors[page] && <p className="m-0 text-xs text-bad">{errors[page]}</p>}
-                <Button className="min-h-9 text-xs" disabled={busy !== null} onClick={() => void draft(page)}>
-                  <Sparkles size={14} aria-hidden="true" />
-                  {busy === page ? 'Drafting…' : drafts[page]?.length ? 'Draft 3 more' : 'Draft 3 comments'}
-                </Button>
+                <button type="button" aria-expanded={open} onClick={() => setPicked(open ? null : page)} className="flex-1 min-w-0 min-h-14 py-2 pr-4 flex items-center gap-2 text-left cursor-pointer">
+                  <span className="flex-1 min-w-0">
+                    <span className={`block truncate text-[15px] ${isDone ? 'text-muted line-through' : ''}`}>@{page}</span>
+                    {!isDone && (
+                      <span className={`block text-[13px] ${errors[page] ? 'text-bad' : 'text-muted'}`}>
+                        {busy === page ? 'Writing…' : errors[page] ? 'That did not work' : ready ? `${ready} comments to choose from` : 'Nothing written yet'}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight size={18} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
+                </button>
               </div>
-            ))}
-          </>
-        )}
-      </Card>
-    </>
+              {open && (
+                <div className="px-4 pb-4 flex flex-col gap-3">
+                  {posts[page] && (
+                    <div className="text-[13px] text-ink-soft">
+                      <span className="text-muted">Their latest post, {postAge(posts[page].timestamp)}</span>
+                      {posts[page].caption && <p className="m-0 mt-0.5 line-clamp-2">{posts[page].caption}</p>}
+                    </div>
+                  )}
+                  {(drafts[page] ?? []).map((option, i) => (
+                    <div key={i} className="flex items-start gap-2 rounded-xl border border-accent-line bg-accent-ground py-1 pl-3">
+                      <span className="flex-1 min-w-0 py-2 text-[15px] leading-snug break-words">{option}</span>
+                      <button type="button" className="shrink-0 min-h-11 px-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent cursor-pointer" onClick={() => void copy(`${page}-${i}`, option)}>
+                        <Copy size={14} aria-hidden="true" />
+                        {copied === `${page}-${i}` ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  ))}
+                  <a href={posts[page]?.permalink ?? `https://www.instagram.com/${page}/`} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl text-sm font-medium border border-line-strong text-ink no-underline">
+                    <ExternalLink size={16} aria-hidden="true" />
+                    {posts[page]?.permalink ? 'Open their post' : 'Open their page'}
+                  </a>
+                  {notes[page] && <p className="m-0 text-[13px] text-muted">{notes[page]}</p>}
+                  {errors[page] && <p className="m-0 text-[13px] text-bad">{errors[page]}</p>}
+                  {!posts[page] && (
+                    <>
+                      {!reads && <p className="m-0 text-[13px] text-muted">If Socia cannot read their post, paste its caption or add a screenshot here.</p>}
+                      <label className="sr-only" htmlFor={`cap-${page}`}>
+                        Their latest caption
+                      </label>
+                      <textarea
+                        id={`cap-${page}`}
+                        rows={2}
+                        placeholder="Their latest caption"
+                        value={captions[page] ?? ''}
+                        onChange={(e) => setCaptions({ ...captions, [page]: e.target.value })}
+                        className="w-full rounded-xl border border-line bg-ground p-2.5 text-[15px]"
+                      />
+                      <div className="flex items-center gap-2">
+                        <label className="inline-flex items-center gap-2 min-h-11 text-sm text-ink-soft cursor-pointer focus-within:outline-2 focus-within:outline-accent">
+                          <ImagePlus size={16} aria-hidden="true" />
+                          {shots[page] ? 'Screenshot added' : 'Add a screenshot'}
+                          <input type="file" accept="image/*" className="sr-only" onChange={(e) => void addShot(page, e.target.files?.[0])} />
+                        </label>
+                        {shots[page] && (
+                          <Button variant="quiet" className="px-3" aria-label="Remove screenshot" onClick={() => setShots((x) => { const { [page]: _, ...rest } = x; return rest; })}>
+                            <X size={16} aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                  <Button variant={ready ? 'quiet' : 'ghost'} disabled={busy !== null} onClick={() => void draft(page)}>
+                    <Sparkles size={16} aria-hidden="true" />
+                    {busy === page ? 'Writing…' : ready ? 'Write 3 others' : 'Write 3 comments'}
+                  </Button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

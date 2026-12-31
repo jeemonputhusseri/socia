@@ -4,6 +4,7 @@ import { db } from '../db';
 import { lineOf } from '../screenText';
 import { Copy, ExternalLink, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
+import { Fold } from '../components/Fold';
 import type { Settings } from '../settings';
 import { canCallServer } from '../api';
 import { usePullToRefresh } from '../usePullToRefresh';
@@ -13,7 +14,7 @@ import { Thumb } from '../components/Thumb';
 import { toast } from '../toast';
 import { Swipe } from '../components/Swipe';
 import { useKept } from '../kept';
-import { draftReplies, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
+import { draftReplies, firstOnes, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
@@ -46,14 +47,17 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
+/** How many new comments show at first. */
+const FIRST = 5;
+
 /** Posts, each keeping only the comments that pass `keep`; posts left empty are dropped. */
 const only = (posts: PostComments[], keep: (c: WaitingComment) => boolean) =>
   posts.map((p) => ({ ...p, waiting: p.waiting.filter(keep) })).filter((p) => p.waiting.length);
 
 /**
  * Comments waiting for a reply: Gemini drafts, you edit, you tap Send. Nothing posts on its own.
- * New comments come first and are drafted together; people who wrote back after your reply are
- * optional, listed below, and drafted only when you ask for one.
+ * New comments come first, then today's bigger pages. People who wrote back after your reply are
+ * optional: folded away at the end, and drafted only when you ask for one.
  */
 export function CommentsTab({ settings }: { settings: Settings }) {
   const { loading, data, error } = useComments();
@@ -70,6 +74,8 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [itemError, setItemError] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(0);
+  const [all, setAllShown] = useState(false); // more than the first few comments
+  const [writing, setWriting] = useState<string | null>(null); // the comment you answer yourself
 
   // Uses the list kept on this device unless it is over 30 minutes old; refresh any time below.
   useEffect(() => {
@@ -146,48 +152,61 @@ export function CommentsTab({ settings }: { settings: Settings }) {
     );
   }
 
+  const has = (c: WaitingComment) => !!(drafts[c.id] ?? '').trim();
   /** One comment: who and when, what they said, the reply box, Send and Skip. */
   const item = (c: WaitingComment, p: PostComments) => (
     <Swipe key={c.id} label="Skip" onSwipe={() => skip(c)}>
     <div className="rounded-xl border border-line bg-card p-3 flex flex-col gap-2">
-      <div className="text-xs text-muted">
+      <div className="text-[13px] text-muted">
         {c.username ? `@${c.username}` : 'Someone'} · {ago(c.timestamp)}
         {c.likeCount ? ` · ${c.likeCount} ♥` : ''}
       </div>
       {isMediaOnly(c) ? (
-        <div className="text-sm leading-snug text-muted italic">GIF or sticker · you can answer with one of your own in Instagram</div>
+        <div className="text-[15px] leading-snug text-muted italic">GIF or sticker · you can answer with one of your own in Instagram</div>
       ) : (
-        <div className="text-sm leading-snug">{c.text}</div>
+        <div className="text-[15px] leading-snug break-words">{c.text}</div>
       )}
-      <label className="sr-only" htmlFor={`reply-${c.id}`}>
-        Reply to {c.username ? `@${c.username}` : 'this comment'}
-      </label>
-      <textarea
-        id={`reply-${c.id}`}
-        rows={2}
-        value={drafts[c.id] ?? ''}
-        placeholder={c.followUp ? 'Optional: write a reply, or tap Draft' : 'Write a reply, or tap Draft above'}
-        onChange={(e) => setDrafts((d) => ({ ...d, [c.id]: e.target.value }))}
-        className="w-full rounded-xl border border-line bg-ground p-2.5 text-[13px] leading-relaxed"
-      />
-      {itemError[c.id] && <p className="m-0 text-xs text-bad">{itemError[c.id]}</p>}
+      {(has(c) || writing === c.id) && (
+        <>
+          <label className="sr-only" htmlFor={`reply-${c.id}`}>
+            Reply to {c.username ? `@${c.username}` : 'this comment'}
+          </label>
+          <textarea
+            id={`reply-${c.id}`}
+            // Opened by a tap on Reply: ready to type.
+            autoFocus={writing === c.id && !has(c)}
+            rows={has(c) ? Math.min(5, Math.ceil(drafts[c.id].length / 38) + 1) : 2}
+            value={drafts[c.id] ?? ''}
+            placeholder="Write a reply"
+            onFocus={() => setWriting(c.id)}
+            onChange={(e) => setDrafts((d) => ({ ...d, [c.id]: e.target.value }))}
+            className="w-full rounded-xl border border-line bg-ground p-2.5 text-base leading-normal"
+          />
+        </>
+      )}
+      {itemError[c.id] && <p className="m-0 text-[13px] text-bad">{itemError[c.id]}</p>}
       <div className="flex gap-2">
-        {c.followUp && !(drafts[c.id] ?? '').trim() ? (
-          <Button className="flex-1 min-h-9 text-xs" disabled={drafting !== null} onClick={() => void draft([{ ...p, waiting: [c] }], c.id)}>
-            <Sparkles size={14} aria-hidden="true" />
-            {drafting === c.id ? 'Drafting…' : 'Draft'}
-          </Button>
-        ) : (
-          <Button variant="primary" className="flex-1 min-h-9 text-xs" disabled={busy === c.id || !(drafts[c.id] ?? '').trim()} onClick={() => void send(c)}>
-            <Send size={14} aria-hidden="true" />
+        {has(c) || writing === c.id ? (
+          <Button variant="primary" className="flex-1" disabled={busy === c.id || !has(c)} onClick={() => void send(c)}>
+            <Send size={16} aria-hidden="true" />
             {busy === c.id ? 'Sending…' : 'Send reply'}
           </Button>
+        ) : (
+          <>
+            <Button className="px-3" onClick={() => setWriting(c.id)}>
+              Reply
+            </Button>
+            <Button className="flex-1 px-2 gap-1.5 whitespace-nowrap" disabled={drafting !== null} onClick={() => void draft([{ ...p, waiting: [c] }], c.id)}>
+              <Sparkles size={16} aria-hidden="true" />
+              {drafting === c.id ? 'Writing…' : 'Write it for me'}
+            </Button>
+          </>
         )}
-        <Button className="min-h-9 text-xs" disabled={busy === c.id} onClick={() => skip(c)}>
+        <Button variant="quiet" className="px-2" disabled={busy === c.id} onClick={() => skip(c)}>
           Skip
         </Button>
       </div>
-      <ReplyInInstagram text={drafts[c.id] ?? ''} href={commentLink(p.permalink, c.id)} />
+      {(has(c) || writing === c.id || isMediaOnly(c)) && <ReplyInInstagram text={drafts[c.id] ?? ''} href={commentLink(p.permalink, c.id)} />}
     </div>
     </Swipe>
   );
@@ -204,68 +223,70 @@ export function CommentsTab({ settings }: { settings: Settings }) {
     </div>
   );
 
+  const problem = error || draftError || (data && !data.ok ? data.message : '');
+  const shownPosts = all ? fresh : firstOnes(fresh, FIRST);
+  const toWrite = fresh.reduce((n, p) => n + p.waiting.filter((c) => !has(c)).length, 0);
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <PullIndicator pull={pull} refreshing={refreshing} />
-      <Card tone={total ? 'hero' : 'default'}>
-        <CardHeader
-          title={
-            !data ? (loading ? 'Checking comments…' : 'Comments') : total ? `${total} comment${total > 1 ? 's' : ''} waiting` : data.ok ? 'All caught up' : 'Comments'
-          }
-          right={
-            <Button variant="quiet" aria-label="Refresh" className="px-2" disabled={loading} onClick={() => void refresh()}>
-              <RefreshCw size={18} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
-            </Button>
-          }
-        />
-        <p className="m-0 text-xs text-muted">
-          New comments on your posts of the last 30 days. Reply within 2 hours of posting when you can: warm and short. Nothing is posted until you
-          tap Send.
-          {optional ? ` ${optional} optional follow-up${optional > 1 ? 's' : ''} below.` : ''}
-          {sent ? ` ${sent} sent this visit.` : ''}
-        </p>
-        {updated != null && (
-          <p className="m-0 text-[11px] text-muted">
-            {loading ? 'Checking Instagram…' : `Updated ${updated < 1 ? 'just now' : `${updated} min ago`}`} · refreshes every 30 min, or pull down
-          </p>
-        )}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center gap-2 px-1">
+          <div className="flex-1 min-w-0">
+            <h2 className="m-0 font-display text-xl font-semibold">
+              {!data ? (loading ? 'Looking for comments…' : 'Comments') : total ? `${total} new comment${total > 1 ? 's' : ''}` : data.ok ? 'All comments answered' : 'Comments'}
+            </h2>
+            {(updated != null || sent > 0) && (
+              <p className="m-0 text-[13px] text-muted">
+                {updated != null && (loading ? 'Checking Instagram…' : `Checked ${updated < 1 ? 'just now' : updated < 120 ? `${updated} min ago` : `${Math.round(updated / 60)} hours ago`}`)}
+                {sent ? ` · ${sent} sent` : ''}
+              </p>
+            )}
+          </div>
+          <Button variant="quiet" aria-label="Refresh" className="px-3" disabled={loading} onClick={() => void refresh()}>
+            <RefreshCw size={18} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+          </Button>
+        </div>
         {!loading && !!data?.unchecked && (
-          <p className="m-0 text-[11px] text-warn">
-            Instagram was slow: {data.unchecked} older post{data.unchecked > 1 ? 's' : ''} not checked this time. Refresh to read the rest.
+          <p className="m-0 px-1 text-[13px] text-warn">
+            Instagram was slow: {data.unchecked} older post{data.unchecked > 1 ? 's' : ''} not checked. Refresh to read the rest.
           </p>
         )}
-        {total > 0 && (
-          <Button variant="primary" disabled={drafting !== null} onClick={() => void draft(fresh, 'all')}>
-            <Sparkles size={16} aria-hidden="true" />
-            {drafting === 'all' ? 'Drafting…' : fresh.some((p) => p.waiting.some((c) => drafts[c.id])) ? 'Draft the rest' : `Draft ${Math.min(total, 30)} repl${total > 1 ? 'ies' : 'y'}`}
+        {!data && !loading && !error && !canCallServer() && <p className="m-0 px-1 text-sm text-warn">Sign in under Settings to read your comments here.</p>}
+        {problem && <p className="m-0 px-1 text-sm text-bad">{problem}</p>}
+        {toWrite > 1 && (
+          <Button variant="primary" className="min-h-13 text-base" disabled={drafting !== null} onClick={() => void draft(fresh, 'all')}>
+            <Sparkles size={18} aria-hidden="true" />
+            {drafting === 'all' ? 'Writing…' : toWrite < total ? 'Write the other replies for me' : `Write ${Math.min(total, 30)} replies for me`}
           </Button>
         )}
-        {!data && !loading && !error && !canCallServer() && <p className="m-0 text-xs text-warn">Sign in under Settings to read your comments here.</p>}
-        {(error || draftError || (data && !data.ok && data.message)) && <p className="m-0 text-xs text-bad">{error || draftError || data?.message}</p>}
-      </Card>
+        {total > 0 && <p className="m-0 px-1 -mt-1 text-[13px] text-muted">Nothing is posted until you tap Send.</p>}
 
-      {fresh.map((p) => (
-        <Card key={p.mediaId}>
-          {postHeader(p)}
-          {p.waiting.map((c) => item(c, p))}
-        </Card>
-      ))}
+        {shownPosts.map((p) => (
+          <Card key={p.mediaId}>
+            {postHeader(p)}
+            {p.waiting.map((c) => item(c, p))}
+          </Card>
+        ))}
+        {total > FIRST && (
+          <button type="button" aria-expanded={all} onClick={() => setAllShown(!all)} className="self-start min-h-11 px-1 text-[15px] font-semibold text-accent cursor-pointer">
+            {all ? 'Show fewer' : `Show ${total - FIRST} more`}
+          </button>
+        )}
+      </section>
+
+      <EngageSection settings={settings} quiet={toWrite > 1} />
 
       {optional > 0 && (
-        <>
-          <div className="mt-2 px-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Optional · wrote back after your reply</div>
-            <p className="m-0 text-xs text-muted">The conversation can end here. Reply if it adds something; a heart on Instagram is enough otherwise.</p>
-          </div>
-          {followUps.map((p) => (
-            <Card key={`f-${p.mediaId}`} tone="quiet">
-              {postHeader(p)}
-              {p.waiting.map((c) => item(c, p))}
-            </Card>
-          ))}
-        </>
+        <Fold title={`${optional} wrote back after your reply`} hint="You can leave these, or give a heart on Instagram">
+            {followUps.map((p) => (
+              <div key={p.mediaId} className="flex flex-col gap-2">
+                {postHeader(p)}
+                {p.waiting.map((c) => item(c, p))}
+              </div>
+            ))}
+        </Fold>
       )}
-      <EngageSection settings={settings} />
     </div>
   );
 }
@@ -283,27 +304,19 @@ function ReplyInInstagram({ text, href }: { text: string; href: string | null })
     setTimeout(() => setCopied(false), 1500);
   }
   if (!href && !has) return null;
+  const link = 'inline-flex items-center gap-1.5 min-h-11 text-[13px] text-muted cursor-pointer';
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
-      <span className="w-full text-[11px] text-muted">Or reply in Instagram yourself (paste it, or send a GIF):</span>
+    <div className="flex flex-wrap gap-x-5 -my-1">
       {has && (
-        <Button className="flex-1 min-h-9 px-3 text-xs" onClick={() => void copy()}>
+        <button type="button" className={link} onClick={() => void copy()}>
           <Copy size={14} aria-hidden="true" />
-          {copied ? 'Copied' : 'Copy draft'}
-        </Button>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
       )}
       {href && (
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => {
-            if (has) void copyText(text.trim());
-          }}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-9 px-3 rounded-xl text-xs font-medium border border-line-strong text-ink"
-        >
+        <a href={href} target="_blank" rel="noreferrer" className={link} onClick={() => { if (has) void copyText(text.trim()); }}>
           <ExternalLink size={14} aria-hidden="true" />
-          {has ? 'Copy & open' : 'Open in Instagram'}
+          {has ? 'Copy it and open Instagram' : 'Answer in Instagram'}
         </a>
       )}
     </div>

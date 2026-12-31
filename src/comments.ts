@@ -194,6 +194,16 @@ export async function skipComment(c: WaitingComment): Promise<void> {
   drop(c.id);
 }
 
+/** Pure: the posts with their first `n` comments in all, so a long list starts short. */
+export function firstOnes(posts: PostComments[], n: number): PostComments[] {
+  let left = n;
+  return posts.flatMap((p) => {
+    const waiting = p.waiting.slice(0, left);
+    left -= waiting.length;
+    return waiting.length ? [{ ...p, waiting }] : [];
+  });
+}
+
 /** Share of comments from others that got your reply, over the posts checked (null if none). */
 export function replyRate(d: CommentsResult | null): number | null {
   if (!d?.ok || !d.totals.fromOthers) return null;
