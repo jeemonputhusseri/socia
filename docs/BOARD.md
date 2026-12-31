@@ -5,12 +5,11 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:41 UTC. 30 open, 20 done, 0 discarded.
+Copied 2026-12-31 19:47 UTC. 32 open, 20 done, 0 discarded.
 
 ## Going on now
 
-1. **Step 5: Numbers, Comments and Log give the answer first** (Claude builds, simple, soon) `ux-reading`
-   - Seen with your real data: Numbers and Comments are 7 to 8 phone screens long, and Log is 72 with no search. Numbers starts with three lines: followers gained or lost, your best post, and what to do more of. Comments shows new ones first, then today's pages, and folds the optional replies. Log gets a search. Larger small text on every screen.
+1. **Making Comments short: new comments first, then today's pages (the Comments part of step 5)** () `live-2`
 
 ## What comes next, in this order
 
@@ -66,6 +65,9 @@ Copied 2026-12-31 19:41 UTC. 30 open, 20 done, 0 discarded.
 - **Step 3: one post, one short page: Words, Video, Post** (Claude builds, simple, soon) `ux-one-post`
    - Live since 1 January. Each post has one page with three steps: Words, Video (or Pictures), Post. The finished video or pictures stay on your phone when you leave the page. If you change the words after that, the page tells you to make the video again. The other texts and the checklist are folded away. To check it: open a post on Plan, make its video, leave, and come back.
    - Waiting for: It is live. You to take one post from words to posted on your phone, then tick it
+- **Step 5: Numbers and Log give the answer first, and a tidier Settings** (Claude builds, simple, soon) `ux-reading`
+   - Numbers starts with three lines: followers gained or lost, your best post, and what to do more of. The rest folds into groups. Log is one short row per post, by month, with a search and Most views. Settings has all posting days in one group and plainer labels. Comments is now a task of its own.
+   - Waiting for: you to try it on your phone and tick it. It is live
 - **Step 1: a post that is gone from Instagram should not count in your numbers** (Claude builds, fix, now) `removed-post-counts`
    - Live since 1 January. When Socia reads Instagram, it notices a post that is gone and stops counting it. The day shows the post that is really there, as a reel, image or carousel, as Instagram says. To check it: on Plan, open Week by week and look at 31 December.
    - Waiting for: It is live. You to look if 31 December shows the right reel and number, then tick it
@@ -94,6 +96,8 @@ Copied 2026-12-31 19:41 UTC. 30 open, 20 done, 0 discarded.
    - Reel drafts read the clips in a new, quicker way: a 25 second reel took under 15 seconds on the laptop. The Make the reel on your posts still uses the old way and took over a minute for 10 seconds. It can use the new way as well.
 - **Step 6: after a month, decide if Socia needs five tabs** (the owner decides, decide, later) `fewer-tabs`
    - One review would make it four: Today, Posts, Comments and Numbers, with Create as a button and Log inside Posts. It is a big change to your morning habit, so first use the simpler screens for a month. Then you say what you did not miss.
+- **Comments shows the new ones first** (Claude builds, simple, soon) `ux-comments`
+   - This was part of step 5. New comments first, then today's pages, and the optional replies fold away. The screen was 7 to 8 phone screens long.
 
 ## Done
 
