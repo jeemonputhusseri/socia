@@ -8,7 +8,7 @@ import { megabytes } from '../clips';
 import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
 import { openVideo } from '../clipReader';
 import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor } from '../draftVideo';
-import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MOST_PARTS, newPart, PART, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftPart, type Letters, type ReelDraft } from '../reelDraft';
+import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, MOST_PARTS, newPart, PART, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftPart, type Letters, type ReelDraft } from '../reelDraft';
 import { canMakeReels, goTo, loadReelFonts, REEL } from '../reelVideo';
 import { toast } from '../toast';
 import { FindClips } from './FindClips';
@@ -51,7 +51,7 @@ function Choice<T extends string | number | boolean>({ label, value, options, di
 const seconds = (n: number) => `${n.toFixed(1)}s`;
 
 /** Opens a draft by its name, and shows the editor once it is read. */
-export default function DraftEditor({ id, onClose }: { id: string; onClose: () => void }) {
+export default function DraftEditor({ id, handle, onClose }: { id: string; handle: string; onClose: () => void }) {
   const [draft, setDraft] = useState<ReelDraft | null | undefined>();
   useEffect(() => {
     void allDrafts().then((all) => setDraft(all.find((d) => d.id === id) ?? null));
@@ -64,14 +64,14 @@ export default function DraftEditor({ id, onClose }: { id: string; onClose: () =
         <Button onClick={onClose}>Back to Plan</Button>
       </Card>
     );
-  return <Editor first={draft} onClose={onClose} />;
+  return <Editor first={draft} handle={handle ? `@${handle}` : ''} onClose={onClose} />;
 }
 
 /**
  * Changes a reel draft on the phone, one part at a time: its clip, words, letters, place and timing. Then the
  * phone makes the video. Every change is saved and synced; nothing else is uploaded.
  */
-function Editor({ first, onClose }: { first: ReelDraft; onClose: () => void }) {
+function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; onClose: () => void }) {
   const [draft, setDraft] = useState(first);
   const [past, setPast] = useState<ReelDraft[]>([]);
   const [at, setAt] = useState(0);
@@ -95,7 +95,7 @@ function Editor({ first, onClose }: { first: ReelDraft; onClose: () => void }) {
   const index = Math.min(at, draft.parts.length - 1);
   const part = draft.parts[index];
   const busy = done !== null || got !== null;
-  const key = JSON.stringify([draft.parts, draft.ink, draft.melt, draft.soundOn && draft.sound, bare]);
+  const key = JSON.stringify([draft.parts, draft.ink, draft.melt, draft.mark, draft.soundOn && draft.sound, bare]);
   const ready = made?.key === key ? made : null;
   const clipName = part.clip ? `${part.clip.from}/${part.clip.id}` : '';
   const isMissing = !!part.clip && !!missing?.some((c) => `${c.from}/${c.id}` === clipName);
@@ -238,7 +238,7 @@ function Editor({ first, onClose }: { first: ReelDraft; onClose: () => void }) {
         await goTo(clip, Math.max(0, Math.min(part.start + shown * part.speed, clip.duration - 0.05))).catch(() => undefined);
         if (old) return;
       }
-      const layout = layOut(ctx, bare ? { ...part, lines: [] } : part);
+      const layout = layOut(ctx, bare ? { ...part, lines: [] } : part, draft.mark, bare ? '' : handle);
       const picture = (shade: number) => {
         ctx.fillStyle = '#1c1a1d';
         ctx.fillRect(0, 0, REEL.width, REEL.height);
@@ -255,13 +255,13 @@ function Editor({ first, onClose }: { first: ReelDraft; onClose: () => void }) {
       old = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `place` follows from these
-  }, [part, index, draft.parts.length, draft.ink, clip, bare, playing, done === null]);
+  }, [part, index, draft.parts.length, draft.ink, draft.mark, clip, bare, playing, done === null]);
 
   // The part as it will move.
   useEffect(() => {
     if (!playing || !clip) return;
     const ctx = canvas.current!.getContext('2d', { alpha: false })!;
-    const layout = layOut(ctx, bare ? { ...part, lines: [] } : part);
+    const layout = layOut(ctx, bare ? { ...part, lines: [] } : part, draft.mark, bare ? '' : handle);
     let frame = 0;
     let old = false;
     let began = 0;
@@ -328,7 +328,7 @@ function Editor({ first, onClose }: { first: ReelDraft; onClose: () => void }) {
     const lock = await navigator.wakeLock?.request('screen').catch(() => undefined);
     try {
       if (!(await canMakeReels())) throw new Error('This browser cannot make videos. Try Chrome.');
-      const reel = await makeDraft(draft, canvas.current, host.current, bare, (p) => setDone(Math.floor(p * 100) / 100), stop.signal);
+      const reel = await makeDraft(draft, canvas.current, host.current, handle, bare, (p) => setDone(Math.floor(p * 100) / 100), stop.signal);
       if (stop.signal.aborted) return;
       if (url.current) URL.revokeObjectURL(url.current);
       const file = new File([reel.blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
@@ -547,6 +547,17 @@ function Editor({ first, onClose }: { first: ReelDraft; onClose: () => void }) {
         <div>
           <Choice label="Clips change" value={draft.melt > 0} options={[[true, 'Softly'], [false, 'At once']]} disabled={busy} onPick={(soft) => change((d) => ({ ...d, melt: soft ? 0.4 : 0 }))} />
           {draft.sound && <Choice label="Music" value={draft.soundOn} options={[[true, draft.sound.name], [false, 'None']]} disabled={busy} onPick={(soundOn) => change((d) => ({ ...d, soundOn }))} />}
+          {handle && (
+            <>
+              <Choice label="Page name" value={draft.mark.place} options={[['under', 'Higher'], ['low', 'Lower'], ['off', 'Off']]} disabled={busy || bare} onPick={(place) => change((d) => ({ ...d, mark: { ...d.mark, place } }))} />
+              {draft.mark.place !== 'off' && (
+                <>
+                  <Slider label="Name size" value={draft.mark.size} shown={String(draft.mark.size)} min={MARK_SIZE.least} max={MARK_SIZE.most} step={2} disabled={busy || bare} onChange={(size) => change((d) => ({ ...d, mark: { ...d.mark, size } }))} />
+                  <Slider label="Name strength" value={draft.mark.strength} shown={`${Math.round(draft.mark.strength * 100)}%`} min={0.2} max={1} step={0.05} disabled={busy || bare} onChange={(strength) => change((d) => ({ ...d, mark: { ...d.mark, strength } }))} />
+                </>
+              )}
+            </>
+          )}
           <Choice label="Words" value={bare} options={[[false, 'On the video'], [true, 'Add in Edits']]} disabled={busy} onPick={(v) => { setPlaying(false); setBare(v); }} />
         </div>
         {!ready && (

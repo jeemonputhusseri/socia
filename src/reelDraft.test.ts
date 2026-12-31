@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { draftFromLink, draftLink, LINK, lengthOf, lineAt, meltInto, newPart, ReelDraft, timeline, wordsOf } from './reelDraft';
+import { draftFromLink, draftLink, LINK, lengthOf, lineAt, markOn, meltInto, newPart, ReelDraft, timeline, wordsOf } from './reelDraft';
 
 const draft = ReelDraft.parse({
   id: 'test-1',
@@ -60,6 +60,19 @@ describe('timing', () => {
   });
   it('gives the words in reading order', () => {
     expect(wordsOf(draft)).toBe('Good morning ☀️\n2027.\n\nYour words');
+  });
+});
+
+describe('the page name', () => {
+  it('is soft and under the words on a draft from before there was a choice', () => {
+    expect(draft.mark).toEqual({ place: 'under', size: 40, strength: 0.6 });
+  });
+  it('is left off when switched off, unknown, or already in the words', () => {
+    const [part] = draft.parts;
+    expect(markOn(part, draft.mark, '@page')).toBe('@page');
+    expect(markOn(part, { ...draft.mark, place: 'off' }, '@page')).toBe('');
+    expect(markOn(part, draft.mark, '')).toBe('');
+    expect(markOn({ lines: [{ ...part.lines[0], text: 'From @Page' }] }, draft.mark, '@page')).toBe('');
   });
 });
 

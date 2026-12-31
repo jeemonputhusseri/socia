@@ -3,7 +3,7 @@ import type { Mp4Sound } from './mp4';
 import { readClip, type ClipReader } from './clipReader';
 import { keptClip } from './draftStore';
 import { drawVeil, fillWith, loadReelFonts, pack, REEL, type MadeReel } from './reelVideo';
-import { FPS, LETTERS, lineAt, meltInto, SAFE, timeline, type DraftLine, type DraftPart, type ReelDraft } from './reelDraft';
+import { FPS, LETTERS, lineAt, markOn, meltInto, SAFE, timeline, type DraftLine, type DraftMark, type DraftPart, type ReelDraft } from './reelDraft';
 
 /** Draws a reel draft (reelDraft.ts) and makes the video from it, on the phone. */
 
@@ -18,12 +18,15 @@ interface Laid {
 }
 export interface Layout {
   lines: Laid[];
+  /** The page's name. */
+  mark: { text: string; font: string; y: number; strength: number; still: boolean } | null;
+  /** Where the words start and end, the page's name included. */
   top: number;
   bottom: number;
 }
 
 /** Sets a part's lines under each other around its middle. The room between them follows the size of the letters. */
-export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lines' | 'place'>): Layout {
+export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lines' | 'place'>, mark: DraftMark, handle: string): Layout {
   const rows = part.lines
     .filter((l) => l.text.trim())
     .map((line) => {
@@ -39,7 +42,15 @@ export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lin
   });
   const tall = rows.length ? y + rows[rows.length - 1].size * 0.26 : 0;
   const top = part.place * H - tall / 2;
-  return { lines: lines.map((l) => ({ ...l, y: Math.round(l.y + top) })), top, bottom: top + tall };
+  const set = { lines: lines.map((l) => ({ ...l, y: Math.round(l.y + top) })), top, bottom: top + tall };
+  const text = markOn(part, mark, handle);
+  if (!text) return { ...set, mark: null };
+  // Low: always at one height, just above what Instagram puts at the foot. Words that reach so far push it down.
+  const low = SAFE.bottom * H - 12;
+  const under = Math.round(set.bottom + mark.size + 34);
+  const still = mark.place === 'low' || !rows.length;
+  const markY = still ? Math.max(low, rows.length ? under : 0) : under;
+  return { ...set, ...(still ? {} : { bottom: markY + mark.size * 0.3 }), mark: { text, font: `500 ${mark.size}px Inter, Arial, sans-serif`, y: markY, strength: mark.strength, still } };
 }
 
 /** Pure: words that sit where Instagram puts its own buttons and text. */
@@ -56,6 +67,14 @@ export function drawWords(ctx: CanvasRenderingContext2D, layout: Layout, ink: In
     ctx.globalAlpha = alpha;
     ctx.font = font;
     ctx.fillText(line.text.trim(), W / 2, y + below);
+  }
+  const { mark } = layout;
+  if (mark) {
+    // Under the words it comes and goes with them. Low it simply stays, through every change.
+    const { alpha } = t === 'all' || mark.still ? { alpha: 1 } : lineAt({ at: 0 }, t, part);
+    ctx.globalAlpha = alpha * mark.strength;
+    ctx.font = mark.font;
+    ctx.fillText(mark.text, W / 2, mark.y);
   }
   ctx.restore();
 }
@@ -147,13 +166,13 @@ export interface MadeDraft extends MadeReel {
 }
 
 /** Makes the whole reel. `bare` leaves the words and their shade off, to finish it in Edits. */
-export async function makeDraft(draft: ReelDraft, canvas: HTMLCanvasElement, host: HTMLElement | null, bare: boolean, onStep: (part: number) => void, signal: AbortSignal): Promise<MadeDraft> {
+export async function makeDraft(draft: ReelDraft, canvas: HTMLCanvasElement, host: HTMLElement | null, handle: string, bare: boolean, onStep: (part: number) => void, signal: AbortSignal): Promise<MadeDraft> {
   await loadReelFonts();
   const { parts, ink } = draft;
   const times = timeline(parts);
   const count = times[times.length - 1].to;
   const ctx = canvas.getContext('2d', { alpha: false })!;
-  const layouts = parts.map((p) => layOut(ctx, bare ? { ...p, lines: [] } : p));
+  const layouts = parts.map((p) => layOut(ctx, bare ? { ...p, lines: [] } : p, draft.mark, bare ? '' : handle));
   const sound = draft.sound && draft.soundOn ? await soundFor(draft.sound.file, count / FPS) : null;
   // Only the clip on screen and the one that melts into it are open: a phone cannot hold many.
   const open = new Map<number, ClipReader>();

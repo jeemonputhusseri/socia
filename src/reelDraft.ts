@@ -66,6 +66,16 @@ export const DraftPart = z.object({
 });
 export type DraftPart = z.infer<typeof DraftPart>;
 
+/** The page's name on every part. A draft from before this has the page's usual one: soft, under the words. */
+export const MARK_SIZE = { least: 24, most: 64 };
+export const DraftMark = z.object({
+  place: z.enum(['off', 'under', 'low']).default('under'),
+  size: num(MARK_SIZE.least, MARK_SIZE.most).default(40),
+  /** 0.6 is the owner's choice for reels (28 Dec 2026). */
+  strength: num(0.2, 1).default(0.6),
+});
+export type DraftMark = z.infer<typeof DraftMark>;
+
 export const MOST_PARTS = 12;
 export const ReelDraft = z.object({
   id: Id,
@@ -74,6 +84,7 @@ export const ReelDraft = z.object({
   ink: z.enum(Object.keys(INKS) as [Ink, ...Ink[]]).default('plain-light'),
   /** Seconds in which one part melts into the next; 0 for a plain cut. */
   melt: num(0, 1).default(0.4),
+  mark: DraftMark.default({ place: 'under', size: 40, strength: 0.6 }),
   sound: z.object({ file: z.string().regex(/^\/sounds\/[\w-]+\.m4a$/), name: z.string().max(100) }).nullable().default(null),
   soundOn: z.boolean().default(true),
   caption: z.string().max(5000).default(''),
@@ -115,6 +126,10 @@ export function lineAt(line: Pick<DraftLine, 'at'>, t: number, part: { seconds: 
 
 /** What Instagram puts over a reel: its first 14% and its last 35%. */
 export const SAFE = { top: 0.14, bottom: 0.65 };
+
+/** The name to put on a part, or '' for none: a part whose own words already say it does not get it twice. */
+export const markOn = (part: Pick<DraftPart, 'lines'>, mark: DraftMark, handle: string) =>
+  mark.place === 'off' || !handle || part.lines.some((l) => l.text.toLowerCase().includes(handle.toLowerCase())) ? '' : handle;
 
 export const newPart = (id: string): DraftPart => ({ id, clip: null, start: 0, seconds: 3, speed: 1, lines: [{ text: 'Your words', letters: 'serif', size: 120, at: 0 }], place: 0.36, shade: 0.3 });
 

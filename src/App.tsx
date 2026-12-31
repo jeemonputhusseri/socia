@@ -228,7 +228,7 @@ export default function App() {
           <SettingsSheet settings={settings} onClose={() => setSettingsOpen(false)} />
         ) : draftId ? (
           <Suspense fallback={<p className="m-0 text-sm text-muted">Opening the draft…</p>}>
-            <DraftEditor key={draftId} id={draftId} onClose={() => setDraftId(null)} />
+            <DraftEditor key={draftId} id={draftId} handle={(settings.pageName ?? '').replace(/^@/, '')} onClose={() => setDraftId(null)} />
           </Suspense>
         ) : tab === 'plan' ? (
           <PlanTab
