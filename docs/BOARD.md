@@ -5,14 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:52 UTC. 34 open, 20 done, 0 discarded.
-
-## Going on now
-
-1. **Sliders do not change by accident when you scroll** (Claude builds, fix, now) `safe-sliders`
-   - A slider moves only when you take its round knob and drag it sideways. A touch on the line, or a scroll that passes over it, changes nothing. On every screen with sliders.
-2. **Play the whole reel before you make the video** (Claude builds, build, now) `play-whole-reel`
-   - In a reel draft: all parts one after the other, with the words, the changes between clips and the music. Until now it played one part at a time.
+Copied 2026-12-31 19:59 UTC. 34 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -92,6 +85,12 @@ Copied 2026-12-31 19:52 UTC. 34 open, 20 done, 0 discarded.
 - **Watermark: whole video or part by part, any place, any direction** (Claude builds, build, now) `watermark-place`
    - Live since 1 January. For your page name: the same on the whole reel, or its own on each part; on a carousel, the same on all slides or its own on each slide. Any place: drag it on the picture or tap one of nine places. Any direction: across, up, down or a slant. It works in reel drafts, in Make the reel (one name for the whole video there), and on photos and slides. To check it: open a reel draft on your phone, choose Any place under Page name, and drag it with your finger.
    - Waiting for: you to try it on one reel on your phone, then tick it
+- **Sliders do not change by accident when you scroll** (Claude builds, fix, now) `safe-sliders`
+   - A slider moves only when you take its round knob and drag it sideways. A touch on the line, or a scroll that passes over it, changes nothing. On every screen with sliders.
+   - Waiting for: you to try it on your phone and tick it. It is live
+- **Play the whole reel before you make the video** (Claude builds, build, now) `play-whole-reel`
+   - In a reel draft: all parts one after the other, with the words, the changes between clips and the music. Until now it played one part at a time.
+   - Waiting for: you to try it on your phone and tick it. It is live
 
 ## New from Claude, not placed by the owner yet
 
