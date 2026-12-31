@@ -379,7 +379,7 @@ function Writer({ settings, posts, drafts, target, onSaved, fresh, onFresh }: Wr
             {under.length > 0 && <span className="block text-sm text-muted">{under.join(', ')}</span>}
             {remakeOf && !quoteOn && !story && <span className="block truncate text-sm text-muted">A new take on “{remakeOf}”</span>}
           </span>
-          <span className="shrink-0 text-[15px] font-semibold text-accent">{setup ? 'Close' : 'Change'}</span>
+          <span className="shrink-0 text-[15px] font-semibold quiet-link">{setup ? 'Close' : 'Change'}</span>
         </button>
         {setup && (
           <div className="px-4 pb-4 flex flex-col gap-4">
@@ -444,7 +444,7 @@ function Writer({ settings, posts, drafts, target, onSaved, fresh, onFresh }: Wr
             {openedId && <span className="block">Pick another day for this one.</span>}
           </p>
           {other.pkg && (
-            <button type="button" className="shrink-0 min-h-11 px-1 text-[15px] font-semibold text-accent cursor-pointer" onClick={() => onSaved(other.id)}>
+            <button type="button" className="shrink-0 min-h-11 px-1 text-[15px] font-semibold quiet-link cursor-pointer" onClick={() => onSaved(other.id)}>
               Open it
             </button>
           )}
@@ -461,7 +461,7 @@ function Writer({ settings, posts, drafts, target, onSaved, fresh, onFresh }: Wr
         {openedId ? 'Write it again' : other ? 'Write a new one in its place' : quoteOn ? 'Write the rest for me' : 'Write it for me'}
       </Button>
       {error && (
-        <p role="alert" className="m-0 px-1 text-sm text-bad">
+        <p role="alert" className="m-0 px-1 text-sm went-wrong">
           {error}
         </p>
       )}

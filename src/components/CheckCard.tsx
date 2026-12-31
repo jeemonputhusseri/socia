@@ -104,7 +104,7 @@ export function CheckCard({ results, onFix, ask }: { results: CheckResult[]; onF
           ))}
         </div>
       )}
-      {error && <p className="m-0 text-sm text-bad">{error}</p>}
+      {error && <p className="m-0 text-sm went-wrong">{error}</p>}
 
       {(onFix || ask) && (
         <div className="flex flex-wrap gap-2">

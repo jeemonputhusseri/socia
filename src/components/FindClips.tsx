@@ -119,7 +119,7 @@ export function FindClips({ terms, room, onAdd }: { terms: string[]; room: numbe
         <>
           <p className="m-0 text-xs text-muted">
             Free clips from{' '}
-            <a href="https://pixabay.com/" target="_blank" rel="noreferrer" className="text-accent">
+            <a href="https://pixabay.com/" target="_blank" rel="noreferrer" className="quiet-link">
               Pixabay
             </a>
             . Tap up to {room} in the order you want them. The first ones are on many other pages, so look further down too.
@@ -161,7 +161,7 @@ export function FindClips({ terms, room, onAdd }: { terms: string[]; room: numbe
         </>
       )}
 
-      <p role="status" className={`m-0 text-sm text-bad ${message ? '' : 'hidden'}`}>
+      <p role="status" className={`m-0 text-sm went-wrong ${message ? '' : 'hidden'}`}>
         {message}
       </p>
       {picked.length > 0 && (
@@ -170,7 +170,7 @@ export function FindClips({ terms, room, onAdd }: { terms: string[]; room: numbe
             {picked.map((c, i) => (
               <li key={c.id}>
                 {i + 1}. By {c.by || 'someone'} ·{' '}
-                <a href={c.page} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-9 text-accent">
+                <a href={c.page} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-9 quiet-link">
                   see it on Pixabay
                 </a>
               </li>

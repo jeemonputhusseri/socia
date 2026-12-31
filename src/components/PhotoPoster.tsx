@@ -285,7 +285,7 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
           </label>
         </>
       )}
-      <p role="status" className={`m-0 text-sm text-bad ${message ? '' : 'hidden'}`}>
+      <p role="status" className={`m-0 text-sm went-wrong ${message ? '' : 'hidden'}`}>
         {message}
       </p>
 
@@ -372,7 +372,7 @@ export function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' |
   const wrong = captionProblem(post.caption ?? '');
   const box = (tone: string, children: React.ReactNode) => <div className={`flex flex-col gap-2 rounded-xl border p-3 text-sm ${tone}`}>{children}</div>;
   const note = problem && (
-    <p role="alert" className="m-0 text-sm text-bad">
+    <p role="alert" className="m-0 text-sm went-wrong">
       {problem}
     </p>
   );
@@ -410,7 +410,7 @@ export function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' |
       <>
         <strong>It is on Instagram</strong>
         {job.permalink && (
-          <a href={job.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 min-h-9 font-medium text-accent">
+          <a href={job.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 min-h-9 font-medium quiet-link">
             See the post <ExternalLink size={13} aria-hidden="true" />
           </a>
         )}
@@ -496,7 +496,7 @@ export function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' |
             <Choice label="How it was made" options={{ ai: 'With AI', real: 'Real photo' }} value={ai} onPick={setAi} />
             <span className="text-xs text-muted">{ai === 'ai' ? 'Instagram’s AI label goes on it.' : ai === 'real' ? 'No AI label.' : 'Pick one to go on. With AI, Socia adds Instagram’s label.'}</span>
           </div>
-          {wrong && <p className="m-0 text-sm text-bad">{wrong}</p>}
+          {wrong && <p className="m-0 text-sm went-wrong">{wrong}</p>}
           {canWait(post.date, Date.now(), time) && (
             <Button variant="primary" disabled={!ai || !!wrong} onClick={() => void start(true)}>
               Post at {at} · {day}

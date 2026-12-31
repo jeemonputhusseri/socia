@@ -21,7 +21,7 @@
   --color-good-ground: #12251a;
   --color-good-line: #1f4d30;
   --color-warn: #f5b544;
-  --color-bad: #f87171;
+  --color-bad: #ff8052; /* orange red, so an error never looks like the rose */
   /* Tinted card grounds and lines: priority at a glance (today and actions rose, warnings amber, info blue). */
   --color-accent-ground: #2a1621;
   --color-accent-line: #6b3550;
@@ -29,8 +29,8 @@
   --color-warn-line: #5f4720;
   --color-info-ground: #111f31;
   --color-info-line: #24476f;
-  --color-bad-ground: #2b1618;
-  --color-bad-line: #632b2e;
+  --color-bad-ground: #2d1710;
+  --color-bad-line: #663322;
 
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
@@ -40,67 +40,67 @@
   color-scheme: dark;
 }
 
-/* Light palette: warm off-white ground, white cards, and darker steps of each hue so text and
-   thin marks stay readable on white (rose #c43f72 carries white text at about 4.7:1). */
+/* Light palette: warm cream ground, white cards, and darker steps of each hue so text and
+   thin marks stay readable on white (each text colour is at least 5:1 on the cream). */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     color-scheme: light;
-    --color-ground: #f4eff1;
+    --color-ground: #f8f3ea;
     --color-card: #ffffff;
-    --color-raised: #f2ecef;
+    --color-raised: #f3ece0;
     --color-nav: #ffffff;
-    --color-line: #e6dee2;
-    --color-line-strong: #d3c8cd;
-    --color-ink: #1c1a1d;
-    --color-ink-soft: #3b373c;
-    --color-muted: #6a636c;
-    --color-accent: #c43f72;
-    --color-socia: #c43f72;
+    --color-line: #e8dfd1;
+    --color-line-strong: #d2c6b5;
+    --color-ink: #1f1b19;
+    --color-ink-soft: #3f3935;
+    --color-muted: #6a615c;
+    --color-accent: #b83265;
+    --color-socia: #b83265;
     --color-arth: #0f8a63;
     --color-info: #1a62c0;
-    --color-good: #15803d;
-    --color-good-ground: #e9f7ee;
+    --color-good: #13713a;
+    --color-good-ground: #e9f6ea;
     --color-good-line: #b7e2c4;
-    --color-warn: #b45309;
-    --color-bad: #c62828;
-    --color-accent-ground: #fcecf2;
+    --color-warn: #855400;
+    --color-bad: #b83a00;
+    --color-accent-ground: #fcedf0;
     --color-accent-line: #eab8cc;
-    --color-warn-ground: #fdf2e2;
+    --color-warn-ground: #fdf1d9;
     --color-warn-line: #efcf9f;
     --color-info-ground: #eaf2fd;
     --color-info-line: #b9d2f3;
-    --color-bad-ground: #fdeceb;
-    --color-bad-line: #f1bdbd;
+    --color-bad-ground: #fdeee6;
+    --color-bad-line: #f2c3ab;
   }
 }
 :root[data-theme='light'] {
   color-scheme: light;
-  --color-ground: #f4eff1;
+  --color-ground: #f8f3ea;
   --color-card: #ffffff;
-  --color-raised: #f2ecef;
+  --color-raised: #f3ece0;
   --color-nav: #ffffff;
-  --color-line: #e6dee2;
-  --color-line-strong: #d3c8cd;
-  --color-ink: #1c1a1d;
-  --color-ink-soft: #3b373c;
-  --color-muted: #6a636c;
-  --color-accent: #c43f72;
-  --color-socia: #c43f72;
+  --color-line: #e8dfd1;
+  --color-line-strong: #d2c6b5;
+  --color-ink: #1f1b19;
+  --color-ink-soft: #3f3935;
+  --color-muted: #6a615c;
+  --color-accent: #b83265;
+  --color-socia: #b83265;
   --color-arth: #0f8a63;
   --color-info: #1a62c0;
-  --color-good: #15803d;
-  --color-good-ground: #e9f7ee;
+  --color-good: #13713a;
+  --color-good-ground: #e9f6ea;
   --color-good-line: #b7e2c4;
-  --color-warn: #b45309;
-  --color-bad: #c62828;
-  --color-accent-ground: #fcecf2;
+  --color-warn: #855400;
+  --color-bad: #b83a00;
+  --color-accent-ground: #fcedf0;
   --color-accent-line: #eab8cc;
-  --color-warn-ground: #fdf2e2;
+  --color-warn-ground: #fdf1d9;
   --color-warn-line: #efcf9f;
   --color-info-ground: #eaf2fd;
   --color-info-line: #b9d2f3;
-  --color-bad-ground: #fdeceb;
-  --color-bad-line: #f1bdbd;
+  --color-bad-ground: #fdeee6;
+  --color-bad-line: #f2c3ab;
 }
 
 html,

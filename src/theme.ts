@@ -5,7 +5,7 @@
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const KEY = 'socia.theme';
-const BAR = { light: '#f8f5f6', dark: '#0d1117' };
+const BAR = { light: '#f8f3ea', dark: '#0d1117' };
 
 export function getTheme(): ThemeChoice {
   try {

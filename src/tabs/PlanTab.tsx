@@ -264,7 +264,7 @@ export function PlanTab({ settings, posts, first, onCreate, onComments, onNumber
           {line.good && <CircleCheck size={20} className="shrink-0" aria-hidden="true" />}
           <span className="flex-1 min-w-0">{line.text}</span>
           {todayPlan?.post?.igId && (
-            <button type="button" className="min-h-8 px-1 -my-1 text-sm font-semibold text-accent cursor-pointer" onClick={() => show(todayPlan.post!)}>
+            <button type="button" className="min-h-8 px-1 -my-1 text-sm font-semibold quiet-link cursor-pointer" onClick={() => show(todayPlan.post!)}>
               See it
             </button>
           )}
@@ -388,7 +388,7 @@ function BatchCard({ week, settings, posts, today, replan = false, empty }: { we
               )}
               <span className="flex-1 min-w-0">
                 {jobLabel(it.job)}
-                {it.error && <span className="block text-xs text-bad">{it.error}</span>}
+                {it.error && <span className="block text-xs went-wrong">{it.error}</span>}
               </span>
             </li>
           ))}
@@ -619,7 +619,7 @@ function DaySheet({ day, onClose, onCreate, onOpen, onDraft, onChoose }: { day: 
       <div className="flex items-start gap-3">
         <Thumb igId={day.post?.igId} format={format} size={64} />
         <div className="flex-1 min-w-0">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
             {isToday ? 'Today · ' : ''}
             {shortLabel(day.date)} · {day.post?.time ?? day.slot?.time ?? '07:00'}
           </div>

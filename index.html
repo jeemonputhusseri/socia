@@ -11,7 +11,7 @@
           var t = localStorage.getItem('socia.theme');
           var light = t === 'light' || (t !== 'dark' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
           if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#f8f5f6' : '#0d1117');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#f8f3ea' : '#0d1117');
         } catch (e) {}
       })();
     </script>

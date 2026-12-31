@@ -184,7 +184,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           />
         </>
       )}
-      {itemError[c.id] && <p className="m-0 text-[13px] text-bad">{itemError[c.id]}</p>}
+      {itemError[c.id] && <p className="m-0 text-[13px] went-wrong">{itemError[c.id]}</p>}
       <div className="flex gap-2">
         {has(c) || writing === c.id ? (
           <Button variant="primary" className="flex-1" disabled={busy === c.id || !has(c)} onClick={() => void send(c)}>
@@ -253,7 +253,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           </p>
         )}
         {!data && !loading && !error && !canCallServer() && <p className="m-0 px-1 text-sm text-warn">Sign in under Settings to read your comments here.</p>}
-        {problem && <p className="m-0 px-1 text-sm text-bad">{problem}</p>}
+        {problem && <p className="m-0 px-1 text-sm went-wrong">{problem}</p>}
         {toWrite > 1 && (
           <Button variant="primary" className="min-h-13 text-base" disabled={drafting !== null} onClick={() => void draft(fresh, 'all')}>
             <Sparkles size={18} aria-hidden="true" />
@@ -269,7 +269,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           </Card>
         ))}
         {total > FIRST && (
-          <button type="button" aria-expanded={all} onClick={() => setAllShown(!all)} className="self-start min-h-11 px-1 text-[15px] font-semibold text-accent cursor-pointer">
+          <button type="button" aria-expanded={all} onClick={() => setAllShown(!all)} className="self-start min-h-11 px-1 text-[15px] font-semibold quiet-link cursor-pointer">
             {all ? 'Show fewer' : `Show ${total - FIRST} more`}
           </button>
         )}

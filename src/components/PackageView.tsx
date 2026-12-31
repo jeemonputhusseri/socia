@@ -434,7 +434,7 @@ function StockList({ terms, kind }: { terms: string[]; kind: StockKind }) {
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Search ${l.site} for ${t}`}
-                className="inline-flex items-center gap-0.5 min-h-9 px-1.5 text-xs font-medium text-accent"
+                className="inline-flex items-center gap-0.5 min-h-9 px-1.5 text-xs font-medium quiet-link"
               >
                 {l.site}
                 <ExternalLink size={11} aria-hidden="true" />

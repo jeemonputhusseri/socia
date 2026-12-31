@@ -625,7 +625,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
             {part.clip?.from === 'phone' && isMissing && <p className="m-0 text-xs text-warn">This clip is on your other phone. Pick it again here, or use another one.</p>}
             {part.clip?.from === 'pixabay' && (
               <p className="m-0 text-xs text-muted">
-                <a href={part.clip.page} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-6 text-accent">
+                <a href={part.clip.page} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-6 quiet-link">
                   From Pixabay{part.clip.by && `, by ${part.clip.by}`}
                 </a>
                 {part.clip.ai && '. Made with AI, so turn on Instagram’s AI label.'}
@@ -728,7 +728,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
             {planDay && crowded(planDay) && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-warn-line bg-warn-ground pl-3 text-sm">
                 <span className="min-w-0">Another post waits for this day too.</span>
-                <button type="button" className="shrink-0 min-h-11 px-3 font-semibold text-accent cursor-pointer" disabled={busy} onClick={() => setChoosing(true)}>
+                <button type="button" className="shrink-0 min-h-11 px-3 font-semibold quiet-link cursor-pointer" disabled={busy} onClick={() => setChoosing(true)}>
                   Choose
                 </button>
               </div>
@@ -758,7 +758,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
         )}
       </div>
 
-      <p role="status" className={`sticky bottom-24 m-0 rounded-xl border border-line bg-card p-3 text-sm text-bad ${message ? '' : 'hidden'}`}>
+      <p role="status" className={`sticky bottom-24 m-0 rounded-xl border border-line bg-card p-3 text-sm went-wrong ${message ? '' : 'hidden'}`}>
         {message}
       </p>
       {whole && (

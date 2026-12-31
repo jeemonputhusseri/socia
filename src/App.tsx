@@ -244,7 +244,7 @@ export default function App() {
             type="button"
             aria-label="Ask Jamzy"
             onClick={() => setAskOpen(true)}
-            className="w-11 h-11 rounded-xl flex items-center justify-center text-accent hover:bg-accent-ground"
+            className="w-11 h-11 rounded-xl flex items-center justify-center text-muted hover:text-ink"
           >
             <Sparkles size={20} aria-hidden="true" />
           </button>

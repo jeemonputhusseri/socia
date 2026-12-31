@@ -53,7 +53,7 @@ export function PostLook({ post, posts, settings }: { post: Post; posts: Post[];
   return (
     <div className="flex flex-col gap-3 min-w-0">
       <WhyPanel post={post} posts={posts} />
-      {error && <p className="m-0 text-sm text-bad">{error}</p>}
+      {error && <p className="m-0 text-sm went-wrong">{error}</p>}
       {result && (
         <>
           <p className="m-0 text-sm leading-snug">{result.summary}</p>

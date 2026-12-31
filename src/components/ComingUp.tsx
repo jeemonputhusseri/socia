@@ -35,7 +35,7 @@ export function ComingUp({ days, known, onDo, onDetails }: { days: PlanDay[]; kn
                 </span>
               </span>
             </button>
-            <button type="button" onClick={() => onDo(day, stage)} aria-label={`${ACTION[stage]}: ${shortLabel(day.date)}`} className="shrink-0 min-h-12 px-3 text-[15px] font-semibold text-accent cursor-pointer">
+            <button type="button" onClick={() => onDo(day, stage)} aria-label={`${ACTION[stage]}: ${shortLabel(day.date)}`} className="shrink-0 min-h-12 px-3 text-[15px] font-semibold quiet-link cursor-pointer">
               {ACTION[stage]}
             </button>
           </li>

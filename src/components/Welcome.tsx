@@ -89,7 +89,7 @@ export function Welcome({ settings, onDone }: { settings: Settings; onDone: () =
                   else next.add(d);
                   setDays(next);
                 }}
-                className={`min-h-12 rounded-xl text-sm font-medium border ${days.has(d) ? 'bg-accent text-ground border-transparent' : 'border-line text-muted'}`}
+                className={`min-h-12 rounded-xl text-sm font-medium border ${days.has(d) ? 'bg-accent-ground text-accent border-accent-line font-semibold' : 'border-line text-muted'}`}
               >
                 {WEEKDAYS[d].slice(0, 2)}
               </button>

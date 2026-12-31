@@ -216,7 +216,7 @@ export function PostPage({ post, posts, settings, onChangeIdea }: Props) {
         <summary className="cursor-pointer min-h-11 flex items-center gap-2">
           <TriangleAlert size={16} className="shrink-0 text-warn" aria-hidden="true" />
           <span className="flex-1">{fails === 1 ? '1 thing to look at' : `${fails} things to look at`}</span>
-          <span className="font-semibold text-accent">See</span>
+          <span className="font-semibold quiet-link">See</span>
         </summary>
         <div className="flex flex-col gap-2 pb-3">
           <CheckRows results={results.filter((r) => r.status === 'fail')} />
@@ -242,7 +242,7 @@ export function PostPage({ post, posts, settings, onChangeIdea }: Props) {
           ) : (
             <section className="rounded-2xl border border-line bg-card pl-4 pr-1 py-2 flex items-start gap-2">
               <CaptionText text={caption} />
-              <button type="button" className="shrink-0 min-h-11 px-3 text-[15px] font-semibold text-accent cursor-pointer" onClick={() => setEditing(true)}>
+              <button type="button" className="shrink-0 min-h-11 px-3 text-[15px] font-semibold quiet-link cursor-pointer" onClick={() => setEditing(true)}>
                 Change
               </button>
             </section>
@@ -259,10 +259,10 @@ export function PostPage({ post, posts, settings, onChangeIdea }: Props) {
           <Button variant="primary" className="min-h-13 text-base font-semibold" disabled={secs !== null} onClick={() => void good()}>
             {made ? 'Good, go to posting' : `Good, make the ${thing}`}
           </Button>
-          <button type="button" disabled={secs !== null} onClick={() => void again()} className="min-h-11 text-[15px] font-semibold text-accent cursor-pointer disabled:opacity-60">
+          <button type="button" disabled={secs !== null} onClick={() => void again()} className="min-h-11 text-[15px] font-semibold quiet-link cursor-pointer disabled:opacity-60">
             {secs !== null ? `Writing it again… ${secs}s` : 'Write it again'}
           </button>
-          {error && <p role="alert" className="m-0 text-sm text-bad">{error}</p>}
+          {error && <p role="alert" className="m-0 text-sm went-wrong">{error}</p>}
           {old && secs === null && (
             <button
               type="button"
@@ -470,7 +470,7 @@ function KeptReel({ files, pkg, caption, stays }: { files: MadeFiles; pkg: Extra
       <ReadyReel url={url} file={files.files[0]} bare={files.bare} words={[...pkg.cards.map((c) => c.text.trim()), pkg.greeting?.trim()].filter(Boolean).join('\n\n')} caption={caption} kept={stays} onProblem={setProblem}>
         It has no sound yet: add {pkg.shotPlan.audio.split('·')[0].trim()} in {files.bare ? 'Edits' : 'Instagram'}.
       </ReadyReel>
-      {problem && <p role="alert" className="m-0 text-sm text-bad">{problem}</p>}
+      {problem && <p role="alert" className="m-0 text-sm went-wrong">{problem}</p>}
     </>
   );
 }
@@ -512,7 +512,7 @@ function KeptPictures({ files, caption }: { files: File[]; caption: string }) {
         </Button>
       </div>
       <CopyButton text={caption} label="Copy caption" />
-      {problem && <p role="alert" className="m-0 text-sm text-bad">{problem}</p>}
+      {problem && <p role="alert" className="m-0 text-sm went-wrong">{problem}</p>}
     </Card>
   );
 }

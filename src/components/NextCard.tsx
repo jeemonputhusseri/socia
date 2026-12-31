@@ -39,9 +39,9 @@ export function NextCard({ steps, known, today, clock, story, onDo, onChoose, on
   const title = step.kind === 'comments' ? `Answer ${step.waiting === 1 ? 'a comment' : `${step.waiting} comments`}` : step.kind === 'story' ? 'Share it to your story' : titleOf(step.day);
   const detail = step.kind === 'comments' ? 'From people on your page' : step.kind === 'story' ? story : step.kind === 'trouble' ? 'It did not go out as you set it' : detailOf(step.day, stageOf(step.day, known));
   return (
-    <section aria-label="Next" className="fade-in rounded-2xl border-[1.5px] border-accent bg-card p-5 flex flex-col gap-4 shadow-[0_2px_8px_rgb(0_0_0/0.06)]">
+    <section aria-label="Next" className="fade-in rounded-2xl border-[1.5px] border-accent-line bg-card p-5 flex flex-col gap-4 shadow-[0_2px_8px_rgb(0_0_0/0.06)]">
       <div className="flex flex-col gap-1">
-        <div className="text-sm font-semibold text-accent">{whenOf(step, today, clock)}</div>
+        <div className="text-sm font-semibold text-muted">{whenOf(step, today, clock)}</div>
         <h2 className="m-0 font-display text-xl font-semibold leading-snug line-clamp-3 break-words">{title}</h2>
         <p className="m-0 text-[15px] text-muted">{detail}</p>
       </div>
@@ -60,7 +60,7 @@ export function NextCard({ steps, known, today, clock, story, onDo, onChoose, on
                 Not today
               </button>
               {step.kind === 'story' && (
-                <button type="button" onClick={onStory} className="min-h-11 font-semibold text-accent cursor-pointer">
+                <button type="button" onClick={onStory} className="min-h-11 font-semibold quiet-link cursor-pointer">
                   See the steps
                 </button>
               )}
@@ -76,7 +76,7 @@ function Line({ text, button, onClick, disabled, icon }: { text: string; button:
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="min-w-0">{text}</span>
-      <button type="button" disabled={disabled} onClick={onClick} className="shrink-0 min-h-11 inline-flex items-center gap-1.5 font-semibold text-accent cursor-pointer disabled:opacity-60">
+      <button type="button" disabled={disabled} onClick={onClick} className="shrink-0 min-h-11 inline-flex items-center gap-1.5 font-semibold quiet-link cursor-pointer disabled:opacity-60">
         {icon}
         {button}
       </button>

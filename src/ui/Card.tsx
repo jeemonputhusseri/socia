@@ -27,7 +27,7 @@ export function CardHeader({ title, right, eyebrow }: { title: string; right?: R
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        {eyebrow && <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">{eyebrow}</div>}
+        {eyebrow && <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{eyebrow}</div>}
         <h2 className="m-0 font-display text-[15px] font-semibold">{title}</h2>
       </div>
       {right}

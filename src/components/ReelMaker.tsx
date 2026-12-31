@@ -303,7 +303,7 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
                       {c.from && (
                         <>
                           {' · '}
-                          <a href={c.from.page} target="_blank" rel="noreferrer" className="text-accent">
+                          <a href={c.from.page} target="_blank" rel="noreferrer" className="quiet-link">
                             Pixabay
                           </a>
                         </>
@@ -356,7 +356,7 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
         </Button>
       )}
       {busy && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
-      <p role="status" className={`m-0 text-sm ${message === 'Opening…' ? 'text-muted' : 'text-bad'} ${message ? '' : 'hidden'}`}>
+      <p role="status" className={`m-0 text-sm ${message === 'Opening…' ? 'text-muted' : 'went-wrong'} ${message ? '' : 'hidden'}`}>
         {message}
       </p>
 

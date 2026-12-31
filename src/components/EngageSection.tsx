@@ -220,7 +220,7 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
                   <span className="flex-1 min-w-0">
                     <span className={`block truncate text-[15px] ${isDone ? 'text-muted line-through' : ''}`}>@{page}</span>
                     {!isDone && (
-                      <span className={`block text-[13px] ${errors[page] ? 'text-bad' : 'text-muted'}`}>
+                      <span className={`block text-[13px] ${errors[page] ? 'went-wrong' : 'text-muted'}`}>
                         {busy === page ? 'Writing…' : errors[page] ? 'That did not work' : ready ? `${ready} comments to choose from` : 'Nothing written yet'}
                       </span>
                     )}
@@ -239,7 +239,7 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
                   {(drafts[page] ?? []).map((option, i) => (
                     <div key={i} className="flex items-start gap-2 rounded-xl border border-accent-line bg-accent-ground py-1 pl-3">
                       <span className="flex-1 min-w-0 py-2 text-[15px] leading-snug break-words">{option}</span>
-                      <button type="button" className="shrink-0 min-h-11 px-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent cursor-pointer" onClick={() => void copy(`${page}-${i}`, option)}>
+                      <button type="button" className="shrink-0 min-h-11 px-3 inline-flex items-center gap-1.5 text-sm font-semibold quiet-link cursor-pointer" onClick={() => void copy(`${page}-${i}`, option)}>
                         <Copy size={14} aria-hidden="true" />
                         {copied === `${page}-${i}` ? 'Copied' : 'Copy'}
                       </button>
@@ -250,7 +250,7 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
                     {posts[page]?.permalink ? 'Open their post' : 'Open their page'}
                   </a>
                   {notes[page] && <p className="m-0 text-[13px] text-muted">{notes[page]}</p>}
-                  {errors[page] && <p className="m-0 text-[13px] text-bad">{errors[page]}</p>}
+                  {errors[page] && <p className="m-0 text-[13px] went-wrong">{errors[page]}</p>}
                   {!posts[page] && (
                     <>
                       {!reads && <p className="m-0 text-[13px] text-muted">If Socia cannot read their post, paste its caption or add a screenshot here.</p>}

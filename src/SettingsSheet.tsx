@@ -68,7 +68,7 @@ export function AccountCard() {
         <p className="m-0 text-[13px] text-muted" aria-live="polite">
           {status}
         </p>
-        {sync.error && <p className="m-0 text-xs text-bad">{sync.error}</p>}
+        {sync.error && <p className="m-0 text-xs went-wrong">{sync.error}</p>}
         <div className="flex gap-2">
           <Button className="flex-1" disabled={sync.status === 'syncing'} onClick={() => void syncNow()}>
             <RefreshCw size={16} aria-hidden="true" className={sync.status === 'syncing' ? 'animate-spin' : ''} />
@@ -151,7 +151,7 @@ export function AccountCard() {
           </Button>
         )}
       </div>
-      {error && <p className="m-0 text-xs text-bad">{error}</p>}
+      {error && <p className="m-0 text-xs went-wrong">{error}</p>}
     </Card>
   );
 }
@@ -176,7 +176,7 @@ function AppearanceCard() {
               setTheme(o.id);
               setChoice(o.id);
             }}
-            className={`min-h-10 rounded-lg text-sm ${choice === o.id ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
+            className={`min-h-10 rounded-lg text-sm ${choice === o.id ? 'bg-accent-ground text-accent font-semibold' : 'text-muted'}`}
           >
             {o.label}
           </button>
@@ -225,7 +225,7 @@ function NotificationsCard({ draft, setDraft }: { draft: Settings; setDraft: (s:
     <Card>
       <CardHeader title="Notifications" right={state === 'on' ? <Badge tone="good">On here</Badge> : undefined} />
       {state === 'unsupported' && <p className="m-0 text-sm text-muted">This browser can't receive notifications from a web app. Install Socia on your phone and open it from the home screen.</p>}
-      {state === 'blocked' && <p className="m-0 text-sm text-bad">Notifications are blocked for this site. Allow them in the browser's site settings, then come back.</p>}
+      {state === 'blocked' && <p className="m-0 text-sm went-wrong">Notifications are blocked for this site. Allow them in the browser's site settings, then come back.</p>}
       {!session && state !== 'unsupported' && <p className="m-0 text-sm text-muted">Sign in first: reminders follow your synced plan.</p>}
       {session && (state === 'off' || state === 'on') && (
         <div className="flex gap-2">
@@ -272,7 +272,7 @@ function NotificationsCard({ draft, setDraft }: { draft: Settings; setDraft: (s:
         ))}
       </fieldset>
       {message && <p className="m-0 text-xs text-good">{message}</p>}
-      {error && <p className="m-0 text-xs text-bad">{error}</p>}
+      {error && <p className="m-0 text-xs went-wrong">{error}</p>}
     </Card>
   );
 }
@@ -340,9 +340,9 @@ function InstagramCard() {
           </dd>
         </dl>
       )}
-      {run?.error && <p className="m-0 text-xs text-bad">{run.error}</p>}
+      {run?.error && <p className="m-0 text-xs went-wrong">{run.error}</p>}
       {message && <p className="m-0 text-xs text-good">{message}</p>}
-      {error && <p className="m-0 text-xs text-bad">{error}</p>}
+      {error && <p className="m-0 text-xs went-wrong">{error}</p>}
       <Button onClick={pull} disabled={busy || !canCallServer()}>
         <RefreshCw size={16} aria-hidden="true" className={busy ? 'animate-spin' : ''} />
         {busy ? 'Pulling…' : 'Pull now'}
@@ -567,7 +567,7 @@ function PhotoDaysCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
                 aria-pressed={on}
                 aria-label={WEEKDAYS[d]}
                 onClick={() => setDraft({ ...draft, postDays: { ...draft.postDays, weekdays: next.sort((a, b) => a - b) } })}
-                className={`min-h-11 rounded-xl text-sm font-medium border ${on ? 'bg-accent text-ground border-transparent' : 'border-line text-muted'}`}
+                className={`min-h-11 rounded-xl text-sm font-medium border ${on ? 'bg-accent-ground text-accent border-accent-line font-semibold' : 'border-line text-muted'}`}
               >
                 {WEEKDAYS[d].slice(0, 2)}
               </button>

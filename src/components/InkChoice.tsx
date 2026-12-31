@@ -11,7 +11,7 @@ export function InkChoice({ picked, own, disabled, what, onPick }: { picked: Ink
           {!own && <span className="text-muted"> · Socia’s pick for your {what}</span>}
         </span>
         {own && (
-          <button type="button" disabled={disabled} onClick={() => onPick(null)} className="min-h-8 bg-transparent border-0 p-0 text-xs font-medium text-accent">
+          <button type="button" disabled={disabled} onClick={() => onPick(null)} className="min-h-8 bg-transparent border-0 p-0 text-xs font-medium quiet-link">
             Let Socia pick
           </button>
         )}

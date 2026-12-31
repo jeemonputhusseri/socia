@@ -70,7 +70,7 @@ export function PostPreview({ pkg, caption, handle }: { pkg: CreateResponse; cap
       </div>
 
       <div className="min-w-0 flex-1 flex flex-col gap-2">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
           {reel ? 'Reel' : pkg.kind === 'carousel' ? `Carousel · ${pkg.slides.length} slides` : 'Photo'} · preview
         </div>
         {cap && (

@@ -97,7 +97,7 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
             type="button"
             aria-pressed={range === r}
             onClick={() => setRange(r)}
-            className={`min-h-10 rounded-lg text-sm ${range === r ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
+            className={`min-h-10 rounded-lg text-sm ${range === r ? 'bg-accent-ground text-accent font-semibold' : 'text-muted'}`}
           >
             Last {r} days
           </button>
@@ -106,7 +106,7 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
 
       {error && (
         <Card>
-          <p className="m-0 text-sm text-bad">{error}</p>
+          <p className="m-0 text-sm went-wrong">{error}</p>
         </Card>
       )}
       {loading && !items.length && <p className="m-0 text-sm text-muted">Loading your numbers…</p>}

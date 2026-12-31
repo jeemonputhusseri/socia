@@ -117,7 +117,7 @@ export function AskSheet({ posts, settings, onClose }: { posts: Post[]; settings
             </div>
           ))}
           {busy && <div className="self-start rounded-2xl bg-card border border-line px-3 py-2 text-sm text-muted">Jamzy is thinking…</div>}
-          {error && <p className="m-0 text-xs text-bad">{error}</p>}
+          {error && <p className="m-0 text-xs went-wrong">{error}</p>}
           <div ref={end} />
         </div>
 

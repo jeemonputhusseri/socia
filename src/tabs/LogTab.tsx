@@ -50,7 +50,7 @@ export function LogTab({ settings, posts, onRemake }: { settings: Settings; post
             type="button"
             aria-pressed={view === v}
             onClick={() => pick(v)}
-            className={`min-h-10 rounded-lg text-sm inline-flex items-center justify-center gap-1.5 ${view === v ? 'bg-accent text-ground font-semibold' : 'text-muted'}`}
+            className={`min-h-10 rounded-lg text-sm inline-flex items-center justify-center gap-1.5 ${view === v ? 'bg-accent-ground text-accent font-semibold' : 'text-muted'}`}
           >
             {v === 'list' ? <List size={16} aria-hidden="true" /> : v === 'calendar' ? <CalendarDays size={16} aria-hidden="true" /> : <CircleDashed size={16} aria-hidden="true" />}
             {v === 'list' ? 'List' : v === 'calendar' ? 'Calendar' : 'Stories'}
