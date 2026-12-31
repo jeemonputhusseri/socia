@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 14:58 UTC. 16 open, 20 done, 0 discarded.
+Copied 2026-12-31 14:59 UTC. 16 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -47,8 +47,8 @@ Copied 2026-12-31 14:58 UTC. 16 open, 20 done, 0 discarded.
    - Life Orbit shows a short summary from Socia, and can send it post ideas. Only once Life Orbit is ready for it.
    - Waiting for: Life Orbit to be ready
 - **Find free clips and make the reel in Socia** (Claude builds, build, soon) `find-clips`
-   - Built on 31 December, not live yet. Make the reel has a Find free clips button: it searches Pixabay with words that fit your quote, you tap up to 5 clips, and your phone joins them with your words on top. Finish in Edits gives you the same video without words, and the words to copy, so you can change everything in Instagram's Edits app. Only Pixabay for now, because Pexels has stopped giving out new keys.
-   - Waiting for: your free Pixabay key in Netlify, then your yes to push it live
+   - Live since 31 December. Make the reel has a Find free clips button: it searches Pixabay with words that fit your quote, you tap up to 5 clips, and your phone joins them with your words on top. Finish in Edits gives you the same video without words, and the words to copy, so you can change everything in Instagram's Edits app. Only Pixabay for now, because Pexels has stopped giving out new keys. To check it: search once on your phone, make a reel, and try Finish in Edits. Then tick this.
+   - Waiting for: you to try one search and one reel on your phone, then tick it
 
 ## Done
 
