@@ -1,7 +1,8 @@
+import { apiFetch, canCallServer } from './api';
 import { fetchClip } from './clips';
 import { db } from './db';
 import { editItem } from './itemStore';
-import { ReelDraft, type DraftClip } from './reelDraft';
+import { neverHere, ReelDraft, type DraftClip } from './reelDraft';
 
 /** Keeps reel drafts (synced, items.ts) and the clips they use (on this device only). */
 
@@ -34,6 +35,29 @@ export async function takeDraft(draft: ReelDraft): Promise<'new' | 'here'> {
 export async function removeDraft(draft: ReelDraft): Promise<void> {
   await editItem<Kept>('reel', draft.id, (prev) => (prev ? { ...prev, deletedAt: new Date().toISOString() } : null));
   await clearClips().catch(() => undefined);
+}
+
+let asked = 0;
+/** Brings in new drafts from Claude, at most every 5 minutes unless `force`. Quiet: without a connection the next look finds them. */
+export async function loadDrafts(force = false): Promise<void> {
+  if (!canCallServer() || (!force && Date.now() - asked < 5 * 60_000)) return;
+  asked = Date.now();
+  try {
+    const res = await apiFetch('/api/drafts');
+    if (!res.ok) throw new Error(String(res.status));
+    const { drafts } = (await res.json()) as { drafts?: unknown[] };
+    const read = (drafts ?? []).flatMap((d) => {
+      const one = ReelDraft.safeParse(d);
+      return one.success ? [one.data] : [];
+    });
+    await db.transaction('rw', db.items, async () => {
+      const have = new Set((await db.items.where('kind').equals('reel').primaryKeys()) as string[]);
+      const add = neverHere(read, have);
+      if (add.length) await db.items.bulkPut(add);
+    });
+  } catch {
+    asked = 0;
+  }
 }
 
 /* ---------- the clips ---------- */

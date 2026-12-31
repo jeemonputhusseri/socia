@@ -24,6 +24,7 @@ import { isSet } from '../postJob';
 import { loadJobs, useJobs } from '../posting';
 import { canCallServer } from '../api';
 import { loadThumbs } from '../thumbs';
+import { loadDrafts } from '../draftStore';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
 import { lineOf } from '../screenText';
@@ -48,7 +49,7 @@ export function PlanTab({ settings, posts, onCreate, onComments, onDraft }: { se
   const warnings = [...(tokenLine ? [tokenLine] : []), ...weekWarnings(week, live)];
   const todayPlan = week.find((d) => d.date === today);
   // Pull down: fresh comments, and a real check of Instagram (new posts, stories, numbers).
-  const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), checkInstagram().catch(() => syncStats().catch(() => {})), loadThumbs(true)]));
+  const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), checkInstagram().catch(() => syncStats().catch(() => {})), loadThumbs(true), loadDrafts(true)]));
 
   // Which posts are set to go out at 7:00.
   useEffect(() => {

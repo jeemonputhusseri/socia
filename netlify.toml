@@ -9,6 +9,10 @@
   # Shipped as a normal package, not bundled: its dependencies load Node built-ins dynamically.
   external_node_modules = ["web-push"]
 
+# The reel drafts from Claude, which /api/drafts reads.
+[functions."drafts"]
+  included_files = ["docs/drafts/*.json"]
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

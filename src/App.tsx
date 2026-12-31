@@ -21,7 +21,7 @@ import { Welcome } from './components/Welcome';
 import { Logo } from './components/Logo';
 import { AskSheet } from './components/AskSheet';
 import { SETTINGS_VERSION, updateOldSettings } from './oldSettings';
-import { takeDraft } from './draftStore';
+import { loadDrafts, takeDraft } from './draftStore';
 import { draftFromLink, LINK } from './reelDraft';
 
 const DraftEditor = lazy(() => import('./components/DraftEditor'));
@@ -101,17 +101,23 @@ export default function App() {
       syncStats().catch(() => {});
       void loadComments();
       void loadThumbs();
+      void loadDrafts();
     }
     // Comments refresh by themselves every 30 minutes while the app is open, and when it comes back
     // to the screen after that long; never on every open or tab tap (the list is kept on the device).
     const tick = window.setInterval(() => void loadComments(), REFRESH_MS);
-    const back = () => document.visibilityState === 'visible' && void loadComments();
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      void loadComments();
+      void loadDrafts();
+    };
     document.addEventListener('visibilitychange', back);
     const off = onSession((s) => {
       if (s) {
         syncStats().catch(() => {});
         void loadComments();
         void loadThumbs();
+        void loadDrafts();
       }
     });
     return () => {

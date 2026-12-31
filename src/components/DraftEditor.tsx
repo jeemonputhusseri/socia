@@ -8,7 +8,7 @@ import { megabytes } from '../clips';
 import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
 import { openVideo } from '../clipReader';
 import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor } from '../draftVideo';
-import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, MOST_PARTS, newPart, PART, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftPart, type Letters, type ReelDraft } from '../reelDraft';
+import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
 import { canMakeReels, goTo, loadReelFonts, REEL } from '../reelVideo';
 import { toast } from '../toast';
 import { FindClips } from './FindClips';
@@ -114,6 +114,11 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   }
   const changePart = (patch: Partial<DraftPart>) => change((d) => ({ ...d, parts: d.parts.map((p, i) => (i === index ? { ...p, ...patch } : p)) }));
   const changeLine = (n: number, patch: Partial<DraftLine>) => changePart({ lines: part.lines.map((l, i) => (i === n ? { ...l, ...patch } : l)) });
+  /** Plays the part, so the new animation can be seen. */
+  function pickMove(n: number, move: Move) {
+    changeLine(n, { move });
+    if (clip) setTimeout(() => setPlaying(true), 50); // after the change is drawn, or it would play the old one
+  }
   function undo() {
     const last = past[past.length - 1];
     if (!last) return;
@@ -454,11 +459,22 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
                 ))}
               </select>
             </label>
+            <label className="grid grid-cols-[96px_1fr] items-center gap-2 min-h-11 text-[13px]">
+              Animation
+              <select value={l.move} disabled={busy} onChange={(e) => pickMove(n, e.target.value as Move)} className="min-h-9 min-w-0 rounded-lg border border-line-strong bg-ground px-2 text-[13px] text-ink">
+                {MOVE_KEYS.map((k) => (
+                  <option key={k} value={k}>
+                    {MOVES[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {l.move !== 'rise' && l.move !== 'none' && onCover(l, index === 0) && <p className="m-0 pb-1 text-xs text-warn">This line is there from the start, because the reel's first picture is its cover. To see it move, set "Comes in at" above 0.</p>}
             <Slider label="Size" value={l.size} shown={String(Math.round(l.size))} min={SIZE.least} max={SIZE.most} step={2} disabled={busy} onChange={(size) => changeLine(n, { size })} />
             <Slider label="Comes in at" value={l.at} shown={seconds(l.at)} min={0} max={Math.max(0.1, part.seconds - 0.6)} step={0.1} disabled={busy} onChange={(v) => changeLine(n, { at: v })} />
           </div>
         ))}
-        <Button disabled={busy || part.lines.length >= 8} onClick={() => changePart({ lines: [...part.lines, { text: '', letters: 'serif', size: 110, at: 0 }] })}>
+        <Button disabled={busy || part.lines.length >= 8} onClick={() => changePart({ lines: [...part.lines, { text: '', letters: 'serif', size: 110, at: 0, move: 'rise' }] })}>
           <Plus size={16} aria-hidden="true" />
           Add a line
         </Button>

@@ -38,9 +38,11 @@ npm run build
 Claude writes a reel as a draft, the owner changes it on the phone, and the phone makes the video. Nothing is uploaded.
 
 - A draft is a JSON file in `docs/drafts/` (its fields: `src/reelDraft.ts`). It names its clips on Pixabay; the phone fetches them.
-- `node scratchpad/draft_link.mjs docs/drafts/<name>.json` prints a link. Opening it adds the draft to Socia: it is on Plan, under
-  Reel drafts, and syncs to the owner's other devices. A draft that is there already is never overwritten, so a new version needs a new `id`.
+- Once it is pushed, it shows on Plan under Reel drafts by itself (`/api/drafts`, signed in only) and syncs to the owner's devices. One that
+  is there already, or was removed, is never touched, so a new version needs a new `id`. Set `createdAt` to the real time (UTC).
+- Without a push: `node scratchpad/draft_link.mjs docs/drafts/<name>.json` prints a link that adds the draft when it is opened.
 - "Copy this draft for Claude" gives the changed draft back as such a link. Save it in a file and read it with `--read`.
+- Each line has its own animation (`move`: rise, fade, grow, words, typed or none).
 - Music goes in `public/sounds/` as `.m4a`. Only sound we may share: `good-morning-2027.m4a` is our own, made from scratch for this page.
 - The letters come from Google Fonts, all under the SIL Open Font License. The clips are under the Pixabay Content License.
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { INKS, type Ink } from './ink';
+import type { Item } from './items';
 
 /**
  * A reel as a draft that can still be changed: Claude writes one on the laptop, the owner opens it on the
@@ -39,6 +40,18 @@ export const DraftClip = z.discriminatedUnion('from', [
 ]);
 export type DraftClip = z.infer<typeof DraftClip>;
 
+/** How a line can come in. */
+export const MOVES = {
+  rise: 'Rise softly',
+  fade: 'Fade in',
+  grow: 'Grow',
+  words: 'Word by word',
+  typed: 'Typed out',
+  none: 'At once',
+} as const;
+export type Move = keyof typeof MOVES;
+export const MOVE_KEYS = Object.keys(MOVES) as [Move, ...Move[]];
+
 export const SIZE = { least: 36, most: 340 };
 export const DraftLine = z.object({
   text: z.string().max(200),
@@ -46,6 +59,8 @@ export const DraftLine = z.object({
   size: num(SIZE.least, SIZE.most),
   /** Seconds into its part when it comes in. */
   at: num(0, 60).default(0),
+  /** A draft from before there was a choice rises, as it did then. */
+  move: z.enum(MOVE_KEYS).default('rise'),
 });
 export type DraftLine = z.infer<typeof DraftLine>;
 
@@ -88,7 +103,7 @@ export const ReelDraft = z.object({
   sound: z.object({ file: z.string().regex(/^\/sounds\/[\w-]+\.m4a$/), name: z.string().max(100) }).nullable().default(null),
   soundOn: z.boolean().default(true),
   caption: z.string().max(5000).default(''),
-  createdAt: z.string().max(40),
+  createdAt: z.iso.datetime(),
 });
 export type ReelDraft = z.infer<typeof ReelDraft>;
 
@@ -111,17 +126,42 @@ export const meltInto = (d: Pick<ReelDraft, 'parts' | 'melt'>, i: number) => (i 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 
+/** A line that is on the very first picture of the reel, which is the cover, so it has no way to come in. */
+export const onCover = (line: Pick<DraftLine, 'at'>, first: boolean) => first && line.at <= 0;
+
+/** Seconds from one word or letter to the next, when there is room for them all. */
+const STEP: Partial<Record<Move, number>> = { words: 0.28, typed: 0.07 };
+
 /**
- * How much of a line shows `t` seconds into its part, and how far below its place it still is. A line set to
- * come in at once is there from the very first picture of the reel, which is the cover. Words leave before
- * the next part comes in, so two sets never lie over each other. The last ones stay.
+ * How a line looks `t` seconds into its part: how much of it shows, how far below its place it still is, how
+ * large it is, and for one that comes in pieces (words or letters) how much of each piece shows. A line set to
+ * 0 in the first part is there from the start (onCover). Words leave before the next part comes in, so two
+ * sets never lie over each other. The last ones stay.
  */
-export function lineAt(line: Pick<DraftLine, 'at'>, t: number, part: { seconds: number; first: boolean; last: boolean }): { alpha: number; below: number } {
+export function lineAt(line: Pick<DraftLine, 'at'> & { move?: Move }, t: number, part: { seconds: number; first: boolean; last: boolean }, pieces = 1): { alpha: number; below: number; scale: number; each: number[] | null } {
+  const move = line.move ?? 'rise';
   const slow = Math.min(0.5, part.seconds / 5);
   const at = Math.min(line.at, Math.max(0, part.seconds - 2 * slow)); // a part made shorter still shows all its lines
-  const come = part.first && at <= 0 ? 1 : 1 - (1 - clamp((t - at) / slow)) ** 3;
+  const cover = onCover({ at }, part.first);
+  const come = cover ? 1 : 1 - (1 - clamp((t - at) / slow)) ** 3;
   const leave = part.last ? 1 : 1 - smooth((t - (part.seconds - slow * 0.7)) / (slow * 0.6));
-  return { alpha: come * leave, below: (1 - come) * 24 };
+  const there = cover || t >= at ? 1 : 0;
+  const step = STEP[move];
+  if (step) {
+    // In a short part they come faster, so all of them are there before the words leave.
+    const gap = Math.min(step, Math.max(0, part.seconds - at - 2 * slow) / Math.max(1, pieces - 1));
+    const each = Array.from({ length: pieces }, (_, n) => {
+      const since = t - at - n * gap;
+      return cover ? 1 : move === 'typed' ? (since >= -1e-6 ? 1 : 0) : 1 - (1 - clamp(since / slow)) ** 3;
+    });
+    return { alpha: there * leave, below: 0, scale: 1, each: each.every((e) => e === 1) ? null : each };
+  }
+  return {
+    alpha: (move === 'none' ? there : come) * leave,
+    below: move === 'rise' ? (1 - come) * 24 : 0,
+    scale: move === 'grow' ? 0.8 + 0.2 * come : 1,
+    each: null,
+  };
 }
 
 /** What Instagram puts over a reel: its first 14% and its last 35%. */
@@ -131,7 +171,7 @@ export const SAFE = { top: 0.14, bottom: 0.65 };
 export const markOn = (part: Pick<DraftPart, 'lines'>, mark: DraftMark, handle: string) =>
   mark.place === 'off' || !handle || part.lines.some((l) => l.text.toLowerCase().includes(handle.toLowerCase())) ? '' : handle;
 
-export const newPart = (id: string): DraftPart => ({ id, clip: null, start: 0, seconds: 3, speed: 1, lines: [{ text: 'Your words', letters: 'serif', size: 120, at: 0 }], place: 0.36, shade: 0.3 });
+export const newPart = (id: string): DraftPart => ({ id, clip: null, start: 0, seconds: 3, speed: 1, lines: [{ text: 'Your words', letters: 'serif', size: 120, at: 0, move: 'rise' }], place: 0.36, shade: 0.3 });
 
 /** The words in reading order, to copy into another app. */
 export const wordsOf = (d: Pick<ReelDraft, 'parts'>) =>
@@ -139,6 +179,18 @@ export const wordsOf = (d: Pick<ReelDraft, 'parts'>) =>
     .map((p) => p.lines.map((l) => l.text.trim()).filter(Boolean).join('\n'))
     .filter(Boolean)
     .join('\n\n');
+
+/* ---------- drafts from the server ---------- */
+
+/**
+ * The drafts this device has never had, ready to save. `have` holds the ids of all that were ever here, the
+ * removed ones too, so those do not come back. Each is as old as the draft itself: a phone that has not synced
+ * yet must not beat the changes the owner made to it on another one.
+ */
+export const neverHere = (drafts: ReelDraft[], have: Set<string>): Item[] =>
+  drafts
+    .map((d): Item => ({ id: `reel:${d.id}`, kind: 'reel', data: d, updated_at: d.createdAt, deleted_at: null, dirty: 1 }))
+    .filter((i) => !have.has(i.id));
 
 /* ---------- a draft as a link ---------- */
 

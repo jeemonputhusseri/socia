@@ -15,6 +15,8 @@ interface Laid {
   line: DraftLine;
   font: string;
   y: number;
+  /** The words or letters of a line that comes in by them, and where each starts. Empty for other lines. */
+  pieces: { text: string; x: number }[];
 }
 export interface Layout {
   lines: Laid[];
@@ -25,6 +27,22 @@ export interface Layout {
   bottom: number;
 }
 
+/** One letter as a reader sees it: an emoji is often several characters. */
+const lettersOf = (text: string) => (typeof Intl.Segmenter === 'function' ? Array.from(new Intl.Segmenter().segment(text), (s) => s.segment) : Array.from(text));
+
+/** Cuts a line where it comes in. The font must be set. Each piece stands exactly where it does in the whole line. */
+function cut(ctx: CanvasRenderingContext2D, line: DraftLine): Laid['pieces'] {
+  if (line.move !== 'words' && line.move !== 'typed') return [];
+  const text = line.text.trim();
+  const wide = (s: string) => ctx.measureText(s).width;
+  const left = (W - wide(text)) / 2;
+  let before = '';
+  return (line.move === 'words' ? (text.match(/\S+\s*/g) ?? []) : lettersOf(text)).map((piece) => {
+    before += piece;
+    return { text: piece, x: left + wide(before) - wide(piece) };
+  });
+}
+
 /** Sets a part's lines under each other around its middle. The room between them follows the size of the letters. */
 export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lines' | 'place'>, mark: DraftMark, handle: string): Layout {
   const rows = part.lines
@@ -33,12 +51,13 @@ export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lin
       const font = (px: number) => LETTERS[line.letters].font.replace('{}', px.toFixed(1));
       ctx.font = font(line.size);
       const size = line.size * Math.min(1, WIDEST / Math.max(1, ctx.measureText(line.text.trim()).width));
-      return { line, font: font(size), size };
+      ctx.font = font(size);
+      return { line, font: font(size), size, pieces: cut(ctx, line) };
     });
   let y = 0;
   const lines = rows.map((r, i) => {
     y += i ? r.size * 0.72 + rows[i - 1].size * 0.26 + 30 : r.size * 0.72;
-    return { line: r.line, font: r.font, y };
+    return { line: r.line, font: r.font, pieces: r.pieces, y };
   });
   const tall = rows.length ? y + rows[rows.length - 1].size * 0.26 : 0;
   const top = part.place * H - tall / 2;
@@ -61,12 +80,25 @@ export function drawWords(ctx: CanvasRenderingContext2D, layout: Layout, ink: In
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = INKS[ink].fill;
-  for (const { line, font, y } of layout.lines) {
-    const { alpha, below } = t === 'all' ? { alpha: 1, below: 0 } : lineAt(line, t, part);
+  for (const { line, font, y, pieces } of layout.lines) {
+    const { alpha, below, scale, each } = t === 'all' ? { alpha: 1, below: 0, scale: 1, each: null } : lineAt(line, t, part, pieces.length);
     if (alpha <= 0) continue;
     ctx.globalAlpha = alpha;
     ctx.font = font;
-    ctx.fillText(line.text.trim(), W / 2, y + below);
+    if (each) {
+      ctx.textAlign = 'left';
+      pieces.forEach((p, n) => {
+        ctx.globalAlpha = alpha * each[n];
+        if (each[n] > 0) ctx.fillText(p.text, p.x, y);
+      });
+      ctx.textAlign = 'center';
+    } else if (scale !== 1) {
+      ctx.save();
+      ctx.translate(W / 2, y);
+      ctx.scale(scale, scale);
+      ctx.fillText(line.text.trim(), 0, 0);
+      ctx.restore();
+    } else ctx.fillText(line.text.trim(), W / 2, y + below);
   }
   const { mark } = layout;
   if (mark) {

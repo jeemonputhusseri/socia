@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { draftFromLink, draftLink, LINK, lengthOf, lineAt, markOn, meltInto, newPart, ReelDraft, timeline, wordsOf } from './reelDraft';
+import { serverItems, type RemoteItem } from './items';
+import { draftFromLink, draftLink, LINK, lengthOf, lineAt, markOn, meltInto, MOVE_KEYS, neverHere, newPart, ReelDraft, timeline, wordsOf } from './reelDraft';
 
 const draft = ReelDraft.parse({
   id: 'test-1',
@@ -48,18 +49,52 @@ describe('timing', () => {
   });
   it('shows the cover from the first picture, brings later lines in, and clears them before the next part', () => {
     const part = { seconds: 3, first: true, last: false };
-    expect(lineAt({ at: 0 }, 0, part)).toEqual({ alpha: 1, below: 0 });
+    expect(lineAt({ at: 0 }, 0, part)).toMatchObject({ alpha: 1, below: 0 });
     expect(lineAt({ at: 0 }, 0, { ...part, first: false }).alpha).toBe(0);
     expect(lineAt({ at: 1 }, 0.9, part).alpha).toBe(0);
-    expect(lineAt({ at: 1 }, 1.6, part)).toEqual({ alpha: 1, below: 0 });
+    expect(lineAt({ at: 1 }, 1.6, part)).toMatchObject({ alpha: 1, below: 0 });
     expect(lineAt({ at: 1 }, 2.99, part).alpha).toBeLessThan(0.02);
     expect(lineAt({ at: 1 }, 3, { ...part, last: true }).alpha).toBe(1);
   });
   it('still shows a line that was set to come in after its part now ends', () => {
     expect(lineAt({ at: 9 }, 2.55, { seconds: 3, first: false, last: false }).alpha).toBeGreaterThan(0.9);
   });
+  it('brings every animation in: nothing before its time, all of it well before the words leave', () => {
+    for (const seconds of [0.8, 3])
+      for (const move of MOVE_KEYS) {
+        const part = { seconds, first: false, last: false };
+        const shown = (t: number) => {
+          const { alpha, each } = lineAt({ at: 0.2, move }, t, part, 20);
+          return alpha * (each ? Math.min(...each) : 1);
+        };
+        expect(shown(0.1), move).toBe(0);
+        expect(shown(seconds * 0.85), move).toBeGreaterThan(0.75);
+        expect(shown(seconds), move).toBe(0);
+      }
+  });
+  it('brings words and letters in one after the other, and all at once on the cover', () => {
+    const part = { seconds: 3, first: true, last: false };
+    expect(lineAt({ at: 0.5, move: 'typed' }, 0.6, part, 4).each).toEqual([1, 1, 0, 0]);
+    const [one, two, three] = lineAt({ at: 0.5, move: 'words' }, 0.9, part, 3).each!;
+    expect(one > two && two > three && three === 0).toBe(true);
+    for (const move of MOVE_KEYS) expect(lineAt({ at: 0, move }, 0, part, 4)).toEqual({ alpha: 1, below: 0, scale: 1, each: null });
+  });
   it('gives the words in reading order', () => {
     expect(wordsOf(draft)).toBe('Good morning ☀️\n2027.\n\nYour words');
+  });
+});
+
+describe('drafts from the server', () => {
+  it('come in once: one that is here, or was removed, is left alone', () => {
+    expect(neverHere([draft], new Set()).map((i) => i.id)).toEqual(['reel:test-1']);
+    expect(neverHere([draft], new Set(['reel:test-1']))).toEqual([]);
+  });
+  it('never beat what the owner did to them on another phone', () => {
+    const [fresh] = neverHere([draft], new Set());
+    const row = (deleted_at: string | null): RemoteItem => ({ id: fresh.id, kind: 'reel', data: { ...draft, title: 'Mine' }, updated_at: '2026-12-31T10:00:05.000Z', deleted_at, server_updated_at: '2026-12-31T10:00:06.000Z' });
+    const have = new Map([[fresh.id, fresh]]);
+    expect(serverItems(have, [row(null)])).toMatchObject([{ data: { title: 'Mine' } }]);
+    expect(serverItems(have, [row('2026-12-31T10:00:05.000Z')])).toMatchObject([{ deleted_at: '2026-12-31T10:00:05.000Z' }]);
   });
 });
 
