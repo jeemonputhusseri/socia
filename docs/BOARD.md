@@ -5,14 +5,11 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:39 UTC. 30 open, 20 done, 0 discarded.
+Copied 2026-12-31 19:41 UTC. 30 open, 20 done, 0 discarded.
 
 ## Going on now
 
-1. **Step 4: reel drafts sit on their own day, and the picture stays in view** (Claude builds, build, soon) `ux-reel-editor`
-   - Reel drafts from Claude stand on their own day. When another post waits for the same day, Plan says so and you choose which one goes out. The other keeps everything and moves to its next open day. Create no longer offers a day that has a draft. In the draft, the picture and the list of parts stay on top while you change things, and there are four groups: Words, Clip, Look, Finish. Tap the picture to see it larger.
-   - Waiting for: Built and tested on the laptop, not live yet. Look at the two pictures in the chat, then say when it may go live
-2. **Step 5: Numbers, Comments and Log give the answer first** (Claude builds, simple, soon) `ux-reading`
+1. **Step 5: Numbers, Comments and Log give the answer first** (Claude builds, simple, soon) `ux-reading`
    - Seen with your real data: Numbers and Comments are 7 to 8 phone screens long, and Log is 72 with no search. Numbers starts with three lines: followers gained or lost, your best post, and what to do more of. Comments shows new ones first, then today's pages, and folds the optional replies. Log gets a search. Larger small text on every screen.
 
 ## What comes next, in this order
@@ -63,6 +60,9 @@ Copied 2026-12-31 19:39 UTC. 30 open, 20 done, 0 discarded.
 - **Step 1: never lose what you typed, and make the phone's Back button work** (Claude builds, fix, now) `ux-keep-work`
    - Live since 1 January. What you type stays on your phone until you save or send it: posts, replies, to-dos, ideas and settings. Back closes what is on top, then goes to Plan, and only from there leaves Socia.
    - Waiting for: It is live. You to type something in Create, leave, come back and press your phone's Back button, then tick it
+- **Step 4: reel drafts sit on their own day, and the picture stays in view** (Claude builds, build, soon) `ux-reel-editor`
+   - Live since 1 January. Reel drafts from Claude stand on their own day. When another post waits for the same day, Plan says so and you choose which one goes out. The other keeps everything and moves to its next open day. Create no longer offers a day that has a draft. In the draft, the picture and the list of parts stay on top while you change things, and there are four groups: Words, Clip, Look, Finish. To check it: open a reel draft on your phone, change a word, and see if the picture stays in view while the keyboard is open.
+   - Waiting for: It is live. You to change one reel draft on your phone, then tick it
 - **Step 3: one post, one short page: Words, Video, Post** (Claude builds, simple, soon) `ux-one-post`
    - Live since 1 January. Each post has one page with three steps: Words, Video (or Pictures), Post. The finished video or pictures stay on your phone when you leave the page. If you change the words after that, the page tells you to make the video again. The other texts and the checklist are folded away. To check it: open a post on Plan, make its video, leave, and come back.
    - Waiting for: It is live. You to take one post from words to posted on your phone, then tick it
