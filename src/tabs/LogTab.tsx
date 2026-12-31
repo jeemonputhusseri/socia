@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, CircleDashed, ExternalLink, List } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, CircleDashed, List } from 'lucide-react';
 import { Badge, Button } from '../ui';
 import type { Post } from '../db';
 import { addDays, shortLabel, todayIST, weekdayOf } from '../dates';
 import { compact, usualViews } from '../stats';
 import type { Settings } from '../settings';
-import { PostLook } from '../components/PostLook';
+import { LogList } from '../components/LogList';
+import { PostMore } from '../components/PostMore';
+import { KIND_NAME, monthName, monthOf } from '../logRows';
 import { Thumb } from '../components/Thumb';
 import { useThumbs } from '../thumbs';
 import { useStoryDays, type StoryDay } from '../stories';
@@ -65,11 +67,7 @@ export function LogTab({ settings, posts, onRemake }: { settings: Settings; post
           <p className="m-0 text-sm text-muted">Posts you write or post on Instagram appear here with their numbers, so you can see what works.</p>
         </div>
       ) : view === 'list' ? (
-        <div className="flex flex-col gap-2">
-          {rows.map((p) => (
-            <PostCard key={p.id} p={p} live={live} settings={settings} onRemake={onRemake} />
-          ))}
-        </div>
+        <LogList rows={rows} live={live} settings={settings} onRemake={onRemake} />
       ) : (
         <CalendarView rows={rows} live={live} settings={settings} onRemake={onRemake} storyDays={storyDays} />
       )}
@@ -81,8 +79,6 @@ export function LogTab({ settings, posts, onRemake }: { settings: Settings; post
 const DOT: Record<string, string> = { reel: 'bg-socia', image: 'bg-info', carousel: 'bg-arth' };
 const LETTER: Record<string, string> = { reel: 'R', image: 'I', carousel: 'C' };
 
-const monthOf = (date: string) => date.slice(0, 7);
-const monthName = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const shiftMonth = (month: string, n: number) => {
   const [y, m] = month.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + n, 1));
@@ -216,9 +212,6 @@ function CalendarView({ rows, live, settings, onRemake, storyDays }: { rows: Pos
 
 /** One post with its numbers, as in the list. */
 function PostCard({ p, live, settings, onRemake }: { p: Post; live: Post[]; settings: Settings; onRemake: (firstLine: string) => void }) {
-  const [why, setWhy] = useState(false);
-  const usual = p.stats?.views != null ? usualViews(live, p.date) : null;
-  const vsUsual = usual && p.stats?.views != null ? p.stats.views / usual : null;
   const untagged = p.theme === 'Untagged';
   return (
     <div className="rounded-2xl border border-line bg-card p-3 flex flex-col gap-1.5">
@@ -227,71 +220,14 @@ function PostCard({ p, live, settings, onRemake }: { p: Post; live: Post[]; sett
         <div className="flex-1 min-w-0 flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2 text-xs text-muted">
             <span className="min-w-0 truncate">
-              {shortLabel(p.date)} · {p.time} · {p.theme}
+              {shortLabel(p.date)} · {KIND_NAME[p.format] ?? p.format}
             </span>
             <Badge tone={untagged ? 'neutral' : p.status === 'posted' || p.status === 'ready' ? 'good' : 'info'}>{untagged ? 'untagged' : p.status}</Badge>
           </div>
           <div className="text-sm font-medium leading-snug">{lineOf(p) ?? '(no first line)'}</div>
         </div>
       </div>
-      {!untagged && (
-        <div className="text-xs text-muted">
-          {p.ask ? `Ask: ${p.ask === 'send' ? 'For someone…' : p.ask === 'save' ? 'Save this for…' : 'other'}` : 'Ask: none'}
-          {p.hashtags?.length ? ` · ${p.hashtags.join(' ')}` : ''}
-        </div>
-      )}
-      {p.note && !untagged && <div className="text-xs text-muted">{p.note}</div>}
-
-      {p.stats ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-          <span>
-            <strong className="font-semibold">{compact(p.stats.views)}</strong> <span className="text-muted">views</span>
-          </span>
-          <span>
-            <strong className="font-semibold">{compact(p.stats.reach)}</strong> <span className="text-muted">reach</span>
-          </span>
-          <span>
-            <strong className="font-semibold">{compact(p.stats.shares)}</strong> <span className="text-muted">shares</span>
-          </span>
-          <span>
-            <strong className="font-semibold">{compact(p.stats.saves)}</strong> <span className="text-muted">saves</span>
-          </span>
-          {p.stats.watchMs != null && (
-            <span>
-              <strong className="font-semibold">{(p.stats.watchMs / 1000).toFixed(1)}s</strong> <span className="text-muted">avg watch</span>
-            </span>
-          )}
-          {p.stats.follows != null && (
-            <span>
-              <strong className="font-semibold">+{p.stats.follows}</strong> <span className="text-muted">follows</span>
-            </span>
-          )}
-          {vsUsual != null && <Badge tone={vsUsual >= 1.2 ? 'good' : vsUsual < 0.8 ? 'warn' : 'neutral'}>{vsUsual.toFixed(1)}× usual</Badge>}
-        </div>
-      ) : p.status === 'posted' ? (
-        <div className="text-xs text-muted">Numbers arrive after the next morning pull.</div>
-      ) : null}
-
-      {why && <PostLook post={p} posts={live} settings={settings} />}
-
-      <div className="flex flex-wrap gap-2">
-        {p.stats?.views != null && (
-          <Button className="min-h-9 px-3 text-xs" aria-expanded={why} onClick={() => setWhy(!why)}>
-            {why ? 'Hide' : 'How it did'}
-          </Button>
-        )}
-        {p.status === 'posted' && lineOf(p) && (
-          <Button className="min-h-9 px-3 text-xs" onClick={() => onRemake(lineOf(p)!)}>
-            Remake this
-          </Button>
-        )}
-        {p.permalink?.startsWith('https://') && (
-          <a href={p.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-xl text-xs text-muted border border-line">
-            <ExternalLink size={14} aria-hidden="true" />
-            Instagram
-          </a>
-        )}
-      </div>
+      <PostMore p={p} live={live} settings={settings} onRemake={onRemake} />
     </div>
   );
 }

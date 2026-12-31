@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, ChevronDown, LogOut, RefreshCw, X } from 'lucide-react';
+import { Bell, BellOff, LogOut, RefreshCw, X } from 'lucide-react';
 import { disablePush, enablePush, pushState, sendTest, type PushState } from './push';
 import { changedNames, defaultSettings, filmDayOf, FOLLOW_LINE } from './settings';
 import { getTheme, setTheme, type ThemeChoice } from './theme';
@@ -12,6 +12,7 @@ import { toast } from './toast';
 import type { DayKey, Settings } from './settings';
 import { WEEKDAYS } from './dates';
 import { compact, pullNow, syncStats, type StatsResponse } from './stats';
+import { Fold } from './components/Fold';
 import { ProblemsCard } from './components/ProblemsCard';
 import { useKept } from './kept';
 
@@ -64,7 +65,7 @@ export function AccountCard() {
       <Card>
         <CardHeader title="Account" right={<Badge tone={sync.status === 'error' ? 'bad' : 'good'}>{sync.status === 'error' ? 'Error' : 'Signed in'}</Badge>} />
         <p className="m-0 text-sm">{session.user.email}</p>
-        <p className="m-0 text-xs text-muted" aria-live="polite">
+        <p className="m-0 text-[13px] text-muted" aria-live="polite">
           {status}
         </p>
         {sync.error && <p className="m-0 text-xs text-bad">{sync.error}</p>}
@@ -78,7 +79,7 @@ export function AccountCard() {
             Sign out
           </Button>
         </div>
-        <p className="m-0 text-xs text-muted">Your posts and settings sync with your other devices. Signing out keeps them on this device.</p>
+        <p className="m-0 text-[13px] text-muted">Your posts and settings sync with your other devices. Signing out keeps them on this device.</p>
       </Card>
     );
   }
@@ -86,13 +87,13 @@ export function AccountCard() {
   return (
     <Card>
       <CardHeader title="Account" />
-      <p className="m-0 text-xs text-muted">Sign in to sync your posts and settings between your phone and laptop. Only your own account can sign in.</p>
+      <p className="m-0 text-[13px] text-muted">Sign in to sync your posts and settings between your phone and laptop. Only your own account can sign in.</p>
       {GOOGLE_ON && (
         <>
           <Button onClick={run(signInWithGoogle)} disabled={busy}>
             Continue with Google
           </Button>
-          <div className="flex items-center gap-2 text-xs text-muted">
+          <div className="flex items-center gap-2 text-[13px] text-muted">
             <span className="flex-1 h-px bg-line" />
             or by email
             <span className="flex-1 h-px bg-line" />
@@ -118,7 +119,7 @@ export function AccountCard() {
             Check your email and tap <strong>Log In</strong>. It opens Socia signed in; come back here if it opened in Chrome. If the email shows a code instead,
             type it below.
           </p>
-          <label htmlFor="login-code" className="text-xs text-muted">
+          <label htmlFor="login-code" className="text-[13px] text-muted">
             Code (only if your email shows one)
           </label>
           <input
@@ -181,17 +182,17 @@ function AppearanceCard() {
           </button>
         ))}
       </div>
-      <p className="m-0 text-xs text-muted">System follows your phone's light or dark mode. Saved on this device only.</p>
+      <p className="m-0 text-[13px] text-muted">System follows your phone's light or dark mode. Saved on this device only.</p>
     </Card>
   );
 }
 
 const REMINDERS: { key: keyof Settings['notify']; label: string }[] = [
-  { key: 'today', label: "6:15am · today's post: Ready, a draft waiting, or empty; and any 2-day gap" },
-  { key: 'tomorrow', label: "9:00pm · tomorrow's slot is still empty" },
-  { key: 'sunday', label: 'Sunday 6:00pm · Plan my week' },
-  { key: 'story', label: "7:05am · reshare today's post to your story, with the day's sticker" },
-  { key: 'comments', label: 'Comments waiting · 7:30, 8:30am, 8 and 9pm, with how many (quiet when there are none)' },
+  { key: 'today', label: "Is today's post ready? 6:15 am, and 6:00 pm on the days with a photo or carousel" },
+  { key: 'tomorrow', label: "Tomorrow has no post yet: 9:00 pm" },
+  { key: 'sunday', label: 'Plan my week: Sunday, 6:00 pm' },
+  { key: 'story', label: "Share today's post to your story: 7:05 am" },
+  { key: 'comments', label: 'Comments are waiting: 7:30 and 8:30 am, 8:00 and 9:00 pm (quiet when there are none)' },
 ];
 
 function NotificationsCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {
@@ -262,7 +263,7 @@ function NotificationsCard({ draft, setDraft }: { draft: Settings; setDraft: (s:
         </div>
       )}
       <fieldset className="m-0 p-0 border-0 flex flex-col gap-1">
-        <legend className="text-xs text-muted mb-1">Which reminders (India time). Save settings to apply.</legend>
+        <legend className="text-[13px] text-muted mb-1">Which reminders (India time). Save settings to apply.</legend>
         {REMINDERS.map((r) => (
           <label key={r.key} className="flex items-center gap-3 min-h-10 text-[13px]">
             <input type="checkbox" checked={prefs[r.key]} onChange={(e) => setDraft({ ...draft, notify: { ...prefs, [r.key]: e.target.checked } })} />
@@ -346,7 +347,7 @@ function InstagramCard() {
         <RefreshCw size={16} aria-hidden="true" className={busy ? 'animate-spin' : ''} />
         {busy ? 'Pulling…' : 'Pull now'}
       </Button>
-      <p className="m-0 text-xs text-muted">Runs by itself every day at 6:00am and 2:00pm. The token stays on the server and renews itself every 20 days.</p>
+      <p className="m-0 text-[13px] text-muted">Runs by itself every day at 6:00am and 2:00pm. The token stays on the server and renews itself every 20 days.</p>
     </Card>
   );
 }
@@ -411,10 +412,10 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
         </Card>
       )}
 
-      <Section title="Your page" hint="Page name, voice, posting days and themes, hashtags">
+      <Fold title="Your page" hint="Page name, voice, hashtags">
         <Card>
           <CardHeader title="Page" />
-          <label htmlFor="page-name" className="text-xs text-muted">
+          <label htmlFor="page-name" className="text-[13px] text-muted">
             Instagram handle, shown at the top of every screen
           </label>
           <input
@@ -428,14 +429,33 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
 
         <Card>
           <CardHeader title="Voice" />
-          <label htmlFor="voice" className="text-xs text-muted">
+          <label htmlFor="voice" className="text-[13px] text-muted">
             Sent to the AI with every Create request.
           </label>
           <textarea id="voice" rows={10} value={draft.voice} onChange={(e) => setDraft({ ...draft, voice: e.target.value })} className="w-full rounded-xl border border-line bg-ground p-3 text-[13px]" />
         </Card>
 
         <Card>
-          <CardHeader title="Posting days and themes" />
+          <CardHeader title="Hashtag sets" />
+          {SETS.map((k) => (
+            <div key={k} className="flex flex-col gap-1">
+              <label htmlFor={`set-${k}`} className="text-[13px] text-muted capitalize">
+                {k === 'hard' ? 'Hard day' : k === 'eve' ? 'Evening photo or carousel' : k === 'wed' ? 'Wed, Tue' : k === 'fri' ? 'Fri, Thu' : k}
+              </label>
+              <input
+                id={`set-${k}`}
+                value={draft.hashtagSets[k].join(' ')}
+                onChange={(e) => setDraft({ ...draft, hashtagSets: { ...draft.hashtagSets, [k]: e.target.value.split(/\s+/).filter(Boolean) } })}
+                className="min-h-11 rounded-xl border border-line bg-ground px-3 text-[13px]"
+              />
+            </div>
+          ))}
+        </Card>
+      </Fold>
+
+      <Fold title="Posting days" hint="Reels and their themes, film day, photos and carousels">
+        <Card>
+          <CardHeader title="Reels, every morning" />
           {draft.slots.map((s, i) => (
             <div key={s.weekday} className="flex items-center gap-2">
               <span className="w-24 text-sm">{WEEKDAYS[s.weekday].slice(0, 3)} {s.time}</span>
@@ -450,8 +470,8 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
               />
             </div>
           ))}
-          <label className="flex flex-col gap-1 text-xs text-muted">
-            Film day: this reel comes with a shot list to film on your phone, instead of an AI video
+          <label className="flex flex-col gap-1 text-[13px] text-muted">
+            Film day: that day's reel is one you film on your phone. Socia writes the list of shots.
             <select
               className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm text-ink"
               value={filmDayOf(draft)}
@@ -466,39 +486,23 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
             </select>
           </label>
         </Card>
+        <PhotoDaysCard draft={draft} setDraft={setDraft} />
+      </Fold>
 
-        <Card>
-          <CardHeader title="Hashtag sets" />
-          {SETS.map((k) => (
-            <div key={k} className="flex flex-col gap-1">
-              <label htmlFor={`set-${k}`} className="text-xs text-muted capitalize">
-                {k === 'hard' ? 'Hard day' : k === 'eve' ? 'Evening photo or carousel' : k === 'wed' ? 'Wed, Tue' : k === 'fri' ? 'Fri, Thu' : k}
-              </label>
-              <input
-                id={`set-${k}`}
-                value={draft.hashtagSets[k].join(' ')}
-                onChange={(e) => setDraft({ ...draft, hashtagSets: { ...draft.hashtagSets, [k]: e.target.value.split(/\s+/).filter(Boolean) } })}
-                className="min-h-11 rounded-xl border border-line bg-ground px-3 text-[13px]"
-              />
-            </div>
-          ))}
-        </Card>
-      </Section>
+      <Fold title="Captions and ideas" hint="The last lines of a caption, reels to remake, scenes, pages to comment on">
+        <CaptionsCard draft={draft} setDraft={setDraft} />
+      </Fold>
 
-      <Section title="Plan and posts" hint="Asks, photo days, the monthly carousel, sign-off, remakes, scenes, pages to comment on">
-        <PlanRulesCard draft={draft} setDraft={setDraft} />
-      </Section>
-
-      <Section title="Notifications and look" hint="Reminders, light or dark">
+      <Fold title="Notifications and look" hint="Reminders, light or dark">
         <NotificationsCard draft={draft} setDraft={setDraft} />
         <AppearanceCard />
-      </Section>
+      </Fold>
 
-      <Section title="Recent problems" hint="What failed lately and why, to copy and send">
+      <Fold title="Recent problems" hint="What failed lately and why, to copy and send">
         <ProblemsCard />
-      </Section>
+      </Fold>
 
-      <Section title="Account and Instagram" hint="Sign-in, sync, the Instagram connection, backup">
+      <Fold title="Account and Instagram" hint="Sign-in, sync, the Instagram connection, backup">
         <AccountCard />
         <InstagramCard />
         <div className="flex gap-2">
@@ -509,7 +513,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
             Run setup again
           </Button>
         </div>
-      </Section>
+      </Fold>
 
       <div className="sticky bottom-24 z-20">
         <Button variant="primary" className="w-full shadow-lg" onClick={save}>
@@ -544,22 +548,14 @@ function LinesArea({ initial, onLines, rows, placeholder }: { initial: string; o
 }
 const select = 'min-h-11 rounded-xl border border-line bg-ground px-3 text-sm';
 
-/** The plan's rules that used to live only in code: ask, photo days, monthly carousel, sign-off, remakes, scenes. */
-function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {
+/** The evening posts: which days have one, and the monthly carousel. */
+function PhotoDaysCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {
   const carousel = draft.monthlyCarousel ?? { enabled: true, weekday: 6 };
   return (
     <Card>
-      <CardHeader title="Plan and posts" />
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Ask on reels and images (carousels always ask for a Save)
-        <select className={select} value={draft.askMode} onChange={(e) => setDraft({ ...draft, askMode: e.target.value as Settings['askMode'] })}>
-          <option value="send">For someone… on every post (recommended)</option>
-          <option value="save">Save this for… on every post</option>
-          <option value="alternate">Alternate Send and Save (a test)</option>
-        </select>
-      </label>
-      <div className="flex flex-col gap-1 text-xs text-muted">
-        A photo or carousel at 7:00 pm, next to that day's reel (from 4 January)
+      <CardHeader title="Photos and carousels, in the evening" />
+      <div className="flex flex-col gap-1 text-[13px] text-muted">
+        Days with a photo or carousel at 7:00 pm, next to the morning reel (from 4 January)
         <div role="group" aria-label="Photo and carousel days" className="grid grid-cols-7 gap-1.5">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => {
             const on = draft.postDays.weekdays.includes(d);
@@ -579,24 +575,41 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
           })}
         </div>
       </div>
-        <label className="flex items-center gap-2 text-sm text-ink">
-          <input type="checkbox" checked={carousel.enabled} onChange={(e) => setDraft({ ...draft, monthlyCarousel: { ...carousel, enabled: e.target.checked } })} />
-          One carousel a month, in place of the first photo
-        </label>
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Sign-off (one line each, added under every caption; {'{year}'} becomes the year)
+      <label className="flex items-center gap-2 min-h-10 text-sm text-ink">
+        <input type="checkbox" checked={carousel.enabled} onChange={(e) => setDraft({ ...draft, monthlyCarousel: { ...carousel, enabled: e.target.checked } })} />
+        Make the first photo of each month a carousel
+      </label>
+    </Card>
+  );
+}
+
+/** What goes under every caption, and the lists Socia picks from: remakes, pages to comment on, scenes. */
+function CaptionsCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {
+  return (
+    <Card>
+      <CardHeader title="Captions and ideas" />
+      <label className="flex flex-col gap-1 text-[13px] text-muted">
+        What the caption asks people to do, on reels and photos (a carousel always asks for a save)
+        <select className={select} value={draft.askMode} onChange={(e) => setDraft({ ...draft, askMode: e.target.value as Settings['askMode'] })}>
+          <option value="send">Send it to someone, on every post (recommended)</option>
+          <option value="save">Save it, on every post</option>
+          <option value="alternate">Send and save in turn (a test)</option>
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-[13px] text-muted">
+        Last lines of every caption, one per line. {'{year}'} turns into the year.
         <LinesArea rows={2} initial={draft.signOff.join('\n')} onLines={(signOff) => setDraft({ ...draft, signOff })} />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Follow line, under the sign-off on every caption. It tells a new viewer why to follow. Leave it empty for none.
+      <label className="flex flex-col gap-1 text-[13px] text-muted">
+        Follow line, after the last lines. It tells a new viewer why to follow. Leave it empty for none.
         <input
           value={draft.followLine ?? FOLLOW_LINE}
           onChange={(e) => setDraft({ ...draft, followLine: e.target.value })}
           className="min-h-11 rounded-xl border border-line bg-ground px-3 text-sm text-ink"
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Remake bank, in order (one per line: the line | why it won)
+      <label className="flex flex-col gap-1 text-[13px] text-muted">
+        Past winners to make again, from the top, one a week. One per line: the words | why it did well
         <LinesArea
           rows={6}
           initial={draft.remakeBank.map((r) => `${r.line} | ${r.proof}`).join('\n')}
@@ -611,8 +624,8 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
           }
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Bigger pages to comment on, 5 a day in turn (one username per line)
+      <label className="flex flex-col gap-1 text-[13px] text-muted">
+        Bigger pages to comment on. Comments shows 5 a day, in turn. One username per line.
         <LinesArea
           rows={5}
           placeholder={'pagename_one\npagename_two'}
@@ -622,8 +635,8 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
           }
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Scenes the visuals rotate through (one per line: keyword: scene)
+      <label className="flex flex-col gap-1 text-[13px] text-muted">
+        Scenes for the videos and photos, used in turn. One per line: a short name: the scene
         <LinesArea
           rows={8}
           initial={(draft.sceneBank ?? []).map((s) => `${s.key}: ${s.scene}`).join('\n')}
@@ -639,21 +652,5 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
         />
       </label>
     </Card>
-  );
-}
-
-/** A folding group of settings: a title and what is inside, open on tap. */
-function Section({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
-  return (
-    <details className="group rounded-2xl border border-line bg-card">
-      <summary className="cursor-pointer list-none flex items-center gap-3 px-4 py-3 min-h-14">
-        <span className="flex-1 min-w-0">
-          <span className="block font-display text-[15px] font-semibold">{title}</span>
-          <span className="block text-xs text-muted">{hint}</span>
-        </span>
-        <ChevronDown size={18} className="text-muted shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      <div className="flex flex-col gap-3 px-2 pb-3">{children}</div>
-    </details>
   );
 }

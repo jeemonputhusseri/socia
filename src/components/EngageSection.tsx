@@ -187,7 +187,7 @@ export function EngageSection({ settings }: { settings: Settings }) {
       <Card>
         {!pages.length ? (
           <p className="m-0 text-sm text-ink-soft">
-            Add 10 to 20 bigger pages in your niche (good-morning, quote and gentle wellness pages) under Settings → Plan and posts. Socia picks 5 of them each day.
+            Add 10 to 20 bigger pages in your niche (good-morning, quote and gentle wellness pages) under Settings → Captions and ideas. Socia picks 5 of them each day.
           </p>
         ) : (
           <>

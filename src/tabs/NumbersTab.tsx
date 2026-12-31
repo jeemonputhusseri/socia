@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import type { Post } from '../db';
 import type { Settings } from '../settings';
@@ -10,13 +10,17 @@ import { comparisons, followerSeries, insights, measured, median, overview, rang
 import { FollowerLine, ViewsBars } from '../components/Charts';
 import { ReviewCard } from '../components/ReviewCard';
 import { playbookTargets, weeksIn } from '../targets';
-import { Check } from 'lucide-react';
+import { Check, Lightbulb, TrendingDown, TrendingUp } from 'lucide-react';
 import { reviewDue } from '../review';
 import { standout } from '../why';
 import { StandoutCard } from '../components/WhyPanel';
 import { replyRate, useComments } from '../comments';
 import { storySummary, useStoryDays, type StoryDay } from '../stories';
 import { lineOf } from '../screenText';
+import { inShort, type InShort } from '../inShort';
+import { againstUsual } from '../logRows';
+import { Fold } from '../components/Fold';
+import { Thumb } from '../components/Thumb';
 import { carouselTest, followersReachedPct, growthRows, growthSummary, type Growth } from '../growth';
 import { CAROUSEL_TEST } from '../week';
 
@@ -66,6 +70,22 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
   const followList = items.map((m) => m.post.stats?.follows).filter((n): n is number => n != null);
   const follows = followList.length ? followList.reduce((a, b) => a + b, 0) : null;
   const storyDays = useStoryDays();
+  const grown = growthSummary(growthRows(stats?.growth));
+  const longer = useMemo(() => insights(comparisons(measured(live, rangeStart(today, 90), today))), [live, today]);
+  const bestPost = best ?? top[0]?.post;
+  const short = inShort({
+    days: range,
+    followers: ov.followers,
+    change: ov.followerChange,
+    best: bestPost ? { post: bestPost, views: compact(bestPost.stats?.views), ratio: againstUsual(bestPost, live) } : null,
+    now: cards,
+    longer,
+  });
+  const review = reviewOpen ? (
+    <ReviewCard posts={live} settings={settings} end={dueReview ?? today} scheduled={!!dueReview} onClose={() => setReviewOpen(false)} />
+  ) : (
+    <Button onClick={() => setReviewOpen(true)}>{dueReview ? 'Open your 2-week review' : 'Open the 2-week review'}</Button>
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -91,13 +111,11 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
       )}
       {loading && !items.length && <p className="m-0 text-sm text-muted">Loading your numbers…</p>}
 
+      <InShortCard short={short} post={bestPost} />
+
+      {dueReview && review}
+
       <div className="grid grid-cols-2 gap-2">
-        <Tile
-          label="Followers"
-          value={ov.followers != null ? compact(ov.followers) : '–'}
-          delta={ov.followerChange != null ? `${ov.followerChange >= 0 ? '+' : ''}${ov.followerChange.toLocaleString('en-IN')} in ${range} days` : 'Change shows from tomorrow'}
-          tone={ov.followerChange == null ? 'muted' : ov.followerChange >= 0 ? 'good' : 'bad'}
-        />
         <Tile label="Views" value={compact(ov.totalViews)} delta={usual != null ? `usual ${compact(usual)} per post` : 'No posts with numbers yet'} tone="muted" />
         <Tile
           label="Shares per 100 reached"
@@ -112,34 +130,7 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
           delta={watch != null ? 'median per reel · Instagram ranks on it' : 'Starts with the next pull after a one-time setup'}
           tone="muted"
         />
-        <Tile
-          label="Follows from posts"
-          value={follows != null ? `+${follows.toLocaleString('en-IN')}` : '–'}
-          delta={follows != null ? `in ${range} days` : 'Shows once Instagram reports it'}
-          tone={follows ? 'good' : 'muted'}
-        />
       </div>
-
-      {best && <StandoutCard post={best} posts={live} />}
-
-      <StoriesCard days={storyDays} from={from} today={today} range={range} followers={ov.followers} />
-
-      <TargetsCard
-        posts={live}
-        account={stats?.account ?? []}
-        today={today}
-        reached={stats?.growth ? followersReachedPct(stats.growth, ov.followers) : stats ? null : undefined}
-        growth={stats?.growth ? growthSummary(growthRows(stats.growth)) : stats ? null : undefined}
-      />
-
-      <Card>
-        <CardHeader title="Followers" />
-        <FollowerLine points={followerSeries(stats?.account ?? [], from, today)} />
-      </Card>
-
-      {stats && <GrowthCard growth={stats.growth} />}
-
-      {stats && today <= addDays(CAROUSEL_TEST.to, 14) && <CarouselTestCard growth={stats.growth} posts={live} today={today} />}
 
       <Card>
         <CardHeader title="Views per post" />
@@ -147,68 +138,130 @@ export function NumbersTab({ posts, settings, onRemake }: Props) {
         <p className="m-0 text-xs text-muted">The line is your usual: the median views of the posts in this period.</p>
       </Card>
 
-      {cards.length > 0 && (
-        <Card>
-          <CardHeader title="What stands out" />
-          <ul className="m-0 p-0 list-none flex flex-col gap-2">
-            {cards.map((c) => (
-              <li key={c.text} className="flex items-start gap-2 text-sm leading-snug">
-                <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${c.tone === 'good' ? 'bg-good' : 'bg-warn'}`} aria-hidden="true" />
-                {c.text}
-              </li>
-            ))}
-          </ul>
-          <p className="m-0 text-xs text-muted">Create leans toward the strong ones from your last 90 days.</p>
-        </Card>
+      {best && (
+        <Fold title="Why your best post did well" hint="Its numbers next to your usual">
+          <StandoutCard post={best} posts={live} />
+        </Fold>
       )}
 
       {items.length > 0 && (
-        <>
+        <Fold title="Best and weakest posts" hint={`The top ${top.length}${bottom.length ? ` and the bottom ${bottom.length}` : ''} by views`}>
           <PostList title={`Top ${top.length}`} items={top} usual={usual} onRemake={onRemake} />
           {bottom.length > 0 && <PostList title={`Bottom ${bottom.length}`} items={bottom} usual={usual} />}
-        </>
+        </Fold>
       )}
 
-      {reviewOpen ? (
-        <ReviewCard posts={live} settings={settings} end={dueReview ?? today} scheduled={!!dueReview} onClose={() => setReviewOpen(false)} />
-      ) : (
-        <Button onClick={() => setReviewOpen(true)}>{dueReview ? 'Open your 2-week review' : 'Open the 2-week review'}</Button>
-      )}
-
-      <h2 className="m-0 mt-1 font-display text-base">What works</h2>
-      {comps.map((c) => (
-        <Card key={c.title}>
-          <CardHeader title={c.title} right={<span className="text-xs text-muted">{c.note}</span>} />
-          {c.groups.length === 0 ? (
-            <p className="m-0 text-sm text-muted">No posts to compare yet.</p>
-          ) : (
-            <>
-              <ul className="m-0 p-0 list-none flex flex-col">
-                {c.groups.map((g) => (
-                  <li key={g.label} className="flex items-center gap-3 py-1.5 border-b border-line last:border-0 text-[13px]">
-                    <span className="flex-1 min-w-0 leading-snug">{g.label}</span>
-                    <span className="text-muted tabular-nums w-14 text-right">{g.n} post{g.n === 1 ? '' : 's'}</span>
-                    <span className="tabular-nums w-14 text-right">{g.medianViews != null ? compact(g.medianViews) : '–'}</span>
-                    <span className="w-14 text-right">
-                      {g.enough && g.lift != null && c.ready ? <Badge tone={g.lift >= 1.2 ? 'good' : g.lift <= 0.8 ? 'warn' : 'neutral'}>{g.lift.toFixed(1)}×</Badge> : <span className="text-muted">–</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="m-0 text-xs text-muted">
-                Median views per post{c.ready ? ', and how that compares with your usual.' : '. Too few to tell yet: each side needs at least 5 posts in this period.'}
-              </p>
-              {c.title === 'Caption opens with' && (
+      <Fold title="What works" hint="Themes, asks, posting times and first lines compared">
+        {cards.length > 0 && (
+          <Card>
+            <CardHeader title="What stands out" />
+            <ul className="m-0 p-0 list-none flex flex-col gap-2">
+              {cards.map((c) => (
+                <li key={c.text} className="flex items-start gap-2 text-sm leading-snug">
+                  <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${c.tone === 'good' ? 'bg-good' : 'bg-warn'}`} aria-hidden="true" />
+                  {c.text}
+                </li>
+              ))}
+            </ul>
+            <p className="m-0 text-xs text-muted">Create leans toward the strong ones from your last 90 days.</p>
+          </Card>
+        )}
+        {comps.map((c) => (
+          <Card key={c.title}>
+            <CardHeader title={c.title} right={<span className="text-xs text-muted">{c.note}</span>} />
+            {c.groups.length === 0 ? (
+              <p className="m-0 text-sm text-muted">No posts to compare yet.</p>
+            ) : (
+              <>
+                <ul className="m-0 p-0 list-none flex flex-col">
+                  {c.groups.map((g) => (
+                    <li key={g.label} className="flex items-center gap-3 py-1.5 border-b border-line last:border-0 text-[13px]">
+                      <span className="flex-1 min-w-0 leading-snug">{g.label}</span>
+                      <span className="text-muted tabular-nums w-14 text-right">{g.n} post{g.n === 1 ? '' : 's'}</span>
+                      <span className="tabular-nums w-14 text-right">{g.medianViews != null ? compact(g.medianViews) : '–'}</span>
+                      <span className="w-14 text-right">
+                        {g.enough && g.lift != null && c.ready ? <Badge tone={g.lift >= 1.2 ? 'good' : g.lift <= 0.8 ? 'warn' : 'neutral'}>{g.lift.toFixed(1)}×</Badge> : <span className="text-muted">–</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
                 <p className="m-0 text-xs text-muted">
-                  This test is judged on shares. Shares per 100 reached:{' '}
-                  {c.groups.map((g) => `${g.label} ${g.sharesPer100 != null ? g.sharesPer100.toFixed(1) : '–'}`).join(' · ')}.
+                  Median views per post{c.ready ? ', and how that compares with your usual.' : '. Too few to tell yet: each side needs at least 5 posts in this period.'}
                 </p>
-              )}
-            </>
-          )}
+                {c.title === 'Caption opens with' && (
+                  <p className="m-0 text-xs text-muted">
+                    This test is judged on shares. Shares per 100 reached:{' '}
+                    {c.groups.map((g) => `${g.label} ${g.sharesPer100 != null ? g.sharesPer100.toFixed(1) : '–'}`).join(' · ')}.
+                  </p>
+                )}
+              </>
+            )}
+          </Card>
+        ))}
+      </Fold>
+
+      <Fold title="Followers" hint={grown ? `Last ${grown.weeks === 1 ? 'week' : `${grown.weeks} weeks`}: ${grown.follows.toLocaleString('en-IN')} followed, ${grown.unfollows.toLocaleString('en-IN')} left` : 'The line, and who followed and left'}>
+        <Tile
+          label="Follows from posts"
+          value={follows != null ? `+${follows.toLocaleString('en-IN')}` : '–'}
+          delta={follows != null ? `in ${range} days` : 'Shows once Instagram reports it'}
+          tone={follows ? 'good' : 'muted'}
+        />
+        <Card>
+          <CardHeader title="Followers" />
+          <FollowerLine points={followerSeries(stats?.account ?? [], from, today)} />
         </Card>
-      ))}
+
+        {stats && <GrowthCard growth={stats.growth} />}
+
+        {stats && today <= addDays(CAROUSEL_TEST.to, 14) && <CarouselTestCard growth={stats.growth} posts={live} today={today} />}
+      </Fold>
+
+      <Fold title="Targets" hint="Where you are against the 12-week plan">
+        <TargetsCard
+          posts={live}
+          account={stats?.account ?? []}
+          today={today}
+          reached={stats?.growth ? followersReachedPct(stats.growth, ov.followers) : stats ? null : undefined}
+          growth={stats?.growth ? growthSummary(growthRows(stats.growth)) : stats ? null : undefined}
+        />
+      </Fold>
+
+      <Fold title="Stories" hint="How many people they reach, and who stays">
+        <StoriesCard days={storyDays} from={from} today={today} range={range} followers={ov.followers} />
+      </Fold>
+
+      {!dueReview && review}
     </div>
+  );
+}
+
+/** The answer first: what changed, what did best, what to do more of. */
+function InShortCard({ short, post }: { short: InShort; post?: Post }) {
+  const tone = { good: 'text-good', bad: 'text-bad', muted: 'text-ink' };
+  return (
+    <Card>
+      <ul className="m-0 p-0 list-none flex flex-col">
+        <ShortLine label="Followers" icon={short.people.tone === 'bad' ? <TrendingDown size={20} /> : <TrendingUp size={20} />} text={short.people.text} under={short.people.under} tone={tone[short.people.tone]} />
+        {short.best && <ShortLine label="Your best post" icon={<Thumb igId={post?.igId} format={post?.format} size={40} />} text={short.best.text} under={short.best.under} />}
+        <ShortLine label="Do more of" icon={<Lightbulb size={20} />} text={short.more.text} under={short.more.under} tone={tone[short.more.tone]} />
+      </ul>
+    </Card>
+  );
+}
+
+function ShortLine({ label, icon, text, under, tone = 'text-ink' }: { label: string; icon: ReactNode; text: string; under: string; tone?: string }) {
+  return (
+    <li className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 border-b border-line last:border-0">
+      <span className="w-10 shrink-0 flex justify-center text-muted" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[13px] text-muted">{label}</span>
+        <span className={`block text-base font-semibold leading-snug ${tone}`}>{text}</span>
+        <span className="block text-[13px] leading-snug text-muted">{under}</span>
+      </span>
+    </li>
   );
 }
 
