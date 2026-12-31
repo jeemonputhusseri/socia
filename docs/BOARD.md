@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:50 UTC. 34 open, 20 done, 0 discarded.
+Copied 2026-12-31 19:52 UTC. 34 open, 20 done, 0 discarded.
 
 ## Going on now
 
@@ -100,8 +100,8 @@ Copied 2026-12-31 19:50 UTC. 34 open, 20 done, 0 discarded.
 - **Step 6: after a month, decide if Socia needs five tabs** (the owner decides, decide, later) `fewer-tabs`
    - One review would make it four: Today, Posts, Comments and Numbers, with Create as a button and Log inside Posts. It is a big change to your morning habit, so first use the simpler screens for a month. Then you say what you did not miss.
 - **Comments shows the new ones first** (Claude builds, simple, soon) `ux-comments`
-   - Built and tested, not live yet. New comments are on top, 5 at first, with one button that writes all the replies. Then today's 5 bigger pages, one line each, that open on a tap. People who wrote back after your reply are folded away at the end. Nothing you used is gone.
-   - Waiting for: your yes to put it live
+   - Live since 1 January. New comments are on top, 5 at first, with one button that writes all the replies. Then today's 5 bigger pages, one line each, that open on a tap. People who wrote back after your reply are folded away at the end. Nothing you used is gone.
+   - Waiting for: you to try it on your phone and tick it. It is live
 
 ## Done
 
