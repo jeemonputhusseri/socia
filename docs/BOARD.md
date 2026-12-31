@@ -5,12 +5,13 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:23 UTC. 30 open, 20 done, 0 discarded.
+Copied 2026-12-31 19:24 UTC. 30 open, 20 done, 0 discarded.
 
 ## Going on now
 
-1. **Watermark: whole video or part by part, any place, any direction** (Claude builds, build, now) `watermark-place`
-   - You asked for this on 1 January. Built and tested on the laptop, not live yet. For your page name: the same on the whole reel, or its own on each part; on a carousel, the same on all slides or its own on each slide. Any place: drag it on the picture or tap one of nine places. Any direction: across, up, down or a slant. It works in reel drafts, in Make the reel (one name for the whole video there), and on photos and slides.
+1. **Step 3: Create becomes one box and one button** (Claude builds, simple, now) `create-one-box`
+   - You said on 31 December that Create is confusing. It asks six things before the Write button, and it is also the place where a written post opens. New: one box for your line or photo, the next open day already chosen, and Write it for me. Saved ideas are one line. The other choices stay, behind Change. A written post opens as its own page. You have two pictures in the chat.
+   - Waiting for: Built and tested on the laptop, not live yet. Look at the two pictures in the chat, then say when it may go live
 
 ## What comes next, in this order
 
@@ -72,15 +73,15 @@ Copied 2026-12-31 19:23 UTC. 30 open, 20 done, 0 discarded.
 - **Step 1: reminders and Create open the draft you already have** (Claude builds, fix, now) `right-draft-opens`
    - Live since 1 January. The 6:15 and 9 pm reminders open the draft they speak of. Create starts on the next day with nothing written, and asks before it replaces a draft. A post that went out is never written over. The false warnings about tomorrow and about Thursday carousels are gone.
    - Waiting for: It is live. You to tap a reminder and see that the right post opens, then tick it
-- **Step 3: Create becomes one box and one button** (Claude builds, simple, now) `create-one-box`
-   - You said on 31 December that Create is confusing. It asks six things before the Write button, and it is also the place where a written post opens. New: one box for your line or photo, the next open day already chosen, and Write it for me. Saved ideas are one line. The other choices stay, behind Change. A written post opens as its own page. You have two pictures in the chat.
-   - Waiting for: Built and tested on the laptop, not live yet. Look at the two pictures in the chat, then say when it may go live
 - **Plan 7 reels and 2 posts a week** (Claude builds, build, now) `seven-two`
    - Live since 1 January. From Monday 4 January: a reel every morning at 7:00, and a photo or carousel on Tuesday and Thursday at 7 pm. Plan, Create, the reminders, the targets and posting by itself all know it. To check it: on Tuesday 5 January, set a photo to go out at 7 pm and see that it does. Then tick this.
    - Waiting for: your first 7 pm photo, on Tuesday 5 January
 - **Your key numbers on top of Plan** (Claude builds, build, now) `key-numbers`
    - Live since 1 January. One line at the top of the first screen: followers and the change in a week, views of the last 7 days, and how many reels and posts of this week are out. A tap opens Numbers.
    - Waiting for: you to look at it on your phone, then tick it
+- **Watermark: whole video or part by part, any place, any direction** (Claude builds, build, now) `watermark-place`
+   - Live since 1 January. For your page name: the same on the whole reel, or its own on each part; on a carousel, the same on all slides or its own on each slide. Any place: drag it on the picture or tap one of nine places. Any direction: across, up, down or a slant. It works in reel drafts, in Make the reel (one name for the whole video there), and on photos and slides. To check it: open a reel draft on your phone, choose Any place under Page name, and drag it with your finger.
+   - Waiting for: you to try it on one reel on your phone, then tick it
 
 ## New from Claude, not placed by the owner yet
 
