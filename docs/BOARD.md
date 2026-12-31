@@ -5,13 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:26 UTC. 30 open, 20 done, 0 discarded.
-
-## Going on now
-
-1. **Step 3: Create becomes one box and one button** (Claude builds, simple, now) `create-one-box`
-   - You said on 31 December that Create is confusing. It asks six things before the Write button, and it is also the place where a written post opens. New: one box for your line or photo, the next open day already chosen, and Write it for me. Saved ideas are one line. The other choices stay, behind Change. A written post opens as its own page. You have two pictures in the chat.
-   - Waiting for: Built and tested on the laptop, not live yet. Look at the two pictures in the chat, then say when it may go live
+Copied 2026-12-31 19:28 UTC. 30 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -62,8 +56,8 @@ Copied 2026-12-31 19:26 UTC. 30 open, 20 done, 0 discarded.
    - Live since 1 January. What you type stays on your phone until you save or send it: posts, replies, to-dos, ideas and settings. Back closes what is on top, then goes to Plan, and only from there leaves Socia.
    - Waiting for: It is live. You to type something in Create, leave, come back and press your phone's Back button, then tick it
 - **Step 3: one post, one short page: Words, Video, Post** (Claude builds, simple, soon) `ux-one-post`
-   - Reviewing one post is about six phone screens long with around 40 things to tap. Make it three short steps: read and approve the words, make the reel or photo, then post it. Ready must mean the video is made too, not only the words. Keep the finished video on the phone, because today it is gone when you leave the page. The prompts, other first lines and the long checklist fold away until you want them.
-   - Waiting for: Built and tested on top of the live version, not live yet. It goes live together with the new Create, when you say so
+   - Live since 1 January. Each post has one page with three steps: Words, Video (or Pictures), Post. The finished video or pictures stay on your phone when you leave the page. If you change the words after that, the page tells you to make the video again. The other texts and the checklist are folded away. To check it: open a post on Plan, make its video, leave, and come back.
+   - Waiting for: It is live. You to take one post from words to posted on your phone, then tick it
 - **Step 1: a post that is gone from Instagram should not count in your numbers** (Claude builds, fix, now) `removed-post-counts`
    - Live since 1 January. When Socia reads Instagram, it notices a post that is gone and stops counting it. The day shows the post that is really there, as a reel, image or carousel, as Instagram says. To check it: on Plan, open Week by week and look at 31 December.
    - Waiting for: It is live. You to look if 31 December shows the right reel and number, then tick it
@@ -73,6 +67,9 @@ Copied 2026-12-31 19:26 UTC. 30 open, 20 done, 0 discarded.
 - **Step 1: reminders and Create open the draft you already have** (Claude builds, fix, now) `right-draft-opens`
    - Live since 1 January. The 6:15 and 9 pm reminders open the draft they speak of. Create starts on the next day with nothing written, and asks before it replaces a draft. A post that went out is never written over. The false warnings about tomorrow and about Thursday carousels are gone.
    - Waiting for: It is live. You to tap a reminder and see that the right post opens, then tick it
+- **Step 3: Create becomes one box and one button** (Claude builds, simple, now) `create-one-box`
+   - Live since 1 January. One box for your idea, your exact line or your photo. The next open day is already chosen, and one button writes it. The kind, the day and the other choices are behind Change, and your saved ideas are one line below. What it writes is saved on Plan as a draft and opens on its own page. To check it: write one post on your phone.
+   - Waiting for: It is live. You to write one post with it on your phone, then tick it
 - **Plan 7 reels and 2 posts a week** (Claude builds, build, now) `seven-two`
    - Live since 1 January. From Monday 4 January: a reel every morning at 7:00, and a photo or carousel on Tuesday and Thursday at 7 pm. Plan, Create, the reminders, the targets and posting by itself all know it. To check it: on Tuesday 5 January, set a photo to go out at 7 pm and see that it does. Then tick this.
    - Waiting for: your first 7 pm photo, on Tuesday 5 January
