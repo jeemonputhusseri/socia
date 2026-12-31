@@ -5,27 +5,25 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-27 22:35 UTC. 15 open, 19 done, 0 discarded.
+Copied 2026-12-31 14:58 UTC. 16 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
-1. **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
-   - New name, new bio, three best reels pinned, the link taken out, and the AI label on the last 12 reels. The words to copy are on Plan, under To do. Claude cannot see which ones you have ticked there. If they are all done, tick this.
-2. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
+1. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
    - Now you paste the prompts into Gemini or Grok yourself. A script could make the week's clips every Sunday, but it is paid for by the second of video. You said to decide this later.
-3. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
+2. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
    - One day gets a name, for example Tiny joys Wednesday, so people come back for it. This adds a new writing rule, so it fits better after the simplifying.
-4. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
+3. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
    - A broadcast channel on Instagram, with the invite as the link in your bio.
-5. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
+4. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
    - Socia already has five big pages to comment on each day. The plan also asked for three pages with 30 to 100 thousand followers, and two brands. Add them in Settings.
-6. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
+5. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
    - Who follows the page and what it reaches, on one page, with a short message to send to brands.
-7. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
+6. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
    - Pages of a similar size, with a reminder once a month. On 5 December you said it is not needed now.
-8. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
+7. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
    - We spoke of this on 5 December: your own pages first, other people's later. It touches almost every part of the app, so simplifying comes before it.
-9. **Sign in with Google** (Claude builds, build, later) `google-signin`
+8. **Sign in with Google** (Claude builds, build, later) `google-signin`
    - The email link works today, so this is only a comfort. The button exists but is hidden until Google is set up.
 
 ## Waiting
@@ -48,6 +46,9 @@ Copied 2026-12-27 22:35 UTC. 15 open, 19 done, 0 discarded.
 - **Connect Socia to Life Orbit** (Claude builds, build, later) `life-orbit-link`
    - Life Orbit shows a short summary from Socia, and can send it post ideas. Only once Life Orbit is ready for it.
    - Waiting for: Life Orbit to be ready
+- **Find free clips and make the reel in Socia** (Claude builds, build, soon) `find-clips`
+   - Built on 31 December, not live yet. Make the reel has a Find free clips button: it searches Pixabay with words that fit your quote, you tap up to 5 clips, and your phone joins them with your words on top. Finish in Edits gives you the same video without words, and the words to copy, so you can change everything in Instagram's Edits app. Only Pixabay for now, because Pexels has stopped giving out new keys.
+   - Waiting for: your free Pixabay key in Netlify, then your yes to push it live
 
 ## Done
 
@@ -73,6 +74,8 @@ Copied 2026-12-27 22:35 UTC. 15 open, 19 done, 0 discarded.
    - Answered on 27 December: you use most of them. So Plan and Create keep what they have, and Claude takes nothing more out unless you name it. If there is a card or button you never touch, write it in the note here.
 - **Check if the Instagram token to-do is still needed** (Claude builds, fix, now) `token-todo`
    - Live since 27 December. The job is not needed, so it is off Socia's list: the server is set up to renew the Instagram token by itself, about 40 days before it runs out. Plan warns you only if that keeps failing and less than 14 days are left. To check it: open Settings, then Account and Instagram, and read the Token line. If it expires in February, tick this.
+- **Finish the profile jobs in Socia's To do list** (the owner does, page, now) `profile-jobs`
+   - New name, new bio, three best reels pinned, the link taken out, and the AI label on the last 12 reels. The words to copy are on Plan, under To do. Claude cannot see which ones you have ticked there. If they are all done, tick this.
 - **Make the reel inside Socia** (Claude builds, build, soon) `reel-maker`
    - Pick a clip on the phone and Socia lays the text over it, with the right timing, and gives you a finished video to post. Socia does not make the clip itself: that still comes from Gemini or Grok. You add the music in Instagram. Live since 27 December. When you change the line in a draft, the words on the video change too. Live since 28 December: a new text design with bigger words and tighter lines, a soft page name (60%, as you chose) close under the words and off the picture, and new clip prompts that ask for a clear upper half for the words.
 - **See if Share to Socia shows on your phone** (the owner does, fix, later) `share-to-socia`

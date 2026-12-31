@@ -20,6 +20,9 @@ export interface ReelText {
   ink: Ink;
 }
 
+/** Pure: a video with nothing on it, to finish in another app. It gets no veil either. */
+export const wordless = (t: ReelText) => !t.cards.length && !t.greeting && !t.handle;
+
 /** What is on screen at one moment. */
 export interface Words {
   line: string;
@@ -386,7 +389,7 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from, text.look), text.handle, text.look, text.ink));
   const seen: Need[] = [];
   for (const shot of shots) seen.push(await needsOf(shot, end));
-  const shades = seen.map((n): Shade => ({ amount: veilFor(n, text.ink), end, ink: text.ink }));
+  const shades = seen.map((n): Shade => ({ amount: wordless(text) ? 0 : veilFor(n, text.ink), end, ink: text.ink }));
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const pictures: Mp4Picture[] = [];
   let track: Mp4Track | undefined;

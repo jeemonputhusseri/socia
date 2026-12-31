@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Clapperboard, Download, Send, X } from 'lucide-react';
-import type { ReelPackage } from '../contracts';
+import { ArrowUp, Clapperboard, Download, Search, Send, X } from 'lucide-react';
+import type { FoundClip, ReelPackage } from '../contracts';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { splitCover } from '../greetings';
 import { todayIST } from '../dates';
 import { NO_NEED, pickInk, veilFor, type Ink } from '../ink';
+import { keepUsed, MOST_CLIPS } from '../clips';
+import { FindClips } from './FindClips';
 import { InkChoice } from './InkChoice';
-import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordsAt, type Look } from '../reelVideo';
+import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
   id: number;
   url: string;
   video: HTMLVideoElement;
   start: number;
+  /** Where it was found; nothing for a clip from the phone. */
+  from?: FoundClip;
 }
 interface Made {
   key: string;
@@ -25,7 +29,7 @@ let nextId = 1;
 const tall = (v: HTMLVideoElement) => Math.abs(v.videoWidth / v.videoHeight - 9 / 16) < 0.02;
 
 /** Opens a picked file far enough to show its first picture. */
-function openClip(file: File): Promise<Clip> {
+function openClip(file: File, from?: FoundClip): Promise<Clip> {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
   const url = URL.createObjectURL(file);
   return new Promise((yes, no) => {
@@ -39,7 +43,7 @@ function openClip(file: File): Promise<Clip> {
     video.onloadeddata = () => {
       if (!video.videoWidth || !Number.isFinite(video.duration)) return fail('This phone cannot open that clip.');
       clearTimeout(timer);
-      yes({ id: nextId++, url, video, start: 0 });
+      yes({ id: nextId++, url, video, start: 0, from });
     };
     video.src = url;
     video.load();
@@ -58,8 +62,8 @@ function Behind({ video }: { video: HTMLVideoElement }) {
 }
 
 /**
- * The finished reel, made on the phone: pick the clip (or the film day's shots), and the package's words
- * go on it with their timings. Nothing is uploaded, and the video is not kept in Socia.
+ * The finished reel, made on the phone: find free clips or pick your own (or the film day's shots), and the
+ * package's words go on them with their timings. Or no words, to finish it in Instagram's Edits app. Nothing is uploaded, and the video is not kept in Socia.
  */
 export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; caption?: string; handle: string }) {
   const [clips, setClips] = useState<Clip[]>([]);
@@ -69,6 +73,8 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
   const [look, setLook] = useState(savedLook);
   const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the clips
   const [seen, setSeen] = useState<{ of: string; ink: Ink } | null>(null); // the pick, and the clips it was made from
+  const [finding, setFinding] = useState(false);
+  const [bare, setBare] = useState(false); // no words on it: they are added in Edits
   const canvas = useRef<HTMLCanvasElement>(null);
   const small = useRef<Partial<Record<Look, HTMLCanvasElement | null>>>({}); // the three versions to choose from
   const stop = useRef<AbortController | null>(null);
@@ -80,8 +86,13 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
   const shown = ink ?? picked;
   const text = useMemo(() => {
     const p = splitCover(pkg) as ReelPackage; // older reels keep the greeting inside the first card
-    return { cards: p.cards, greeting: p.greeting ?? '', handle: handle ? `@${handle}` : '', look, ink: shown };
-  }, [pkg, handle, look, shown]);
+    const words = { cards: p.cards, greeting: p.greeting ?? '', handle: handle ? `@${handle}` : '' };
+    return { ...(bare ? { cards: [], greeting: '', handle: '' } : words), look, ink: shown };
+  }, [pkg, handle, look, shown, bare]);
+  const toCopy = useMemo(() => {
+    const p = splitCover(pkg) as ReelPackage;
+    return [...p.cards.map((c) => c.text.trim()), p.greeting?.trim()].filter(Boolean).join('\n\n');
+  }, [pkg]);
   const seconds = shares(clips.map((c) => c.video.duration));
   const total = seconds.reduce((a, b) => a + b, 0);
   const key = JSON.stringify([text, cut]);
@@ -124,7 +135,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
       for (const l of LOOK_KEYS) {
         const own = ink ?? versionInk(l, pick);
         const end = drawWords(layer, words, text.handle, l, own);
-        drawReel(ctx, first.video, layer, { amount: veilFor(needs[0], own), end, ink: own });
+        drawReel(ctx, first.video, layer, { amount: wordless(text) ? 0 : veilFor(needs[0], own), end, ink: own });
         for (const to of [small.current[l], l === text.look ? canvas.current : null]) to?.getContext('2d', { alpha: false })?.drawImage(full, 0, 0, to.width, to.height);
       }
     })();
@@ -134,12 +145,12 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key holds the words, the clips and their starts
   }, [key, busy]);
 
-  async function add(files: File[]) {
+  async function add(files: { file: File; from?: FoundClip }[]) {
     setMessage(files.length ? 'Opening…' : '');
     let problem = '';
-    for (const file of files) {
+    for (const { file, from } of files) {
       try {
-        const clip = await openClip(file);
+        const clip = await openClip(file, from);
         urls.current.add(clip.url);
         setClips((list) => [...list, clip]);
       } catch (e) {
@@ -177,6 +188,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
       const file = new File([blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
       const url = URL.createObjectURL(file);
       urls.current.add(url);
+      keepUsed(clips.flatMap((c) => (c.from ? [c.from.id] : [])));
       setMade({ key, url, file, facts: `${(pictures / fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB` });
     } catch (e) {
       if (!work.signal.aborted) setMessage((e as Error).message || 'It did not work. Please try again.');
@@ -194,11 +206,11 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
     }
   }
 
-  const picker = (label: string, main: boolean) => (
+  const picker = (label: string) => (
     <label
-      className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${main ? 'bg-accent text-ground font-semibold' : 'border border-line-strong font-medium'} ${busy ? 'opacity-50 pointer-events-none' : ''}`}
+      className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent border border-line-strong font-medium ${busy ? 'opacity-50 pointer-events-none' : ''}`}
     >
-      {main && <Clapperboard size={16} aria-hidden="true" />}
+      <Clapperboard size={16} aria-hidden="true" />
       {label}
       <input
         type="file"
@@ -209,7 +221,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = ''; // the same clip can be picked again
-          void add(files);
+          void add(files.map((file) => ({ file })));
         }}
       />
     </label>
@@ -219,7 +231,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
     <Card>
       <CardHeader title="Make the reel" />
       <p className="m-0 text-xs text-muted">
-        Socia puts the words on your clip, but it does not make the clip. Copy the prompt under The video, make the clip there and save it to this phone. Then pick it here, or pick several to join them. Nothing is uploaded.
+        Find free clips here, or pick your own from this phone. Several are joined into one reel, and Socia puts your words on it. Nothing is uploaded.
       </p>
 
       {clips.length > 0 && (
@@ -230,34 +242,46 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
             ))}
             <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label="Your clip with the words on it" className="absolute inset-0 w-full h-full" />
           </div>
-          <div className="text-[13px] font-semibold">Pick a version</div>
-          <div role="group" aria-label="Version" className="-mt-1 grid grid-cols-3 gap-2">
-            {LOOK_KEYS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                aria-pressed={look === l}
-                disabled={busy}
-                onClick={() => {
-                  setLook(l);
-                  keepLook(l);
-                }}
-                className={`flex flex-col items-center gap-1 rounded-xl border p-1 pb-1.5 bg-transparent text-[13px] ${look === l ? 'border-accent outline-1 outline-accent text-ink font-semibold' : 'border-line text-muted'}`}
-              >
-                <canvas
-                  ref={(c) => {
-                    small.current[l] = c;
-                  }}
-                  width={270}
-                  height={480}
-                  aria-hidden="true"
-                  className="w-full aspect-[9/16] rounded-lg bg-black"
-                />
-                {LOOKS[l].label}
+          <div role="group" aria-label="Where the words go on" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
+            {([[false, 'Words on it'], [true, 'Finish in Edits']] as const).map(([v, label]) => (
+              <button key={label} type="button" aria-pressed={bare === v} disabled={busy} onClick={() => setBare(v)} className={`min-h-9 rounded-lg text-[13px] ${bare === v ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}>
+                {label}
               </button>
             ))}
           </div>
-          <InkChoice picked={[picked]} own={ink} disabled={busy} what={clips.length > 1 ? 'clips' : 'clip'} onPick={setInk} />
+          {bare && <p className="m-0 text-xs text-muted">Socia joins and trims the clips and leaves the words off. You add them in Instagram's Edits app, where you can change everything.</p>}
+          {!bare && (
+            <>
+              <div className="text-[13px] font-semibold">Pick a version</div>
+              <div role="group" aria-label="Version" className="-mt-1 grid grid-cols-3 gap-2">
+                {LOOK_KEYS.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    aria-pressed={look === l}
+                    disabled={busy}
+                    onClick={() => {
+                      setLook(l);
+                      keepLook(l);
+                    }}
+                    className={`flex flex-col items-center gap-1 rounded-xl border p-1 pb-1.5 bg-transparent text-[13px] ${look === l ? 'border-accent outline-1 outline-accent text-ink font-semibold' : 'border-line text-muted'}`}
+                  >
+                    <canvas
+                      ref={(c) => {
+                        small.current[l] = c;
+                      }}
+                      width={270}
+                      height={480}
+                      aria-hidden="true"
+                      className="w-full aspect-[9/16] rounded-lg bg-black"
+                    />
+                    {LOOKS[l].label}
+                  </button>
+                ))}
+              </div>
+              <InkChoice picked={[picked]} own={ink} disabled={busy} what={clips.length > 1 ? 'clips' : 'clip'} onPick={setInk} />
+            </>
+          )}
           <ol className="m-0 p-0 list-none flex flex-col divide-y divide-line rounded-xl border border-line">
             {clips.map((c, i) => {
               const spare = c.video.duration - seconds[i];
@@ -267,6 +291,14 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
                     <span className="flex-1 min-w-0">
                       Clip {i + 1} · {seconds[i].toFixed(1)}s{spare > 0.05 ? ` of ${c.video.duration.toFixed(1)}s` : ''}
                       {!tall(c.video) && <span className="text-muted"> · edges cut to fit</span>}
+                      {c.from && (
+                        <>
+                          {' · '}
+                          <a href={c.from.page} target="_blank" rel="noreferrer" className="text-accent">
+                            Pixabay
+                          </a>
+                        </>
+                      )}
                     </span>
                     {i > 0 && (
                       <Button variant="quiet" className="px-2" disabled={busy} aria-label={`Move clip ${i + 1} up`} onClick={() => moveUp(i)}>
@@ -290,7 +322,24 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
         </>
       )}
 
-      {picker(clips.length ? 'Add another clip' : 'Pick a clip', !clips.length)}
+      {finding ? (
+        <FindClips
+          terms={pkg.pexels}
+          room={MOST_CLIPS - clips.length}
+          onAdd={async (files) => {
+            await add(files);
+            setFinding(false);
+          }}
+        />
+      ) : (
+        clips.length < MOST_CLIPS && (
+          <Button variant={clips.length ? 'ghost' : 'primary'} disabled={busy} onClick={() => setFinding(true)}>
+            <Search size={16} aria-hidden="true" />
+            {clips.length ? 'Find more clips' : 'Find free clips'}
+          </Button>
+        )
+      )}
+      {picker(clips.length ? 'Add one from this phone' : 'Pick from this phone')}
 
       {clips.length > 0 && !ready && (
         <Button variant="primary" disabled={busy || (!ink && seen?.of !== cut)} onClick={() => void make()}>
@@ -304,21 +353,23 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
 
       {ready && !busy && (
         <div className="flex flex-col gap-2 rounded-xl border border-good-line bg-good-ground p-3">
-          <div className="text-sm font-semibold">Your reel is ready</div>
+          <div className="text-sm font-semibold">{bare ? 'Your video is ready for Edits' : 'Your reel is ready'}</div>
           <video src={ready.url} controls playsInline loop className="mx-auto w-full max-w-[240px] aspect-[9/16] rounded-xl bg-black" />
           {navigator.canShare?.({ files: [ready.file] }) && (
             <Button variant="primary" onClick={() => void share(ready.file)}>
               <Send size={16} aria-hidden="true" />
-              Share to Instagram
+              {bare ? 'Share to Edits' : 'Share to Instagram'}
             </Button>
           )}
           <a href={ready.url} download={ready.file.name} className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong text-ink no-underline">
             <Download size={16} aria-hidden="true" />
             Save to this phone
           </a>
+          {bare && <CopyButton text={toCopy} label="Copy the words" />}
           {caption && <CopyButton text={caption} label="Copy caption" />}
           <p className="m-0 text-xs text-muted">
-            {ready.facts}. It has no sound: add the audio in Instagram ({pkg.shotPlan.audio.split('·')[0].trim()}). Socia does not keep the video, so share or save it now.
+            {bare && 'If Edits is not in the share list, save the video and open it from there. '}
+            {ready.facts}. It has no sound: add the audio in {bare ? 'Edits' : 'Instagram'} ({pkg.shotPlan.audio.split('·')[0].trim()}). Socia does not keep the video, so share or save it now.
           </p>
         </div>
       )}

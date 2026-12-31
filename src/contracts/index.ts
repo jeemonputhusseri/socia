@@ -188,3 +188,27 @@ export type PostedReview = z.infer<typeof PostedReview>;
 /** What the server sends back: the review and the caption it read from Instagram. */
 export const PostedReviewResult = PostedReview.extend({ caption: z.string(), checkedAt: z.string() });
 export type PostedReviewResult = z.infer<typeof PostedReviewResult>;
+
+/* ---------- Socia: free clips for a reel, found on Pixabay ---------- */
+
+export const FoundClip = z.object({
+  id: z.number(),
+  /** The clip's own page on Pixabay, and who made it. */
+  page: z.string(),
+  by: z.string(),
+  seconds: z.number(),
+  /** Taller than wide. A wide one loses its sides in a reel. */
+  upright: z.boolean(),
+  /** Its tags say it was made with AI. Pixabay's search does not say so itself, so false means "not known". */
+  ai: z.boolean(),
+  picture: z.string(),
+  /** A small, light copy to look at. */
+  preview: z.string(),
+  /** The copy that goes in the reel: the lightest one that is still sharp. */
+  file: z.string(),
+  bytes: z.number(),
+});
+export type FoundClip = z.infer<typeof FoundClip>;
+
+export const FoundClips = z.object({ clips: z.array(FoundClip) });
+export type FoundClips = z.infer<typeof FoundClips>;

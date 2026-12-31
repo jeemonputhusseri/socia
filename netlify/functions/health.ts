@@ -60,6 +60,7 @@ export default async (req?: Request): Promise<Response> => {
   const out: Record<string, string> = {
     claude: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.ANTHROPIC_API_KEY ? `set · ${claudeModel()} writes everything` : 'missing (add ANTHROPIC_API_KEY in Netlify)',
     gemini: process.env.MOCK_AI === '1' ? 'sample mode' : process.env.GEMINI_API_KEY ? (process.env.ANTHROPIC_API_KEY ? 'set · backup only' : 'set') : 'missing',
+    clips: process.env.PIXABAY_API_KEY?.trim() ? 'set' : 'missing (add PIXABAY_API_KEY in Netlify to find free clips)',
     login: process.env.ALLOWED_EMAIL && process.env.SUPABASE_PUBLISHABLE_KEY ? 'ready' : process.env.ALLOWED_EMAIL ? 'needs SUPABASE_PUBLISHABLE_KEY' : 'needs ALLOWED_EMAIL',
   };
 

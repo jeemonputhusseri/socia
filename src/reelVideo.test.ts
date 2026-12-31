@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clipRate, fitCards, greetingSize, setQuote, shares, versionInk, wordsAt, wrapLines } from './reelVideo';
+import { clipRate, fitCards, greetingSize, setQuote, shares, versionInk, wordless, wordsAt, wrapLines } from './reelVideo';
 
 const letters = (s: string) => s.length;
+
+it('counts as wordless only when nothing at all is written on the video', () => {
+  const none = { cards: [], greeting: '', handle: '', look: 'classic', ink: 'plain-light' } as const;
+  expect(wordless({ ...none, cards: [] })).toBe(true);
+  expect(wordless({ ...none, cards: [], handle: '@page' })).toBe(false);
+  expect(wordless({ ...none, cards: [{ text: 'Smile.', from: 0, to: 3 }] })).toBe(false);
+});
 
 describe('reel text', () => {
   it('leaves no word alone on the last line', () => {
