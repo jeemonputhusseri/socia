@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 16:42 UTC. 18 open, 20 done, 0 discarded.
+Copied 2026-12-31 17:33 UTC. 18 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -50,7 +50,7 @@ Copied 2026-12-31 16:42 UTC. 18 open, 20 done, 0 discarded.
    - Live since 31 December. Make the reel has a Find free clips button: it searches Pixabay with words that fit your quote, you tap up to 5 clips, and your phone joins them with your words on top. Finish in Edits gives you the same video without words, and the words to copy, so you can change everything in Instagram's Edits app. Only Pixabay for now, because Pexels has stopped giving out new keys. To check it: search once on your phone, make a reel, and try Finish in Edits. Then tick this.
    - Waiting for: you to try one search and one reel on your phone, then tick it
 - **Reel drafts from Claude that you edit on your phone** (Claude builds, build, now) `reel-drafts`
-   - Live since 31 December. Claude makes a draft reel on the laptop: clips, words, letters, timing and music. You open the same draft in Socia on your phone, change what you like, and your phone makes the video. The New Year reel is the first draft: open it with the link from Claude, and then it stays on Plan under Reel drafts. To check it: get the clips on Wi-Fi, change a word, make the reel, and listen for the music. Then tick this.
+   - Live since 31 December. Claude makes a draft reel on the laptop: clips, words, letters, timing and music. It shows up by itself in Socia on Plan, under Reel drafts, with no file or link. You change what you like, also the animation of each line and your page name as a watermark, and your phone makes the video. The New Year reel is the first draft. To check it: open it on Plan, get the clips on Wi-Fi, change a word, make the reel, and listen for the music. Then tick this.
    - Waiting for: you to open the New Year draft on your phone, change something and make the video, then tick it
 
 ## New from Claude, not placed by the owner yet
