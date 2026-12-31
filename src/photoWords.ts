@@ -1,4 +1,5 @@
 import { footInk, INKS, needOf, putWords, veilFor, type Ink, type Need } from './ink';
+import { atSpot, boxFor, NAME_SIZE, nameFont, widthOf, type NameSpot } from './nameSpot';
 import { LOOKS, wrapLines, type Look } from './reelVideo';
 
 /** Puts the words on a photo, in the page's text style, at Instagram's 4:5 (BACKLOG.md, 2). */
@@ -9,6 +10,8 @@ export interface PhotoText {
   /** '' when the photo already has its words. */
   words: string;
   handle: string;
+  /** Where the name goes; at the foot when there is none. */
+  spot?: NameSpot | null;
   look: Look;
   place: Place;
   ink: Ink;
@@ -26,11 +29,11 @@ export function cropTo(w: number, h: number, move = 0.5): { x: number; y: number
 export const topOf = (place: Place, height: number) =>
   place === 'top' ? 130 : place === 'middle' ? (PHOTO.height - height) / 2 : PHOTO.height - 190 - height;
 
-/** What the photo looks like between two heights. */
-function needs(c: CanvasRenderingContext2D, y0: number, y1: number): Need {
+/** What the photo looks like in one band, or one part of it. */
+function needs(c: CanvasRenderingContext2D, y0: number, y1: number, x0 = 100, x1 = PHOTO.width - 100): Need {
   const small = Object.assign(document.createElement('canvas'), { width: 88, height: 48 });
   const s = small.getContext('2d', { willReadFrequently: true })!;
-  s.drawImage(c.canvas, 100, y0, PHOTO.width - 200, y1 - y0, 0, 0, 88, 48);
+  s.drawImage(c.canvas, x0, y0, x1 - x0, y1 - y0, 0, 0, 88, 48);
   const behind = s.getImageData(0, 0, 88, 48).data;
   s.drawImage(c.canvas, 0, 0, 88, 48);
   return needOf(behind, s.getImageData(0, 0, 88, 48).data);
@@ -85,9 +88,14 @@ export function drawPhoto(canvas: HTMLCanvasElement, photo: CanvasImageSource, s
   Object.assign(c, { textAlign: 'center', font: font.replace('{}', String(fs)) });
   lines.forEach((l, i) => putWords(c, l, W / 2, top + fs * 0.8 + i * step, text.ink));
   if (text.handle) {
-    Object.assign(c, { font: '500 30px Inter, sans-serif', globalAlpha: 0.9 });
+    Object.assign(c, { font: nameFont(NAME_SIZE), globalAlpha: 0.9 });
     // So small a name is not worth a veil: it takes the colour that shows best.
-    putWords(c, text.handle, W / 2, H - 70, footInk(needs(c, H - 105, H - 60), text.ink));
+    if (text.spot) {
+      const { spot } = text;
+      const box = boxFor(spot, widthOf(text.handle, NAME_SIZE), NAME_SIZE, PHOTO);
+      const own = footInk(needs(c, box.y - box.halfH, box.y + box.halfH, box.x - box.halfW, box.x + box.halfW), text.ink);
+      atSpot(c, box, spot.turn, NAME_SIZE, (y) => putWords(c, text.handle, 0, y, own));
+    } else putWords(c, text.handle, W / 2, H - 70, footInk(needs(c, H - 105, H - 60), text.ink));
     c.globalAlpha = 1;
   }
   return need;

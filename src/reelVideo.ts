@@ -1,5 +1,6 @@
 import type { Card } from './cards';
 import { INKS, needOf, putWords, together, veilFor, type Ink, type Need } from './ink';
+import { atSpot, boxFor, NAME_SIZE, nameFont, widthOf, type NameSpot } from './nameSpot';
 import { mp4, type Mp4Picture, type Mp4Sound, type Mp4Track } from './mp4';
 
 /**
@@ -16,6 +17,8 @@ export interface ReelText {
   greeting: string;
   /** The page's name, small, signed under the words; '' for none. */
   handle: string;
+  /** Where the name goes; right under the words when there is none. */
+  spot?: NameSpot | null;
   look: Look;
   ink: Ink;
 }
@@ -199,10 +202,10 @@ export function loadReelFonts(): Promise<void> {
 
 /**
  * Centred words in the upper half, clear of what Instagram puts on top (its first 14%, last 35% and right
- * side) and inside the profile grid's 3:4 crop. The page's name signs off right under them, so nothing small
- * sits on the picture itself. Gives back where the words end.
+ * side) and inside the profile grid's 3:4 crop. The page's name signs off right under them, unless it was given
+ * a place of its own. Gives back where the words end.
  */
-export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink): number {
+export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, spot?: NameSpot | null): number {
   const { width: W, height: H } = REEL;
   canvas.width = W; // also clears it
   canvas.height = H;
@@ -236,9 +239,10 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
     put(words.greeting.toUpperCase(), (y += 100));
     c.letterSpacing = '0px';
   }
-  c.font = '500 30px Inter, sans-serif';
+  c.font = nameFont(NAME_SIZE);
   c.globalAlpha = 0.6; // the owner's choice (28 Dec 2026); at half strength so small a name is lost on pale or busy clips
-  if (handle) put(handle, (y += 88));
+  if (handle && spot) atSpot(c, boxFor(spot, widthOf(handle, NAME_SIZE), NAME_SIZE, REEL), spot.turn, NAME_SIZE, (at) => putWords(c, handle, 0, at, ink));
+  else if (handle) put(handle, (y += 88));
   return Math.round(y + 40);
 }
 
@@ -381,13 +385,13 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
     let made = drawn.get(key);
     if (!made) {
       made = document.createElement('canvas');
-      drawWords(made, words, text.handle, text.look, text.ink);
+      drawWords(made, words, text.handle, text.look, text.ink, text.spot);
       drawn.set(key, made);
     }
     return made;
   };
   // Drawn once aside, to know how far down the words go.
-  for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from, text.look), text.handle, text.look, text.ink));
+  for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from, text.look), text.handle, text.look, text.ink, text.spot));
   const seen: Need[] = [];
   for (const shot of shots) seen.push(await needsOf(shot, end));
   const shades = seen.map((n): Shade => ({ amount: wordless(text) ? 0 : veilFor(n, text.ink), end, ink: text.ink }));

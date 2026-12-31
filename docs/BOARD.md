@@ -5,7 +5,12 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:09 UTC. 29 open, 20 done, 0 discarded.
+Copied 2026-12-31 19:23 UTC. 30 open, 20 done, 0 discarded.
+
+## Going on now
+
+1. **Watermark: whole video or part by part, any place, any direction** (Claude builds, build, now) `watermark-place`
+   - You asked for this on 1 January. Built and tested on the laptop, not live yet. For your page name: the same on the whole reel, or its own on each part; on a carousel, the same on all slides or its own on each slide. Any place: drag it on the picture or tap one of nine places. Any direction: across, up, down or a slant. It works in reel drafts, in Make the reel (one name for the whole video there), and on photos and slides.
 
 ## What comes next, in this order
 
@@ -57,7 +62,7 @@ Copied 2026-12-31 19:09 UTC. 29 open, 20 done, 0 discarded.
    - Waiting for: It is live. You to type something in Create, leave, come back and press your phone's Back button, then tick it
 - **Step 3: one post, one short page: Words, Video, Post** (Claude builds, simple, soon) `ux-one-post`
    - Reviewing one post is about six phone screens long with around 40 things to tap. Make it three short steps: read and approve the words, make the reel or photo, then post it. Ready must mean the video is made too, not only the words. Keep the finished video on the phone, because today it is gone when you leave the page. The prompts, other first lines and the long checklist fold away until you want them.
-   - Waiting for: Built and tested on the laptop, not live yet. Look at the three pictures in the chat, then say when it may go live.
+   - Waiting for: Built and tested on top of the live version, not live yet. It goes live together with the new Create, when you say so
 - **Step 1: a post that is gone from Instagram should not count in your numbers** (Claude builds, fix, now) `removed-post-counts`
    - Live since 1 January. When Socia reads Instagram, it notices a post that is gone and stops counting it. The day shows the post that is really there, as a reel, image or carousel, as Instagram says. To check it: on Plan, open Week by week and look at 31 December.
    - Waiting for: It is live. You to look if 31 December shows the right reel and number, then tick it
@@ -67,6 +72,9 @@ Copied 2026-12-31 19:09 UTC. 29 open, 20 done, 0 discarded.
 - **Step 1: reminders and Create open the draft you already have** (Claude builds, fix, now) `right-draft-opens`
    - Live since 1 January. The 6:15 and 9 pm reminders open the draft they speak of. Create starts on the next day with nothing written, and asks before it replaces a draft. A post that went out is never written over. The false warnings about tomorrow and about Thursday carousels are gone.
    - Waiting for: It is live. You to tap a reminder and see that the right post opens, then tick it
+- **Step 3: Create becomes one box and one button** (Claude builds, simple, now) `create-one-box`
+   - You said on 31 December that Create is confusing. It asks six things before the Write button, and it is also the place where a written post opens. New: one box for your line or photo, the next open day already chosen, and Write it for me. Saved ideas are one line. The other choices stay, behind Change. A written post opens as its own page. You have two pictures in the chat.
+   - Waiting for: Built and tested on the laptop, not live yet. Look at the two pictures in the chat, then say when it may go live
 - **Plan 7 reels and 2 posts a week** (Claude builds, build, now) `seven-two`
    - Live since 1 January. From Monday 4 January: a reel every morning at 7:00, and a photo or carousel on Tuesday and Thursday at 7 pm. Plan, Create, the reminders, the targets and posting by itself all know it. To check it: on Tuesday 5 January, set a photo to go out at 7 pm and see that it does. Then tick this.
    - Waiting for: your first 7 pm photo, on Tuesday 5 January
@@ -82,9 +90,6 @@ Copied 2026-12-31 19:09 UTC. 29 open, 20 done, 0 discarded.
    - A reel draft from Claude has no day, so it floats above the week, and the week can show another post for that day. Give each draft its day. If that day has a post already, you choose which one goes out and the other moves to another day. In the editor, keep a small picture on top at all times and show one group of choices at a time: words, clip, look, finish.
 - **Step 5: Numbers, Comments and Log give the answer first** (Claude builds, simple, soon) `ux-reading`
    - Seen with your real data: Numbers and Comments are 7 to 8 phone screens long, and Log is 72 with no search. Numbers starts with three lines: followers gained or lost, your best post, and what to do more of. Comments shows new ones first, then today's pages, and folds the optional replies. Log gets a search. Larger small text on every screen.
-- **Step 3: Create becomes one box and one button** (Claude builds, simple, now) `create-one-box`
-   - You said on 31 December that Create is confusing. It asks six things before the Write button, and it is also the place where a written post opens. New: one box for your line or photo, the next open day already chosen, and Write it for me. Saved ideas are one line. The other choices stay, behind Change. A written post opens as its own page. You have two pictures in the chat.
-   - Waiting for: your yes to the plan
 - **Step 6: after a month, decide if Socia needs five tabs** (the owner decides, decide, later) `fewer-tabs`
    - One review would make it four: Today, Posts, Comments and Numbers, with Create as a button and Log inside Posts. It is a big change to your morning habit, so first use the simpler screens for a month. Then you say what you did not miss.
 

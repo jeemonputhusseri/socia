@@ -4,6 +4,8 @@ import type { CarouselPackage, ImagePackage } from '../contracts';
 import type { Post } from '../db';
 import { shortLabel, todayIST } from '../dates';
 import { pickInk, type Ink, type Need } from '../ink';
+import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
+import { useKept } from '../kept';
 import { drawPhoto, PHOTO, toJpeg, type PhotoText, type Place } from '../photoWords';
 import { canWait, captionProblem, isSet, jobClock, planKey, postTimeFor, type PostJob } from '../postJob';
 import { cancelPost, finishPost, loadPosting, sendPhoto, setPost, useJobs, type Posting } from '../posting';
@@ -12,6 +14,14 @@ import { toast } from '../toast';
 import { markMade } from '../made';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { InkChoice } from './InkChoice';
+import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
+
+/** Where the page's name goes on a picture. `spot` is kept while it is at the foot or off. */
+interface NameAt {
+  at: 'foot' | 'free' | 'off';
+  spot: NameSpot;
+}
+const AT_FOOT: NameAt = { at: 'foot', spot: { x: 0.5, y: 0.94, turn: 0 } };
 
 interface Photo {
   url: string;
@@ -78,7 +88,11 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
   const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the photos
   const [needs, setNeeds] = useState<Record<number, Need>>({});
   const [plain, setPlain] = useState(false); // the photos already have their words
+  const [name, setName] = useKept<NameAt>('name-photo', AT_FOOT); // the same on every picture, also next time
+  const [ownNames, setOwnNames] = useState<Record<number, NameAt> | null>(null); // or each slide its own
+  const [slide, setSlide] = useState(0); // the slide whose name is being set
   const [message, setMessage] = useState('');
+  const list = useRef<HTMLOListElement>(null);
   const urls = useRef(new Set<string>());
   const many = words.length > 1;
   const missing = words.map((_, i) => i).filter((i) => !photos[i]);
@@ -87,8 +101,18 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
   const inks = picked.map((p) => ink ?? p).join(' ');
   const texts = useMemo(() => {
     const each = inks.split(' ') as Ink[];
-    return words.map((w, i): PhotoText => ({ words: plain ? '' : w, handle: handle ? `@${handle}` : '', look, place, ink: each[i] }));
-  }, [words, plain, handle, look, place, inks]);
+    return words.map((w, i): PhotoText => {
+      const { at, spot } = ownNames?.[i] ?? name;
+      return { words: plain ? '' : w, handle: handle && at !== 'off' ? `@${handle}` : '', spot: at === 'free' ? spot : null, look, place, ink: each[i] };
+    });
+  }, [words, plain, handle, look, place, inks, name, ownNames]);
+  const shownName = ownNames?.[slide] ?? name;
+  /** Changes the name on one slide, or on all of them. */
+  function changeName(patch: Partial<NameAt>, i = slide) {
+    const next = { ...(ownNames?.[i] ?? name), ...patch };
+    if (ownNames) setOwnNames({ ...ownNames, [i]: next });
+    else setName(next);
+  }
 
   useEffect(
     () => () => {
@@ -174,13 +198,26 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
         Pick your {many ? 'photos, in order, and Socia puts the words on them' : 'photo and Socia puts the words on it'}.{many ? ' Swipe sideways to see every slide.' : ''}
       </p>
 
-      <ol className={`m-0 p-0 list-none flex gap-3 ${many ? 'overflow-x-auto snap-x -mx-4 px-4 pb-2' : 'justify-center'}`}>
+      <ol ref={list} className={`m-0 p-0 list-none flex gap-3 ${many ? 'overflow-x-auto snap-x -mx-4 px-4 pb-2' : 'justify-center'}`}>
         {words.map((w, i) => {
           const photo = photos[i];
           return (
             <li key={i} className="w-[240px] shrink-0 snap-center flex flex-col gap-2">
               {photo ? (
-                <Picture photo={photo} text={texts[i]} onNeed={(n) => n && setNeeds((all) => ({ ...all, [i]: n }))} label={`${many ? `Slide ${i + 1}` : 'Your photo'}: ${w}`} />
+                <div className="relative">
+                  <Picture photo={photo} text={texts[i]} onNeed={(n) => n && setNeeds((all) => ({ ...all, [i]: n }))} label={`${many ? `Slide ${i + 1}` : 'Your photo'}: ${w}`} />
+                  {texts[i].spot && texts[i].words && texts[i].handle && (
+                    <NameHandle
+                      box={boxFor(texts[i].spot!, widthOf(texts[i].handle, NAME_SIZE), NAME_SIZE, PHOTO)}
+                      turn={texts[i].spot!.turn}
+                      of={PHOTO}
+                      onMove={(spot) => {
+                        setSlide(i);
+                        changeName({ spot }, i);
+                      }}
+                    />
+                  )}
+                </div>
               ) : (
                 <div className="aspect-[4/5] rounded-xl border border-dashed border-line-strong bg-raised p-4 flex flex-col items-center justify-center gap-1 text-center text-xs text-muted">
                   {many && <span className="font-semibold">Slide {i + 1}</span>}
@@ -222,6 +259,38 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
               />
               <Choice label="Where the words go" options={PLACES} value={place} onPick={setPlace} />
               <InkChoice picked={picked.filter((_, i) => photos[i])} own={ink} what={many ? 'photos' : 'photo'} onPick={setInk} />
+              {handle && (
+                <>
+                  <div className="text-[13px] font-semibold">Page name{ownNames ? ` on slide ${slide + 1}` : ''}</div>
+                  {many && <NameChoice label="Set the page name for" value={ownNames ? 'each' : 'all'} options={[['all', 'All slides'], ['each', 'Each slide']]} onPick={(k) => setOwnNames(k === 'each' ? (ownNames ?? {}) : null)} />}
+                  {ownNames && (
+                    <div role="group" aria-label="Slide to set the page name for" className="flex flex-wrap gap-1">
+                      {words.map((_, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          aria-label={`Slide ${i + 1}`}
+                          aria-pressed={i === slide}
+                          onClick={() => {
+                            setSlide(i);
+                            list.current?.children[i]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+                          }}
+                          className={`min-h-10 min-w-10 flex-1 rounded-lg border bg-transparent text-[13px] ${i === slide ? 'border-accent text-ink font-semibold' : 'border-line text-muted'}`}
+                        >
+                          {i + 1}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <NameChoice label="Page name" value={shownName.at} options={[['foot', 'At the foot'], ['free', 'Any place'], ['off', 'Off']]} onPick={(at) => changeName({ at })} />
+                  {shownName.at === 'free' && (
+                    <>
+                      <p className="m-0 text-xs text-muted">Drag the name on the picture, or tap a place.</p>
+                      <NameSpotControls spot={shownName.spot} wide={widthOf(`@${handle}`, NAME_SIZE)} size={NAME_SIZE} of={PHOTO} onSpot={(spot) => changeName({ spot })} />
+                    </>
+                  )}
+                </>
+              )}
             </>
           )}
           <label className="flex items-center gap-2 text-[13px] min-h-8">

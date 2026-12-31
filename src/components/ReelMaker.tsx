@@ -8,6 +8,10 @@ import { NO_NEED, pickInk, veilFor, type Ink } from '../ink';
 import { keepUsed, MOST_CLIPS } from '../clips';
 import { FindClips } from './FindClips';
 import { InkChoice } from './InkChoice';
+import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
+import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
+import { SAFE } from '../reelDraft';
+import { useKept } from '../kept';
 import { ReadyReel } from './ReadyReel';
 import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
 
@@ -74,6 +78,7 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
   const [look, setLook] = useState(savedLook);
   const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the clips
   const [seen, setSeen] = useState<{ of: string; ink: Ink } | null>(null); // the pick, and the clips it was made from
+  const [name, setName] = useKept<{ at: 'under' | 'free' | 'off'; spot: NameSpot }>('name-reel', { at: 'under', spot: { x: 0.5, y: 0.6, turn: 0 } }); // where the page's name goes, also next time
   const [finding, setFinding] = useState(false);
   const [bare, setBare] = useState(false); // no words on it: they are added in Edits
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -87,9 +92,9 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
   const shown = ink ?? picked;
   const text = useMemo(() => {
     const p = splitCover(pkg) as ReelPackage; // older reels keep the greeting inside the first card
-    const words = { cards: p.cards, greeting: p.greeting ?? '', handle: handle ? `@${handle}` : '' };
-    return { ...(bare ? { cards: [], greeting: '', handle: '' } : words), look, ink: shown };
-  }, [pkg, handle, look, shown, bare]);
+    const words = { cards: p.cards, greeting: p.greeting ?? '', handle: handle && name.at !== 'off' ? `@${handle}` : '', spot: name.at === 'free' ? name.spot : null };
+    return { ...(bare ? { cards: [], greeting: '', handle: '', spot: null } : words), look, ink: shown };
+  }, [pkg, handle, look, shown, bare, name]);
   const toCopy = useMemo(() => {
     const p = splitCover(pkg) as ReelPackage;
     return [...p.cards.map((c) => c.text.trim()), p.greeting?.trim()].filter(Boolean).join('\n\n');
@@ -120,7 +125,7 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
       const layer = document.createElement('canvas');
       const words = wordsAt(fitCards(text.cards, total), text.greeting, total, 0, text.look); // the first card: the same words in each version
       // The colour is picked once for all versions, from as far down as any of them goes.
-      const lowest = Math.max(...LOOK_KEYS.map((l) => drawWords(layer, words, text.handle, l, text.ink)));
+      const lowest = Math.max(...LOOK_KEYS.map((l) => drawWords(layer, words, text.handle, l, text.ink, text.spot)));
       const start = Math.min(first.start, first.video.duration - seconds[0]);
       const needs = [];
       for (const [i, c] of clips.entries()) {
@@ -135,7 +140,7 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
       const ctx = full.getContext('2d', { alpha: false })!;
       for (const l of LOOK_KEYS) {
         const own = ink ?? versionInk(l, pick);
-        const end = drawWords(layer, words, text.handle, l, own);
+        const end = drawWords(layer, words, text.handle, l, own, text.spot);
         drawReel(ctx, first.video, layer, { amount: wordless(text) ? 0 : veilFor(needs[0], own), end, ink: own });
         for (const to of [small.current[l], l === text.look ? canvas.current : null]) to?.getContext('2d', { alpha: false })?.drawImage(full, 0, 0, to.width, to.height);
       }
@@ -234,6 +239,7 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
               <Behind key={c.id} video={c.video} />
             ))}
             <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label="Your clip with the words on it" className="absolute inset-0 w-full h-full" />
+            {!bare && !busy && text.handle && text.spot && <NameHandle box={boxFor(text.spot, widthOf(text.handle, NAME_SIZE), NAME_SIZE, REEL)} turn={text.spot.turn} of={REEL} onMove={(spot) => setName((n) => ({ ...n, spot }))} />}
           </div>
           <div role="group" aria-label="Where the words go on" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
             {([[false, 'Words on it'], [true, 'Finish in Edits']] as const).map(([v, label]) => (
@@ -273,6 +279,18 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
                 ))}
               </div>
               <InkChoice picked={[picked]} own={ink} disabled={busy} what={clips.length > 1 ? 'clips' : 'clip'} onPick={setInk} />
+              {handle && (
+                <>
+                  <div className="text-[13px] font-semibold">Page name</div>
+                  <NameChoice label="Page name" value={name.at} options={[['under', 'Under the words'], ['free', 'Any place'], ['off', 'Off']]} disabled={busy} onPick={(at) => setName((n) => ({ ...n, at }))} />
+                  {name.at === 'free' && (
+                    <>
+                      <p className="m-0 text-xs text-muted">Drag the name on the picture, or tap a place.</p>
+                      <NameSpotControls spot={name.spot} wide={widthOf(`@${handle}`, NAME_SIZE)} size={NAME_SIZE} of={REEL} safe={SAFE} disabled={busy} onSpot={(spot) => setName((n) => ({ ...n, spot }))} />
+                    </>
+                  )}
+                </>
+              )}
             </>
           )}
           <ol className="m-0 p-0 list-none flex flex-col divide-y divide-line rounded-xl border border-line">

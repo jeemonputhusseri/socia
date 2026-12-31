@@ -7,12 +7,14 @@ import { INKS, veilFor, type Ink } from '../ink';
 import { megabytes } from '../clips';
 import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
 import { openVideo } from '../clipReader';
-import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor } from '../draftVideo';
-import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
+import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor, type Layout } from '../draftVideo';
+import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
 import { canMakeReels, goTo, loadReelFonts, REEL } from '../reelVideo';
 import { toast } from '../toast';
 import { markMade } from '../made';
+import { widthOf } from '../nameSpot';
 import { FindClips } from './FindClips';
+import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { ReadyReel } from './ReadyReel';
 
 interface Made {
@@ -80,6 +82,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   const [got, setGot] = useState<number | null>(null); // bytes fetched; null when not fetching
   const [clip, setClip] = useState<HTMLVideoElement | null>(null);
   const [hint, setHint] = useState<{ outside: boolean; shade: number | null }>({ outside: false, shade: null });
+  const [name, setName] = useState<Layout['mark']>(null); // the page name as it lies on this part
   const [playing, setPlaying] = useState(false);
   const [finding, setFinding] = useState(false);
   const [bare, setBare] = useState(false);
@@ -87,6 +90,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   const [made, setMade] = useState<Made | null>(null);
   const [message, setMessage] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
+  const small = useRef<HTMLCanvasElement>(null); // the same picture again, next to the page name's settings
   const host = useRef<HTMLDivElement>(null);
   const work = useRef<AbortController | null>(null);
   const lastChange = useRef(0);
@@ -96,7 +100,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   const index = Math.min(at, draft.parts.length - 1);
   const part = draft.parts[index];
   const busy = done !== null || got !== null;
-  const key = JSON.stringify([draft.parts, draft.ink, draft.melt, draft.mark, draft.soundOn && draft.sound, bare]);
+  const key = JSON.stringify([draft.parts, draft.ink, draft.melt, draft.mark, draft.markEach, draft.soundOn && draft.sound, bare]);
   const ready = made?.key === key ? made : null;
   const clipName = part.clip ? `${part.clip.from}/${part.clip.id}` : '';
   const isMissing = !!part.clip && !!missing?.some((c) => `${c.from}/${c.id}` === clipName);
@@ -115,6 +119,8 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   }
   const changePart = (patch: Partial<DraftPart>) => change((d) => ({ ...d, parts: d.parts.map((p, i) => (i === index ? { ...p, ...patch } : p)) }));
   const changeLine = (n: number, patch: Partial<DraftLine>) => changePart({ lines: part.lines.map((l, i) => (i === n ? { ...l, ...patch } : l)) });
+  const mark = markFor(draft, part);
+  const changeMark = (patch: Partial<DraftMark>) => (draft.markEach ? changePart({ mark: { ...mark, ...patch } }) : change((d) => ({ ...d, mark: { ...d.mark, ...patch } })));
   /** Plays the part, so the new animation can be seen. */
   function pickMove(n: number, move: Move) {
     changeLine(n, { move });
@@ -241,10 +247,12 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
       if (old || !ctx) return;
       if (clip) {
         const shown = Math.min(part.seconds * 0.7, Math.max(0, ...part.lines.map((l) => l.at)) + 0.5);
-        await goTo(clip, Math.max(0, Math.min(part.start + shown * part.speed, clip.duration - 0.05))).catch(() => undefined);
+        const to = Math.max(0, Math.min(part.start + shown * part.speed, clip.duration - 0.05));
+        // Already there while the name is dragged or words are typed: no need to look it up in the clip again.
+        if (clip.readyState < 2 || Math.abs(clip.currentTime - to) > 0.001) await goTo(clip, to).catch(() => undefined);
         if (old) return;
       }
-      const layout = layOut(ctx, bare ? { ...part, lines: [] } : part, draft.mark, bare ? '' : handle);
+      const layout = layOut(ctx, bare ? { ...part, lines: [] } : part, mark, bare ? '' : handle, draft.markEach);
       const picture = (shade: number) => {
         ctx.fillStyle = '#1c1a1d';
         ctx.fillRect(0, 0, REEL.width, REEL.height);
@@ -255,19 +263,21 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
       picture(part.shade);
       const enough = !clip || !layout.lines.length || veilFor(needBehind(canvas.current!, layout), draft.ink) < 0.04;
       drawWords(ctx, layout, draft.ink, 'all', place);
+      small.current?.getContext('2d', { alpha: false })?.drawImage(canvas.current!, 0, 0, small.current.width, small.current.height);
+      setName(layout.mark);
       setHint({ outside: outside(layout), shade: enough ? null : shadeFor(need, draft.ink) });
     })();
     return () => {
       old = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `place` follows from these
-  }, [part, index, draft.parts.length, draft.ink, draft.mark, clip, bare, playing, done === null]);
+  }, [part, index, draft.parts.length, draft.ink, mark, draft.markEach, clip, bare, playing, done === null]);
 
   // The part as it will move.
   useEffect(() => {
     if (!playing || !clip) return;
     const ctx = canvas.current!.getContext('2d', { alpha: false })!;
-    const layout = layOut(ctx, bare ? { ...part, lines: [] } : part, draft.mark, bare ? '' : handle);
+    const layout = layOut(ctx, bare ? { ...part, lines: [] } : part, mark, bare ? '' : handle, draft.markEach);
     let frame = 0;
     let old = false;
     let began = 0;
@@ -359,6 +369,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   }
 
   const spare = clip ? clip.duration - part.seconds * part.speed : 0;
+  const nameHandle = mark.spot && mark.place !== 'off' && name && !bare && !playing && done === null && <NameHandle box={name.box} turn={mark.spot.turn} of={REEL} disabled={busy} onMove={(spot) => changeMark({ spot })} />;
   const heading = (text: string, right?: ReactNode) => (
     <div className="flex items-center justify-between gap-2 min-h-8 text-[13px] font-semibold">
       {text}
@@ -399,6 +410,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
           <div ref={host} aria-hidden="true" className="absolute inset-0" />
           <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label={`Part ${index + 1}: ${part.lines.map((l) => l.text).join(' ')}`} className="absolute inset-0 w-full h-full" />
           {!clip && !busy && <p className="absolute inset-x-3 bottom-4 m-0 text-center text-xs text-white/80">{!part.clip ? 'No clip yet' : isMissing ? 'The clip is not on this phone yet' : 'Opening…'}</p>}
+          {nameHandle}
         </div>
 
         <div ref={chips} role="group" aria-label="Parts of the reel" className="flex gap-2 overflow-x-auto pb-1">
@@ -548,6 +560,47 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
         </label>
       </Card>
 
+      {handle && !bare && (
+        <Card>
+          <CardHeader title={draft.markEach ? `Page name on part ${index + 1}` : 'Page name'} />
+          {draft.parts.length > 1 && <NameChoice label="Set the page name for" value={draft.markEach ? 'each' : 'all'} options={[['all', 'Whole reel'], ['each', 'Each part']]} disabled={busy} onPick={(k) => change((d) => ({ ...d, markEach: k === 'each' }))} />}
+          {draft.markEach && draft.parts.length > 1 && (
+            <div role="group" aria-label="Part to set the page name for" className="flex flex-wrap gap-1">
+              {draft.parts.map((p, i) => (
+                <button key={p.id} type="button" aria-label={`Part ${i + 1}`} aria-pressed={i === index} disabled={busy} onClick={() => go(i)} className={`min-h-10 min-w-10 flex-1 rounded-lg border bg-transparent text-[13px] ${i === index ? 'border-accent text-ink font-semibold' : 'border-line text-muted'}`}>
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+          )}
+          <NameChoice
+            label="Page name"
+            value={mark.place === 'off' ? 'off' : mark.spot ? 'free' : mark.place}
+            options={[['under', 'Higher'], ['low', 'Lower'], ['free', 'Any place'], ['off', 'Off']]}
+            disabled={busy}
+            // "Any place" starts where the name is now.
+            onPick={(k) => changeMark(k === 'free' ? { place: mark.place === 'off' ? 'under' : mark.place, spot: mark.spot ?? { x: 0.5, y: name ? name.box.y / REEL.height : 0.6, turn: 0 } } : { place: k, spot: null })}
+          />
+          {mark.place !== 'off' && (
+            <>
+              {!name && done === null && !playing && <p className="m-0 text-xs text-muted">The words of this part already say your page name, so it is not put on again.</p>}
+              <div className={mark.spot ? 'grid grid-cols-[132px_minmax(0,1fr)] items-start gap-3' : ''}>
+                <div className="relative mx-auto w-[132px] aspect-[9/16] overflow-hidden rounded-lg bg-black">
+                  <canvas ref={small} width={264} height={469} aria-hidden="true" className="absolute inset-0 w-full h-full" />
+                  {nameHandle}
+                </div>
+                {mark.spot && name && <NameSpotControls spot={mark.spot} wide={widthOf(handle, mark.size)} size={mark.size} of={REEL} safe={SAFE} disabled={busy} onSpot={(spot) => changeMark({ spot })} />}
+              </div>
+              {mark.spot && <p className="m-0 text-xs text-muted">Drag the name on the picture, or tap a place.</p>}
+              <div>
+                <Slider label="Size" value={mark.size} shown={String(mark.size)} min={MARK_SIZE.least} max={MARK_SIZE.most} step={2} disabled={busy} onChange={(size) => changeMark({ size })} />
+                <Slider label="Strength" value={mark.strength} shown={`${Math.round(mark.strength * 100)}%`} min={0.2} max={1} step={0.05} disabled={busy} onChange={(strength) => changeMark({ strength })} />
+              </div>
+            </>
+          )}
+        </Card>
+      )}
+
       <Card>
         <CardHeader title="The whole reel" />
         {heading('Colour of the words', <span className="font-normal text-muted">{INKS[draft.ink].label}</span>)}
@@ -568,17 +621,6 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
         <div>
           <Choice label="Clips change" value={draft.melt > 0} options={[[true, 'Softly'], [false, 'At once']]} disabled={busy} onPick={(soft) => change((d) => ({ ...d, melt: soft ? 0.4 : 0 }))} />
           {draft.sound && <Choice label="Music" value={draft.soundOn} options={[[true, draft.sound.name], [false, 'None']]} disabled={busy} onPick={(soundOn) => change((d) => ({ ...d, soundOn }))} />}
-          {handle && (
-            <>
-              <Choice label="Page name" value={draft.mark.place} options={[['under', 'Higher'], ['low', 'Lower'], ['off', 'Off']]} disabled={busy || bare} onPick={(place) => change((d) => ({ ...d, mark: { ...d.mark, place } }))} />
-              {draft.mark.place !== 'off' && (
-                <>
-                  <Slider label="Name size" value={draft.mark.size} shown={String(draft.mark.size)} min={MARK_SIZE.least} max={MARK_SIZE.most} step={2} disabled={busy || bare} onChange={(size) => change((d) => ({ ...d, mark: { ...d.mark, size } }))} />
-                  <Slider label="Name strength" value={draft.mark.strength} shown={`${Math.round(draft.mark.strength * 100)}%`} min={0.2} max={1} step={0.05} disabled={busy || bare} onChange={(strength) => change((d) => ({ ...d, mark: { ...d.mark, strength } }))} />
-                </>
-              )}
-            </>
-          )}
           <Choice label="Words" value={bare} options={[[false, 'On the video'], [true, 'Add in Edits']]} disabled={busy} onPick={(v) => { setPlaying(false); setBare(v); }} />
         </div>
         {!ready && (

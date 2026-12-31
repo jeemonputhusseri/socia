@@ -18,7 +18,7 @@ function short(text: string): string {
 }
 
 export function madeKey(of: Pick<Post, 'id' | 'pkg'> | ReelDraft): [string, string] {
-  if ('parts' in of) return [`reel:${of.id}`, short(JSON.stringify([of.parts, of.ink, of.melt, of.mark, of.soundOn && of.sound]))];
+  if ('parts' in of) return [`reel:${of.id}`, short(JSON.stringify([of.parts, of.ink, of.melt, of.mark, of.soundOn && of.sound, ...(of.markEach ? ['each'] : [])]))];
   const { pkg } = of;
   const words = pkg?.kind === 'reel' ? [pkg.cards.map((c) => c.text), pkg.greeting] : pkg?.kind === 'image' ? [pkg.textOnImage] : pkg?.kind === 'carousel' ? pkg.slides.map((s) => s.text) : [];
   return [of.id, short(JSON.stringify(words))];

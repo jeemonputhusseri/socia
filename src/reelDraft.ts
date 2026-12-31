@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { INKS, type Ink } from './ink';
 import type { Item } from './items';
+import { NameSpot } from './nameSpot';
 
 /**
  * A reel as a draft that can still be changed: Claude writes one on the laptop, the owner opens it on the
@@ -64,6 +65,18 @@ export const DraftLine = z.object({
 });
 export type DraftLine = z.infer<typeof DraftLine>;
 
+/** The page's name on every part. A draft from before this has the page's usual one: soft, under the words. */
+export const MARK_SIZE = { least: 24, most: 64 };
+export const DraftMark = z.object({
+  place: z.enum(['off', 'under', 'low']).default('under'),
+  size: num(MARK_SIZE.least, MARK_SIZE.most).default(40),
+  /** 0.6 is the owner's choice for reels (28 Dec 2026). */
+  strength: num(0.2, 1).default(0.6),
+  /** Any other place, turned any way. It wins over `place`, except when that is off. Apart from it, so an older Socia still opens the draft. */
+  spot: NameSpot.nullable().optional(),
+});
+export type DraftMark = z.infer<typeof DraftMark>;
+
 export const PART = { shortest: 0.8, longest: 15 };
 export const DraftPart = z.object({
   id: Id,
@@ -78,18 +91,10 @@ export const DraftPart = z.object({
   place: num(0.1, 0.9).default(0.36),
   /** How much the picture is toned down behind the words. */
   shade: num(0, 0.8).default(0),
+  /** Its own page name, used while the reel sets it part by part. */
+  mark: DraftMark.optional(),
 });
 export type DraftPart = z.infer<typeof DraftPart>;
-
-/** The page's name on every part. A draft from before this has the page's usual one: soft, under the words. */
-export const MARK_SIZE = { least: 24, most: 64 };
-export const DraftMark = z.object({
-  place: z.enum(['off', 'under', 'low']).default('under'),
-  size: num(MARK_SIZE.least, MARK_SIZE.most).default(40),
-  /** 0.6 is the owner's choice for reels (28 Dec 2026). */
-  strength: num(0.2, 1).default(0.6),
-});
-export type DraftMark = z.infer<typeof DraftMark>;
 
 export const MOST_PARTS = 12;
 export const ReelDraft = z.object({
@@ -100,6 +105,8 @@ export const ReelDraft = z.object({
   /** Seconds in which one part melts into the next; 0 for a plain cut. */
   melt: num(0, 1).default(0.4),
   mark: DraftMark.default({ place: 'under', size: 40, strength: 0.6 }),
+  /** The name is set for each part on its own. A part that has none yet takes the reel's. */
+  markEach: z.boolean().optional(),
   sound: z.object({ file: z.string().regex(/^\/sounds\/[\w-]+\.m4a$/), name: z.string().max(100) }).nullable().default(null),
   soundOn: z.boolean().default(true),
   caption: z.string().max(5000).default(''),
@@ -172,6 +179,9 @@ export const SAFE = { top: 0.14, bottom: 0.65 };
 /** The name to put on a part, or '' for none: a part whose own words already say it does not get it twice. */
 export const markOn = (part: Pick<DraftPart, 'lines'>, mark: DraftMark, handle: string) =>
   mark.place === 'off' || !handle || part.lines.some((l) => l.text.toLowerCase().includes(handle.toLowerCase())) ? '' : handle;
+
+/** The name's settings on one part: the reel's, or the part's own when each has its own. */
+export const markFor = (d: Pick<ReelDraft, 'mark' | 'markEach'>, part: Pick<DraftPart, 'mark'>): DraftMark => (d.markEach && part.mark) || d.mark;
 
 export const newPart = (id: string): DraftPart => ({ id, clip: null, start: 0, seconds: 3, speed: 1, lines: [{ text: 'Your words', letters: 'serif', size: 120, at: 0, move: 'rise' }], place: 0.36, shade: 0.3 });
 
