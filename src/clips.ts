@@ -16,7 +16,7 @@ export async function searchClips(words: string): Promise<FoundClip[]> {
 }
 
 /** Fetches a clip whole, so it can go in the reel. `onBytes` tells how much has come so far. */
-export async function fetchClip(clip: FoundClip, onBytes: (bytes: number) => void, signal: AbortSignal): Promise<File> {
+export async function fetchClip(clip: Pick<FoundClip, 'id' | 'file'>, onBytes: (bytes: number) => void, signal: AbortSignal): Promise<File> {
   const res = await fetch(clip.file, { signal, referrerPolicy: 'no-referrer' });
   if (!res.ok || !res.body) throw new Error('A clip did not come through. Try again, or pick another one.');
   const parts: Uint8Array<ArrayBuffer>[] = [];

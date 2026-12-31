@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { canCallServer } from './api';
 import { syncStats } from './stats';
 import { startSync } from './sync';
@@ -16,11 +16,15 @@ import { loadComments, REFRESH_MS, useComments } from './comments';
 import { AccountCard, SettingsSheet } from './SettingsSheet';
 import { takeShared, wasShared } from './share';
 import { loadThumbs } from './thumbs';
-import { Toasts } from './toast';
+import { toast, Toasts } from './toast';
 import { Welcome } from './components/Welcome';
 import { Logo } from './components/Logo';
 import { AskSheet } from './components/AskSheet';
 import { SETTINGS_VERSION, updateOldSettings } from './oldSettings';
+import { takeDraft } from './draftStore';
+import { draftFromLink, LINK } from './reelDraft';
+
+const DraftEditor = lazy(() => import('./components/DraftEditor'));
 
 type Tab = 'plan' | 'create' | 'comments' | 'numbers' | 'log';
 
@@ -47,6 +51,15 @@ function tabFromUrl(): Tab {
     return 'plan';
   }
 }
+
+/** A link from Claude carries a reel draft after "#" (reelDraft.ts). Read once, then the address bar is tidied. */
+function draftInUrl(): string | null {
+  const { hash, pathname, search } = window.location;
+  if (!hash.startsWith(LINK)) return null;
+  window.history.replaceState(null, '', pathname + search);
+  return hash;
+}
+const openedWith = draftInUrl();
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromUrl);
@@ -110,6 +123,28 @@ export default function App() {
 
   const auth = useAuth();
 
+  // A reel draft: opened from Plan, or from a link. The link waits until you are signed in.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [link, setLink] = useState(openedWith);
+  useEffect(() => {
+    const look = () => setLink((l) => draftInUrl() ?? l);
+    window.addEventListener('hashchange', look);
+    return () => window.removeEventListener('hashchange', look);
+  }, []);
+  const signedIn = !supabase || !!auth.session;
+  useEffect(() => {
+    if (!link || !signedIn) return;
+    setLink(null);
+    void (async () => {
+      const draft = await draftFromLink(link);
+      if (!draft) return toast('That draft link is not complete. Ask Claude for a new one.', 'warn', 5000);
+      const how = await takeDraft(draft);
+      setSettingsOpen(false);
+      setDraftId(draft.id);
+      toast(how === 'new' ? 'Draft added to Socia' : 'You have this draft already, with your changes');
+    })();
+  }, [link, signedIn]);
+
   // Signed out: only the sign-in screen. Your plan, voice notes and numbers stay hidden.
   if (supabase && !auth.session) {
     if (!auth.ready) return <div className="p-6 text-muted">Loading…</div>;
@@ -141,7 +176,7 @@ export default function App() {
     );
   }
 
-  const title = settingsOpen ? 'Settings' : TABS.find((t) => t.id === tab)!.label;
+  const title = settingsOpen ? 'Settings' : draftId ? 'Reel draft' : TABS.find((t) => t.id === tab)!.label;
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -191,8 +226,13 @@ export default function App() {
         )}
         {settingsOpen ? (
           <SettingsSheet settings={settings} onClose={() => setSettingsOpen(false)} />
+        ) : draftId ? (
+          <Suspense fallback={<p className="m-0 text-sm text-muted">Opening the draft…</p>}>
+            <DraftEditor key={draftId} id={draftId} onClose={() => setDraftId(null)} />
+          </Suspense>
         ) : tab === 'plan' ? (
           <PlanTab
+            onDraft={setDraftId}
             settings={settings}
             posts={posts}
             onCreate={(date, format) => {
@@ -231,7 +271,7 @@ export default function App() {
       <nav aria-label="Socia" className="fixed bottom-0 inset-x-0 border-t border-line bg-nav">
         <div className="mx-auto max-w-xl grid grid-cols-5 px-1.5 pt-1.5 pb-[max(14px,env(safe-area-inset-bottom))]">
           {TABS.map(({ id, label, Icon }) => {
-            const active = !settingsOpen && tab === id;
+            const active = !settingsOpen && !draftId && tab === id;
             return (
               <button
                 key={id}
@@ -239,6 +279,7 @@ export default function App() {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   setSettingsOpen(false);
+                  setDraftId(null);
                   if (id !== 'create') setTarget(null);
                   setTab(id);
                 }}

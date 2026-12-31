@@ -1,0 +1,293 @@
+{
+ "id": "good-morning-2027",
+ "title": "Good morning, 2027",
+ "ink": "warm-light",
+ "melt": 0.4,
+ "sound": {
+  "file": "/sounds/good-morning-2027.m4a",
+  "name": "Soft piano"
+ },
+ "soundOn": true,
+ "caption": "Good morning, 2027. A beautiful year is waiting for you 🤍\n\nYou will smile. You will grow. You will shine. And good things will find their way to you, one small and happy morning at a time.\n\nMay this be your best year yet. Happy New Year to you and your family ☀️\n\nSave this for any morning you want to start with a smile 🌸\n\nFind beauty in the little things 🌿\n@life.is.beautiful_._\n\n© Jeemon Puthusseri | life.is.beautiful_._ 2027\n\n#happynewyear #hello2027 #goodmorning #newbeginnings #lifeisbeautiful",
+ "createdAt": "2026-12-31T16:20:00.000Z",
+ "parts": [
+  {
+   "id": "p1",
+   "clip": {
+    "from": "pixabay",
+    "id": 86548,
+    "page": "https://pixabay.com/videos/sunrise-sea-ocean-wave-shore-86548/",
+    "by": "",
+    "ai": false,
+    "file": "https://cdn.pixabay.com/video/2021/08/27/86548-593924591_medium.mp4",
+    "bytes": 15482924
+   },
+   "start": 1,
+   "seconds": 3.125,
+   "speed": 1,
+   "lines": [
+    {
+     "text": "Good morning,",
+     "letters": "italic",
+     "size": 200,
+     "at": 0
+    },
+    {
+     "text": "2027.",
+     "letters": "serif",
+     "size": 330,
+     "at": 0
+    }
+   ],
+   "place": 0.3,
+   "shade": 0.32
+  },
+  {
+   "id": "p2",
+   "clip": {
+    "from": "pixabay",
+    "id": 285759,
+    "page": "https://pixabay.com/videos/hot-drink-cup-ceramic-steam-285759/",
+    "by": "",
+    "ai": true,
+    "file": "https://cdn.pixabay.com/video/2025/06/13/285759_large.mp4",
+    "bytes": 2780787
+   },
+   "start": 0.2,
+   "seconds": 3.125,
+   "speed": 0.6,
+   "lines": [
+    {
+     "text": "A beautiful year",
+     "letters": "italic",
+     "size": 220,
+     "at": 0.2
+    },
+    {
+     "text": "is waiting for you.",
+     "letters": "serif",
+     "size": 150,
+     "at": 0.9
+    }
+   ],
+   "place": 0.271,
+   "shade": 0.32
+  },
+  {
+   "id": "p3",
+   "clip": {
+    "from": "pixabay",
+    "id": 151707,
+    "page": "https://pixabay.com/videos/california-poppy-poppy-wildflower-151707/",
+    "by": "",
+    "ai": false,
+    "file": "https://cdn.pixabay.com/video/2023/02/22/151707-801443656_medium.mp4",
+    "bytes": 15903242
+   },
+   "start": 4.4,
+   "seconds": 1.875,
+   "speed": 1,
+   "lines": [
+    {
+     "text": "You will",
+     "letters": "serif",
+     "size": 100,
+     "at": 0
+    },
+    {
+     "text": "smile,",
+     "letters": "italic",
+     "size": 330,
+     "at": 0.2
+    }
+   ],
+   "place": 0.26,
+   "shade": 0.38
+  },
+  {
+   "id": "p4",
+   "clip": {
+    "from": "pixabay",
+    "id": 117920,
+    "page": "https://pixabay.com/videos/cherry-blossom-sakura-flower-117920/",
+    "by": "",
+    "ai": false,
+    "file": "https://cdn.pixabay.com/video/2022/05/24/117920-713330861_large.mp4",
+    "bytes": 8203045
+   },
+   "start": 5,
+   "seconds": 1.875,
+   "speed": 0.6,
+   "lines": [
+    {
+     "text": "you will",
+     "letters": "serif",
+     "size": 100,
+     "at": 0
+    },
+    {
+     "text": "grow,",
+     "letters": "italic",
+     "size": 330,
+     "at": 0.2
+    }
+   ],
+   "place": 0.26,
+   "shade": 0.42
+  },
+  {
+   "id": "p5",
+   "clip": {
+    "from": "pixabay",
+    "id": 312401,
+    "page": "https://pixabay.com/videos/candle-christmas-flame-advent-312401/",
+    "by": "",
+    "ai": true,
+    "file": "https://cdn.pixabay.com/video/2025/10/28/312401_medium.mp4",
+    "bytes": 7099653
+   },
+   "start": 0.3,
+   "seconds": 1.875,
+   "speed": 1,
+   "lines": [
+    {
+     "text": "you will",
+     "letters": "serif",
+     "size": 100,
+     "at": 0
+    },
+    {
+     "text": "shine,",
+     "letters": "italic",
+     "size": 330,
+     "at": 0.2
+    }
+   ],
+   "place": 0.26,
+   "shade": 0.4
+  },
+  {
+   "id": "p6",
+   "clip": {
+    "from": "pixabay",
+    "id": 308320,
+    "page": "https://pixabay.com/videos/ocean-beach-sunset-sea-wave-coast-308320/",
+    "by": "",
+    "ai": false,
+    "file": "https://cdn.pixabay.com/video/2025/10/06/308320_large.mp4",
+    "bytes": 11798835
+   },
+   "start": 0.5,
+   "seconds": 3.75,
+   "speed": 1,
+   "lines": [
+    {
+     "text": "and good things",
+     "letters": "italic",
+     "size": 220,
+     "at": 0.2
+    },
+    {
+     "text": "will find their way",
+     "letters": "serif",
+     "size": 150,
+     "at": 0.9
+    },
+    {
+     "text": "to you.",
+     "letters": "serif",
+     "size": 106,
+     "at": 1.7
+    }
+   ],
+   "place": 0.312,
+   "shade": 0.32
+  },
+  {
+   "id": "p7",
+   "clip": {
+    "from": "pixabay",
+    "id": 308320,
+    "page": "https://pixabay.com/videos/ocean-beach-sunset-sea-wave-coast-308320/",
+    "by": "",
+    "ai": false,
+    "file": "https://cdn.pixabay.com/video/2025/10/06/308320_large.mp4",
+    "bytes": 11798835
+   },
+   "start": 11.5,
+   "seconds": 3.75,
+   "speed": 1,
+   "lines": [
+    {
+     "text": "May this be your",
+     "letters": "serif",
+     "size": 150,
+     "at": 0.2
+    },
+    {
+     "text": "best year yet.",
+     "letters": "italic",
+     "size": 250,
+     "at": 0.8
+    }
+   ],
+   "place": 0.323,
+   "shade": 0.22
+  },
+  {
+   "id": "p8",
+   "clip": {
+    "from": "pixabay",
+    "id": 384786,
+    "page": "https://pixabay.com/videos/fireworks-celebration-night-384786/",
+    "by": "",
+    "ai": false,
+    "file": "https://cdn.pixabay.com/video/2026/10/24/384786_large.mp4",
+    "bytes": 68435080
+   },
+   "start": 9.5,
+   "seconds": 5.292,
+   "speed": 1,
+   "lines": [
+    {
+     "text": "Happy",
+     "letters": "italic",
+     "size": 270,
+     "at": 0.2
+    },
+    {
+     "text": "New Year",
+     "letters": "serif",
+     "size": 186,
+     "at": 0.6
+    },
+    {
+     "text": "to you",
+     "letters": "serif",
+     "size": 108,
+     "at": 1.5
+    },
+    {
+     "text": "and your family.",
+     "letters": "serif",
+     "size": 108,
+     "at": 1.8
+    },
+    {
+     "text": "❤️",
+     "letters": "serif",
+     "size": 90,
+     "at": 2.4
+    },
+    {
+     "text": "@life.is.beautiful_._",
+     "letters": "serif",
+     "size": 58,
+     "at": 2.8
+    }
+   ],
+   "place": 0.388,
+   "shade": 0.46
+  }
+ ]
+}

@@ -1,0 +1,83 @@
+import { fetchClip } from './clips';
+import { db } from './db';
+import { editItem } from './itemStore';
+import { ReelDraft, type DraftClip } from './reelDraft';
+
+/** Keeps reel drafts (synced, items.ts) and the clips they use (on this device only). */
+
+type Kept = ReelDraft & { deletedAt?: string | null };
+
+/** The drafts, newest first. One this version of the app cannot read is left out, not touched. */
+export async function allDrafts(): Promise<ReelDraft[]> {
+  const rows = await db.items.where('kind').equals('reel').toArray();
+  return rows
+    .filter((r) => !r.deleted_at)
+    .flatMap((r) => {
+      const read = ReelDraft.safeParse(r.data);
+      return read.success ? [read.data] : [];
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export const saveDraft = (draft: ReelDraft) => editItem<Kept>('reel', draft.id, () => ({ ...draft, deletedAt: null }));
+
+/** Takes in a draft from a link. One that is here already stays as it is: the owner may have changed it. */
+export async function takeDraft(draft: ReelDraft): Promise<'new' | 'here'> {
+  let news = false;
+  await editItem<Kept>('reel', draft.id, (prev) => {
+    news = !prev || !!prev.deletedAt;
+    return news ? { ...draft, deletedAt: null } : null;
+  });
+  return news ? 'new' : 'here';
+}
+
+export async function removeDraft(draft: ReelDraft): Promise<void> {
+  await editItem<Kept>('reel', draft.id, (prev) => (prev ? { ...prev, deletedAt: new Date().toISOString() } : null));
+  await clearClips().catch(() => undefined);
+}
+
+/* ---------- the clips ---------- */
+
+const CACHE = 'socia-reel-clips';
+export const clipKey = (clip: DraftClip) => `/reel-clip/${clip.from}/${clip.id}`;
+
+export async function keptClip(clip: DraftClip): Promise<Blob | null> {
+  const found = await (await caches.open(CACHE)).match(clipKey(clip));
+  return found ? found.blob() : null;
+}
+
+/** Keeps a clip on this device. */
+export async function keepClip(clip: DraftClip, file: Blob): Promise<void> {
+  try {
+    await (await caches.open(CACHE)).put(clipKey(clip), new Response(file, { headers: { 'content-type': file.type || 'video/mp4' } }));
+  } catch {
+    throw new Error('This phone has no room for the clip. Free some space and try again.');
+  }
+}
+
+/** Clips in the drafts that this device does not have yet: each once, though two parts may share one. */
+export async function missingClips(draft: ReelDraft): Promise<DraftClip[]> {
+  const all = new Map(draft.parts.flatMap((p) => (p.clip ? [[clipKey(p.clip), p.clip] as const] : [])));
+  const cache = await caches.open(CACHE);
+  const out: DraftClip[] = [];
+  for (const [key, clip] of all) if (!(await cache.match(key))) out.push(clip);
+  return out;
+}
+
+/** Fetches the free clips that are missing. `onBytes` tells how much has come, over all of them. */
+export async function getClips(clips: DraftClip[], onBytes: (bytes: number) => void, signal: AbortSignal): Promise<void> {
+  let before = 0;
+  for (const clip of clips) {
+    if (clip.from !== 'pixabay') continue;
+    const file = await fetchClip(clip, (n) => onBytes(before + n), signal);
+    await keepClip(clip, file);
+    before += file.size;
+  }
+}
+
+/** Lets go of clips that no draft uses any more. */
+async function clearClips(): Promise<void> {
+  const used = new Set((await allDrafts()).flatMap((d) => d.parts.flatMap((p) => (p.clip ? [clipKey(p.clip)] : []))));
+  const cache = await caches.open(CACHE);
+  for (const req of await cache.keys()) if (!used.has(new URL(req.url).pathname)) await cache.delete(req);
+}

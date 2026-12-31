@@ -1,0 +1,72 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { draftFromLink, draftLink, LINK, lengthOf, lineAt, meltInto, newPart, ReelDraft, timeline, wordsOf } from './reelDraft';
+
+const draft = ReelDraft.parse({
+  id: 'test-1',
+  title: 'A test',
+  createdAt: '2026-12-31T10:00:00.000Z',
+  parts: [
+    { ...newPart('a'), seconds: 3.125, lines: [{ text: 'Good morning ☀️', letters: 'italic', size: 200 }, { text: '2027.', letters: 'serif', size: 330 }] },
+    { ...newPart('b'), seconds: 1.875 },
+  ],
+});
+
+describe('a draft as a link', () => {
+  it('comes back the same, and never holds what a link cannot', async () => {
+    const link = await draftLink(draft, 'https://example.com');
+    expect(link).toMatch(/^https:\/\/example\.com\/#reel=[\w-]+$/);
+    expect(await draftFromLink(link)).toEqual(draft);
+  });
+  it('gives nothing for a cut, empty or other link', async () => {
+    const link = await draftLink(draft, 'https://example.com');
+    for (const bad of [link.slice(0, -20), `https://example.com/${LINK}`, 'https://example.com/#other', '', `${LINK}%%%`]) expect(await draftFromLink(bad)).toBeNull();
+  });
+  it('refuses clips and music from anywhere else, and a link that unpacks to far too much', async () => {
+    const clip = { from: 'pixabay', id: 1, page: 'https://pixabay.com/videos/x-1/', file: 'https://cdn.pixabay.com/video/x.mp4', bytes: 10 } as const;
+    const withClip = (patch: object) => ({ ...draft, parts: [{ ...draft.parts[0], clip: { ...clip, ...patch } }] }) as ReelDraft;
+    expect(await draftFromLink(await draftLink(withClip({}), ''))).not.toBeNull();
+    expect(await draftFromLink(await draftLink(withClip({ file: 'https://evil.example/x.mp4' }), ''))).toBeNull();
+    expect(await draftFromLink(await draftLink(withClip({ page: 'javascript:alert(1)' }), ''))).toBeNull();
+    expect(await draftFromLink(await draftLink({ ...draft, sound: { file: 'https://evil.example/x.m4a', name: 'x' } }, ''))).toBeNull();
+    const huge = new Blob([new Uint8Array(3_000_000).fill(32)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const packed = Buffer.from(await new Response(huge).arrayBuffer()).toString('base64url');
+    expect(await draftFromLink(LINK + packed)).toBeNull();
+  });
+});
+
+describe('timing', () => {
+  it('adds the parts up to whole pictures with none lost', () => {
+    const t = timeline([{ seconds: 3.125 }, { seconds: 3.125 }, { seconds: 1.875 }]);
+    expect(t).toEqual([{ from: 0, to: 94 }, { from: 94, to: 188 }, { from: 188, to: 244 }]);
+    expect(lengthOf(draft)).toBe(5);
+  });
+  it('keeps a change between parts short on short parts, and has none before the first', () => {
+    expect(meltInto({ ...draft, melt: 0.4 }, 0)).toBe(0);
+    expect(meltInto({ ...draft, melt: 0.4 }, 1)).toBe(0.4);
+    expect(meltInto({ ...draft, melt: 1 }, 1)).toBeCloseTo(0.625);
+  });
+  it('shows the cover from the first picture, brings later lines in, and clears them before the next part', () => {
+    const part = { seconds: 3, first: true, last: false };
+    expect(lineAt({ at: 0 }, 0, part)).toEqual({ alpha: 1, below: 0 });
+    expect(lineAt({ at: 0 }, 0, { ...part, first: false }).alpha).toBe(0);
+    expect(lineAt({ at: 1 }, 0.9, part).alpha).toBe(0);
+    expect(lineAt({ at: 1 }, 1.6, part)).toEqual({ alpha: 1, below: 0 });
+    expect(lineAt({ at: 1 }, 2.99, part).alpha).toBeLessThan(0.02);
+    expect(lineAt({ at: 1 }, 3, { ...part, last: true }).alpha).toBe(1);
+  });
+  it('still shows a line that was set to come in after its part now ends', () => {
+    expect(lineAt({ at: 9 }, 2.55, { seconds: 3, first: false, last: false }).alpha).toBeGreaterThan(0.9);
+  });
+  it('gives the words in reading order', () => {
+    expect(wordsOf(draft)).toBe('Good morning ☀️\n2027.\n\nYour words');
+  });
+});
+
+describe('the drafts in docs/drafts', () => {
+  it.each(readdirSync('docs/drafts').filter((f) => f.endsWith('.json')))('%s can be opened, and its music is there', (name) => {
+    const d = ReelDraft.parse(JSON.parse(readFileSync(`docs/drafts/${name}`, 'utf8')));
+    expect(new Set(d.parts.map((p) => p.id)).size).toBe(d.parts.length);
+    if (d.sound) expect(readFileSync(`public${d.sound.file}`).length).toBeGreaterThan(1000);
+  });
+});

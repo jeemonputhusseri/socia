@@ -1,0 +1,199 @@
+import { INKS, lum, needOf, type Ink, type Need } from './ink';
+import type { Mp4Sound } from './mp4';
+import { readClip, type ClipReader } from './clipReader';
+import { keptClip } from './draftStore';
+import { drawVeil, fillWith, loadReelFonts, pack, REEL, type MadeReel } from './reelVideo';
+import { FPS, LETTERS, lineAt, meltInto, SAFE, timeline, type DraftLine, type DraftPart, type ReelDraft } from './reelDraft';
+
+/** Draws a reel draft (reelDraft.ts) and makes the video from it, on the phone. */
+
+const { width: W, height: H } = REEL;
+/** The widest a line may be. A longer one gets smaller letters. */
+const WIDEST = 920;
+
+interface Laid {
+  line: DraftLine;
+  font: string;
+  y: number;
+}
+export interface Layout {
+  lines: Laid[];
+  top: number;
+  bottom: number;
+}
+
+/** Sets a part's lines under each other around its middle. The room between them follows the size of the letters. */
+export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lines' | 'place'>): Layout {
+  const rows = part.lines
+    .filter((l) => l.text.trim())
+    .map((line) => {
+      const font = (px: number) => LETTERS[line.letters].font.replace('{}', px.toFixed(1));
+      ctx.font = font(line.size);
+      const size = line.size * Math.min(1, WIDEST / Math.max(1, ctx.measureText(line.text.trim()).width));
+      return { line, font: font(size), size };
+    });
+  let y = 0;
+  const lines = rows.map((r, i) => {
+    y += i ? r.size * 0.72 + rows[i - 1].size * 0.26 + 30 : r.size * 0.72;
+    return { line: r.line, font: r.font, y };
+  });
+  const tall = rows.length ? y + rows[rows.length - 1].size * 0.26 : 0;
+  const top = part.place * H - tall / 2;
+  return { lines: lines.map((l) => ({ ...l, y: Math.round(l.y + top) })), top, bottom: top + tall };
+}
+
+/** Pure: words that sit where Instagram puts its own buttons and text. */
+export const outside = (l: Layout) => l.lines.length > 0 && (l.top < SAFE.top * H - 8 || l.bottom > SAFE.bottom * H + 8);
+
+/** `t` is the seconds into the part, or 'all' to see every line in its place. */
+export function drawWords(ctx: CanvasRenderingContext2D, layout: Layout, ink: Ink, t: number | 'all', part: { seconds: number; first: boolean; last: boolean }) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = INKS[ink].fill;
+  for (const { line, font, y } of layout.lines) {
+    const { alpha, below } = t === 'all' ? { alpha: 1, below: 0 } : lineAt(line, t, part);
+    if (alpha <= 0) continue;
+    ctx.globalAlpha = alpha;
+    ctx.font = font;
+    ctx.fillText(line.text.trim(), W / 2, y + below);
+  }
+  ctx.restore();
+}
+
+/** The clip's picture and its even shade; no words yet. */
+export function drawPicture(ctx: CanvasRenderingContext2D, picture: CanvasImageSource, pw: number, ph: number, shade: number, layout: Layout, ink: Ink) {
+  fillWith(ctx, picture, pw, ph, W, H);
+  if (layout.lines.length) drawVeil(ctx, { amount: shade, end: Math.max(0, Math.min(layout.bottom, H - 420)), ink });
+}
+
+/** What is behind the words, from a picture without them (ink.ts says how much shade that needs). */
+export function needBehind(canvas: HTMLCanvasElement, layout: Layout): Need {
+  const small = Object.assign(document.createElement('canvas'), { width: 108, height: 192 });
+  const c = small.getContext('2d', { alpha: false, willReadFrequently: true })!;
+  c.drawImage(canvas, 0, 0, 108, 192);
+  const from = Math.max(0, Math.floor(layout.top / 10));
+  const rows = Math.max(1, Math.min(192 - from, Math.ceil((layout.bottom - layout.top) / 10)));
+  return needOf(c.getImageData(8, from, 92, rows).data, c.getImageData(0, 0, 108, 192).data);
+}
+
+/** Pure: how much shade makes words this easy to read, for the slider. */
+export function shadeFor(need: Need, ink: Ink): number {
+  const { light, rgb, veil } = INKS[ink];
+  const own = lum(rgb[0], rgb[1], rgb[2]) + 0.05;
+  const back = light ? need.high : need.low;
+  for (let shade = 0; shade < 0.8; shade += 0.02) {
+    const mixed = veil.map((v) => back * 255 * (1 - shade) + v * shade);
+    const behind = lum(mixed[0], mixed[1], mixed[2]) + 0.05;
+    if ((light ? own / behind : behind / own) >= (light ? 3 : 4.5)) return Math.round(shade * 100) / 100;
+  }
+  return 0.8;
+}
+
+/** The draft's music, cut to the reel's length and faded out at the end. Null when this browser cannot write sound. */
+export async function soundFor(file: string, seconds: number): Promise<Mp4Sound | null> {
+  const rate = 48_000;
+  const channels = 2;
+  const settings: AudioEncoderConfig = { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: channels, bitrate: 192_000 };
+  if (typeof AudioEncoder === 'undefined' || !(await AudioEncoder.isConfigSupported(settings).catch(() => null))?.supported) return null;
+  const res = await fetch(file);
+  if (!res.ok) throw new Error('The music did not come through. Try again, or turn it off.');
+  const room = new OfflineAudioContext(channels, Math.ceil(seconds * rate), rate);
+  const source = room.createBufferSource();
+  source.buffer = await room.decodeAudioData(await res.arrayBuffer());
+  const gain = room.createGain();
+  source.connect(gain).connect(room.destination);
+  // Music as long as the reel has its own ending. Cut short, it needs one.
+  if (source.buffer.duration > seconds + 0.2) {
+    gain.gain.setValueAtTime(1, Math.max(0, seconds - 1.5));
+    gain.gain.linearRampToValueAtTime(0, seconds);
+  }
+  source.start();
+  const played = await room.startRendering();
+
+  const frames: Uint8Array[] = [];
+  let config: Uint8Array | undefined;
+  let failed: Error | undefined;
+  const encoder = new AudioEncoder({
+    output: (chunk, meta) => {
+      const d = meta?.decoderConfig?.description;
+      if (d && !config) config = (ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array(d as ArrayBuffer)).slice();
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      frames.push(data);
+    },
+    error: (e) => (failed ??= e),
+  });
+  try {
+    encoder.configure(settings);
+    for (let at = 0; at < played.length; at += rate) {
+      const n = Math.min(rate, played.length - at);
+      const data = new Float32Array(n * channels);
+      for (let c = 0; c < channels; c++) data.set(played.getChannelData(c).subarray(at, at + n), c * n);
+      const sound = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: n, numberOfChannels: channels, timestamp: Math.round((at / rate) * 1e6), data });
+      encoder.encode(sound);
+      sound.close();
+    }
+    await encoder.flush();
+    if (failed) throw failed;
+    return config && frames.length ? { rate, channels, config, frames } : null;
+  } finally {
+    if (encoder.state !== 'closed') encoder.close();
+  }
+}
+
+export interface MadeDraft extends MadeReel {
+  /** False when music was wanted and this browser could not put it in. */
+  sound: boolean;
+}
+
+/** Makes the whole reel. `bare` leaves the words and their shade off, to finish it in Edits. */
+export async function makeDraft(draft: ReelDraft, canvas: HTMLCanvasElement, host: HTMLElement | null, bare: boolean, onStep: (part: number) => void, signal: AbortSignal): Promise<MadeDraft> {
+  await loadReelFonts();
+  const { parts, ink } = draft;
+  const times = timeline(parts);
+  const count = times[times.length - 1].to;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  const layouts = parts.map((p) => layOut(ctx, bare ? { ...p, lines: [] } : p));
+  const sound = draft.sound && draft.soundOn ? await soundFor(draft.sound.file, count / FPS) : null;
+  // Only the clip on screen and the one that melts into it are open: a phone cannot hold many.
+  const open = new Map<number, ClipReader>();
+  const close = (keep: (n: number) => boolean) => {
+    for (const [n, r] of open) {
+      if (keep(n)) continue;
+      r.close();
+      open.delete(n);
+    }
+  };
+  const show = async (n: number, i: number) => {
+    const part = parts[n];
+    let reader = open.get(n);
+    if (!reader) {
+      const file = part.clip && (await keptClip(part.clip));
+      if (!file) throw new Error(`Part ${n + 1} has no clip on this phone yet.`);
+      open.set(n, (reader = await readClip(file, part.start, host)));
+    }
+    const { picture, width, height } = await reader.at(part.start + ((i - times[n].from) / FPS) * part.speed);
+    drawPicture(ctx, picture, width, height, part.shade, layouts[n], ink);
+  };
+  try {
+    const made = await pack(canvas, { fps: FPS, count, cuts: times.map((t) => t.from), sound: sound ?? undefined, onStep, signal }, async (i) => {
+      const n = times.findLastIndex((t) => t.from <= i);
+      const melt = Math.round(meltInto(draft, n) * FPS);
+      const into = i - times[n].from;
+      ctx.globalAlpha = 1;
+      if (into < melt) {
+        await show(n - 1, i);
+        ctx.globalAlpha = (into + 1) / (melt + 1);
+      } else close((k) => k === n);
+      try {
+        await show(n, i);
+      } finally {
+        ctx.globalAlpha = 1;
+      }
+      drawWords(ctx, layouts[n], ink, into / FPS, { seconds: parts[n].seconds, first: n === 0, last: n === parts.length - 1 });
+    });
+    return { ...made, sound: !!sound || !draft.sound || !draft.soundOn };
+  } finally {
+    close(() => false);
+  }
+}

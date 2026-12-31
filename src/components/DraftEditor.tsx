@@ -1,0 +1,573 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Clapperboard, Play, Plus, Search, Square, Undo2, X } from 'lucide-react';
+import { Button, Card, CardHeader } from '../ui';
+import { newId } from '../db';
+import { todayIST } from '../dates';
+import { INKS, veilFor, type Ink } from '../ink';
+import { megabytes } from '../clips';
+import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
+import { openVideo } from '../clipReader';
+import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor } from '../draftVideo';
+import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MOST_PARTS, newPart, PART, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftPart, type Letters, type ReelDraft } from '../reelDraft';
+import { canMakeReels, goTo, loadReelFonts, REEL } from '../reelVideo';
+import { toast } from '../toast';
+import { FindClips } from './FindClips';
+import { ReadyReel } from './ReadyReel';
+
+interface Made {
+  key: string;
+  url: string;
+  file: File;
+  facts: string;
+  bare: boolean;
+}
+
+function Slider({ label, value, shown, min, max, step, disabled, onChange }: { label: string; value: number; shown: string; min: number; max: number; step: number; disabled?: boolean; onChange: (v: number) => void }) {
+  return (
+    <label className="grid grid-cols-[96px_1fr_44px] items-center gap-2 min-h-11 text-[13px]">
+      <span>{label}</span>
+      <input type="range" aria-valuetext={shown} min={min} max={max} step={step} value={Math.min(max, Math.max(min, value))} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} className="w-full min-w-0 accent-accent" />
+      <span className="text-right text-xs text-muted tabular-nums">{shown}</span>
+    </label>
+  );
+}
+
+/** Two or three choices next to each other, one of them on. */
+function Choice<T extends string | number | boolean>({ label, value, options, disabled, onPick }: { label: string; value: T; options: readonly (readonly [T, string])[]; disabled?: boolean; onPick: (v: T) => void }) {
+  return (
+    <div className="grid grid-cols-[96px_1fr] items-center gap-2 min-h-11 text-[13px]">
+      <span>{label}</span>
+      <div role="group" aria-label={label} className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-line bg-ground p-1">
+        {options.map(([v, name]) => (
+          <button key={name} type="button" aria-pressed={value === v} disabled={disabled} onClick={() => onPick(v)} className={`min-h-9 rounded-lg border-0 bg-transparent px-1 text-[13px] ${value === v ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const seconds = (n: number) => `${n.toFixed(1)}s`;
+
+/** Opens a draft by its name, and shows the editor once it is read. */
+export default function DraftEditor({ id, onClose }: { id: string; onClose: () => void }) {
+  const [draft, setDraft] = useState<ReelDraft | null | undefined>();
+  useEffect(() => {
+    void allDrafts().then((all) => setDraft(all.find((d) => d.id === id) ?? null));
+  }, [id]);
+  if (draft === undefined) return <p className="m-0 text-sm text-muted">Opening the draft…</p>;
+  if (draft === null)
+    return (
+      <Card>
+        <p className="m-0 text-sm">This draft is not here any more.</p>
+        <Button onClick={onClose}>Back to Plan</Button>
+      </Card>
+    );
+  return <Editor first={draft} onClose={onClose} />;
+}
+
+/**
+ * Changes a reel draft on the phone, one part at a time: its clip, words, letters, place and timing. Then the
+ * phone makes the video. Every change is saved and synced; nothing else is uploaded.
+ */
+function Editor({ first, onClose }: { first: ReelDraft; onClose: () => void }) {
+  const [draft, setDraft] = useState(first);
+  const [past, setPast] = useState<ReelDraft[]>([]);
+  const [at, setAt] = useState(0);
+  const [missing, setMissing] = useState<DraftClip[] | null>(null); // null until looked at
+  const [got, setGot] = useState<number | null>(null); // bytes fetched; null when not fetching
+  const [clip, setClip] = useState<HTMLVideoElement | null>(null);
+  const [hint, setHint] = useState<{ outside: boolean; shade: number | null }>({ outside: false, shade: null });
+  const [playing, setPlaying] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [bare, setBare] = useState(false);
+  const [done, setDone] = useState<number | null>(null); // how much is made; null when not making
+  const [made, setMade] = useState<Made | null>(null);
+  const [message, setMessage] = useState('');
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const work = useRef<AbortController | null>(null);
+  const lastChange = useRef(0);
+  const url = useRef('');
+  const chips = useRef<HTMLDivElement>(null);
+
+  const index = Math.min(at, draft.parts.length - 1);
+  const part = draft.parts[index];
+  const busy = done !== null || got !== null;
+  const key = JSON.stringify([draft.parts, draft.ink, draft.melt, draft.soundOn && draft.sound, bare]);
+  const ready = made?.key === key ? made : null;
+  const clipName = part.clip ? `${part.clip.from}/${part.clip.id}` : '';
+  const isMissing = !!part.clip && !!missing?.some((c) => `${c.from}/${c.id}` === clipName);
+  const free = (missing ?? []).flatMap((c) => (c.from === 'pixabay' ? [c] : []));
+  const weight = free.reduce((n, c) => n + c.bytes, 0);
+
+  /* ---------- changing and saving ---------- */
+
+  function change(next: (d: ReelDraft) => ReelDraft) {
+    // A slider gives many small changes: they are one step back.
+    const now = Date.now();
+    if (now - lastChange.current > 700) setPast((p) => [...p.slice(-29), draft]);
+    lastChange.current = now;
+    setPlaying(false);
+    setDraft(next);
+  }
+  const changePart = (patch: Partial<DraftPart>) => change((d) => ({ ...d, parts: d.parts.map((p, i) => (i === index ? { ...p, ...patch } : p)) }));
+  const changeLine = (n: number, patch: Partial<DraftLine>) => changePart({ lines: part.lines.map((l, i) => (i === n ? { ...l, ...patch } : l)) });
+  function undo() {
+    const last = past[past.length - 1];
+    if (!last) return;
+    lastChange.current = 0;
+    setPlaying(false);
+    setPast((p) => p.slice(0, -1));
+    setDraft(last);
+  }
+
+  // Saved a moment after the last change, and at once when the screen is left.
+  const unsaved = useRef<ReelDraft | null>(null);
+  const saved = useRef(first);
+  useEffect(() => {
+    unsaved.current = draft === saved.current ? null : draft;
+    if (!unsaved.current) return;
+    const timer = setTimeout(save, 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the draft changes
+  }, [draft]);
+  function save() {
+    const d = unsaved.current;
+    unsaved.current = null;
+    if (!d) return;
+    saved.current = d;
+    void saveDraft(d).catch(() => setMessage('The change could not be saved on this phone.'));
+  }
+  useEffect(() => {
+    const hide = () => document.visibilityState === 'hidden' && save();
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      save();
+      work.current?.abort();
+      if (url.current) URL.revokeObjectURL(url.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
+
+  /* ---------- the clips ---------- */
+
+  const clipNames = draft.parts.map((p) => (p.clip ? `${p.clip.from}/${p.clip.id}` : '')).join(' ');
+  useEffect(() => {
+    let old = false;
+    void missingClips(draft)
+      .then((m) => !old && setMissing(m))
+      .catch(() => !old && setMessage('This browser cannot keep clips. Try Chrome.'));
+    return () => {
+      old = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clipNames stands for the clips
+  }, [clipNames]);
+
+  async function get() {
+    const stop = new AbortController();
+    work.current = stop;
+    setMessage('');
+    setGot(0);
+    try {
+      await getClips(free, setGot, stop.signal);
+    } catch (e) {
+      if (!stop.signal.aborted) setMessage(e instanceof TypeError ? 'The connection dropped. Try again.' : (e as Error).message);
+    }
+    if (stop.signal.aborted) return;
+    setMissing(await missingClips(draft));
+    setGot(null);
+  }
+
+  async function useClip(next: DraftClip, file: Blob) {
+    setMessage('');
+    try {
+      const { video, close } = await openVideo(file, host.current); // proves that the phone can show it
+      const long = video.duration;
+      close();
+      await keepClip(next, file);
+      changePart({ clip: next, start: 0, seconds: Math.max(PART.shortest, Math.min(part.seconds, Math.floor((long / part.speed) * 10) / 10)) });
+      setFinding(false);
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+
+  // Only the clip of the part you look at is open.
+  useEffect(() => {
+    let old = false;
+    let close = () => {};
+    setClip(null);
+    if (!part.clip || missing === null || isMissing) return;
+    void (async () => {
+      try {
+        const file = await keptClip(part.clip!);
+        if (!file || old) return;
+        const open = await openVideo(file, host.current);
+        if (old) return open.close();
+        close = open.close;
+        open.video.className = 'absolute inset-0 w-full h-full object-cover';
+        setClip(open.video);
+      } catch (e) {
+        if (!old) setMessage((e as Error).message);
+      }
+    })();
+    return () => {
+      old = true;
+      close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clipName stands for the clip
+  }, [part.id, clipName, isMissing, missing === null]);
+
+  /* ---------- looking at a part ---------- */
+
+  const place = { seconds: part.seconds, first: index === 0, last: index === draft.parts.length - 1 };
+
+  // The part with all of its words in their place.
+  useEffect(() => {
+    if (playing || done !== null) return;
+    let old = false;
+    void (async () => {
+      await loadReelFonts();
+      const ctx = canvas.current?.getContext('2d', { alpha: false });
+      if (old || !ctx) return;
+      if (clip) {
+        const shown = Math.min(part.seconds * 0.7, Math.max(0, ...part.lines.map((l) => l.at)) + 0.5);
+        await goTo(clip, Math.max(0, Math.min(part.start + shown * part.speed, clip.duration - 0.05))).catch(() => undefined);
+        if (old) return;
+      }
+      const layout = layOut(ctx, bare ? { ...part, lines: [] } : part);
+      const picture = (shade: number) => {
+        ctx.fillStyle = '#1c1a1d';
+        ctx.fillRect(0, 0, REEL.width, REEL.height);
+        if (clip) drawPicture(ctx, clip, clip.videoWidth, clip.videoHeight, shade, layout, draft.ink);
+      };
+      picture(0);
+      const need = needBehind(canvas.current!, layout);
+      picture(part.shade);
+      const enough = !clip || !layout.lines.length || veilFor(needBehind(canvas.current!, layout), draft.ink) < 0.04;
+      drawWords(ctx, layout, draft.ink, 'all', place);
+      setHint({ outside: outside(layout), shade: enough ? null : shadeFor(need, draft.ink) });
+    })();
+    return () => {
+      old = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `place` follows from these
+  }, [part, index, draft.parts.length, draft.ink, clip, bare, playing, done === null]);
+
+  // The part as it will move.
+  useEffect(() => {
+    if (!playing || !clip) return;
+    const ctx = canvas.current!.getContext('2d', { alpha: false })!;
+    const layout = layOut(ctx, bare ? { ...part, lines: [] } : part);
+    let frame = 0;
+    let old = false;
+    let began = 0;
+    const tick = (now: number) => {
+      const t = (now - began) / 1000;
+      if (t >= part.seconds) return setPlaying(false);
+      drawPicture(ctx, clip, clip.videoWidth, clip.videoHeight, part.shade, layout, draft.ink);
+      drawWords(ctx, layout, draft.ink, t, place);
+      frame = requestAnimationFrame(tick);
+    };
+    void (async () => {
+      await goTo(clip, Math.min(part.start, clip.duration - 0.05)).catch(() => undefined);
+      if (old) return;
+      clip.playbackRate = part.speed;
+      await clip.play().catch(() => undefined);
+      if (old) return;
+      began = performance.now();
+      frame = requestAnimationFrame(tick);
+    })();
+    return () => {
+      old = true;
+      cancelAnimationFrame(frame);
+      clip.pause();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- any change stops it first
+  }, [playing, clip]);
+
+  function go(to: number) {
+    setPlaying(false);
+    setFinding(false);
+    setMessage('');
+    setAt(to);
+    chips.current?.children[to]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }
+
+  /* ---------- the parts ---------- */
+
+  function move(by: -1 | 1) {
+    change((d) => {
+      const parts = [...d.parts];
+      [parts[index], parts[index + by]] = [parts[index + by], parts[index]];
+      return { ...d, parts };
+    });
+    go(index + by);
+  }
+  function add() {
+    change((d) => ({ ...d, parts: [...d.parts.slice(0, index + 1), newPart(newId()), ...d.parts.slice(index + 1)] }));
+    go(index + 1);
+  }
+  function drop() {
+    change((d) => ({ ...d, parts: d.parts.filter((_, i) => i !== index) }));
+    go(Math.max(0, index - 1));
+  }
+
+  /* ---------- the video ---------- */
+
+  async function make() {
+    if (busy || !canvas.current) return;
+    const stop = new AbortController();
+    work.current = stop;
+    setPlaying(false);
+    setMessage('');
+    setDone(0);
+    const lock = await navigator.wakeLock?.request('screen').catch(() => undefined);
+    try {
+      if (!(await canMakeReels())) throw new Error('This browser cannot make videos. Try Chrome.');
+      const reel = await makeDraft(draft, canvas.current, host.current, bare, (p) => setDone(Math.floor(p * 100) / 100), stop.signal);
+      if (stop.signal.aborted) return;
+      if (url.current) URL.revokeObjectURL(url.current);
+      const file = new File([reel.blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
+      url.current = URL.createObjectURL(file);
+      const music = !reel.sound ? 'This browser could not put the music in: add it in Instagram.' : draft.sound && draft.soundOn ? 'The music is in it.' : 'It has no sound: add the audio in Instagram.';
+      setMade({ key, url: url.current, file, bare, facts: `${(reel.pictures / reel.fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB. ${music}` });
+    } catch (e) {
+      if (!stop.signal.aborted) setMessage((e as Error).message || 'It did not work. Please try again.');
+    } finally {
+      void lock?.release();
+      if (!stop.signal.aborted) setDone(null);
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(await draftLink(draft, window.location.origin));
+      toast('Copied. Paste it to Claude, or open it on another phone.');
+    } catch {
+      setMessage('Copying did not work here.');
+    }
+  }
+
+  const spare = clip ? clip.duration - part.seconds * part.speed : 0;
+  const heading = (text: string, right?: ReactNode) => (
+    <div className="flex items-center justify-between gap-2 min-h-8 text-[13px] font-semibold">
+      {text}
+      {right}
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="quiet" className="px-0" onClick={onClose}>
+          ← Back to Plan
+        </Button>
+        <Button variant="quiet" className="px-2" disabled={busy || !past.length} onClick={undo}>
+          <Undo2 size={16} aria-hidden="true" />
+          Undo
+        </Button>
+      </div>
+      <h2 className="m-0 font-display text-lg">{draft.title}</h2>
+
+      {free.length > 0 && (
+        <Card tone="hero">
+          <p className="m-0 text-sm">
+            {free.length === 1 ? 'One clip is' : `${free.length} clips are`} not on this phone yet. They come straight from Pixabay, once. Wi-Fi is best.
+          </p>
+          <Button variant="primary" disabled={busy} onClick={() => void get()}>
+            {got === null ? `Get the clips · ${megabytes(weight)}` : `Getting them… ${Math.min(99, Math.round((got / weight) * 100))}%`}
+          </Button>
+        </Card>
+      )}
+
+      <Card>
+        <div className="relative mx-auto w-full max-w-[260px] aspect-[9/16] overflow-hidden rounded-xl bg-black">
+          <div ref={host} aria-hidden="true" className="absolute inset-0" />
+          <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label={`Part ${index + 1}: ${part.lines.map((l) => l.text).join(' ')}`} className="absolute inset-0 w-full h-full" />
+          {!clip && !busy && <p className="absolute inset-x-3 bottom-4 m-0 text-center text-xs text-white/80">{!part.clip ? 'No clip yet' : isMissing ? 'The clip is not on this phone yet' : 'Opening…'}</p>}
+        </div>
+
+        <div ref={chips} role="group" aria-label="Parts of the reel" className="flex gap-2 overflow-x-auto pb-1">
+          {draft.parts.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={i === index}
+              disabled={busy}
+              onClick={() => go(i)}
+              className={`shrink-0 max-w-32 min-h-11 rounded-xl border px-3 text-left text-[13px] bg-transparent ${i === index ? 'border-accent outline-1 outline-accent text-ink font-semibold' : 'border-line text-muted'}`}
+            >
+              <span className="block truncate">
+                {i + 1}. {p.lines.map((l) => l.text.trim()).find(Boolean) ?? 'No words'}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          <Button className="px-0" disabled={busy || !clip} aria-label={playing ? 'Stop' : 'Play this part'} onClick={() => setPlaying((p) => !p)}>
+            {playing ? <Square size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+          </Button>
+          <Button variant="quiet" className="px-0" disabled={busy || index === 0} aria-label="Move this part earlier" onClick={() => move(-1)}>
+            <ArrowLeft size={16} aria-hidden="true" />
+          </Button>
+          <Button variant="quiet" className="px-0" disabled={busy || index === draft.parts.length - 1} aria-label="Move this part later" onClick={() => move(1)}>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Button>
+          <Button variant="quiet" className="px-0" disabled={busy || draft.parts.length >= MOST_PARTS} aria-label="Add a part after this one" onClick={add}>
+            <Plus size={16} aria-hidden="true" />
+          </Button>
+          <Button variant="quiet" className="px-0" disabled={busy || draft.parts.length === 1} aria-label="Remove this part" onClick={drop}>
+            <X size={16} aria-hidden="true" />
+          </Button>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title={`Words of part ${index + 1}`} />
+        {part.lines.map((l, n) => (
+          <div key={n} className="flex flex-col rounded-xl border border-line px-3 py-2">
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                value={l.text}
+                maxLength={200}
+                disabled={busy}
+                aria-label={`Line ${n + 1}`}
+                onChange={(e) => changeLine(n, { text: e.target.value })}
+                className="flex-1 min-w-0 min-h-11 rounded-lg border border-line-strong bg-ground px-3 text-base text-ink"
+              />
+              <Button variant="quiet" className="px-2" disabled={busy} aria-label={`Remove line ${n + 1}`} onClick={() => changePart({ lines: part.lines.filter((_, i) => i !== n) })}>
+                <X size={16} aria-hidden="true" />
+              </Button>
+            </div>
+            <label className="grid grid-cols-[96px_1fr] items-center gap-2 min-h-11 pt-1 text-[13px]">
+              Letters
+              <select value={l.letters} disabled={busy} onChange={(e) => changeLine(n, { letters: e.target.value as Letters })} className="min-h-9 min-w-0 rounded-lg border border-line-strong bg-ground px-2 text-[13px] text-ink">
+                {LETTER_KEYS.map((k) => (
+                  <option key={k} value={k}>
+                    {LETTERS[k].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Slider label="Size" value={l.size} shown={String(Math.round(l.size))} min={SIZE.least} max={SIZE.most} step={2} disabled={busy} onChange={(size) => changeLine(n, { size })} />
+            <Slider label="Comes in at" value={l.at} shown={seconds(l.at)} min={0} max={Math.max(0.1, part.seconds - 0.6)} step={0.1} disabled={busy} onChange={(v) => changeLine(n, { at: v })} />
+          </div>
+        ))}
+        <Button disabled={busy || part.lines.length >= 8} onClick={() => changePart({ lines: [...part.lines, { text: '', letters: 'serif', size: 110, at: 0 }] })}>
+          <Plus size={16} aria-hidden="true" />
+          Add a line
+        </Button>
+        {part.lines.length > 0 && (
+          <div>
+            <Slider label="Up or down" value={part.place} shown={`${Math.round(part.place * 100)}%`} min={0.1} max={0.9} step={0.01} disabled={busy} onChange={(v) => changePart({ place: v })} />
+            <Slider label="Darken clip" value={part.shade} shown={`${Math.round(part.shade * 100)}%`} min={0} max={0.8} step={0.02} disabled={busy} onChange={(shade) => changePart({ shade })} />
+          </div>
+        )}
+        {hint.outside && <p className="m-0 text-xs text-warn">Instagram's own buttons may cover these words. Move them towards the upper middle, or make them smaller.</p>}
+        {hint.shade !== null && (
+          <div className="flex items-center justify-between gap-2 text-xs text-warn">
+            <span>The words may be hard to read on this clip.</span>
+            <Button className="shrink-0 px-3 text-xs" disabled={busy} onClick={() => changePart({ shade: hint.shade! })}>
+              {INKS[draft.ink].light ? 'Darken it' : 'Lighten it'}
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <CardHeader title={`Clip of part ${index + 1}`} />
+        <div>
+          <Slider label="On screen" value={part.seconds} shown={seconds(part.seconds)} min={PART.shortest} max={Math.min(PART.longest, 10)} step={0.1} disabled={busy} onChange={(v) => changePart({ seconds: v })} />
+          {spare > 0.1 && <Slider label="Starts at" value={part.start} shown={seconds(part.start)} min={0} max={spare} step={0.1} disabled={busy} onChange={(start) => changePart({ start })} />}
+          <Choice label="Speed" value={part.speed} options={[[1, 'Normal'], [0.6, 'Slow'], [0.4, 'Slower']]} disabled={busy} onPick={(speed) => changePart({ speed })} />
+        </div>
+        {clip && part.start + part.seconds * part.speed > clip.duration + 0.1 && <p className="m-0 text-xs text-warn">The clip ends before this part does, so its last picture stands still.</p>}
+        {part.clip?.from === 'phone' && isMissing && <p className="m-0 text-xs text-warn">This clip is on your other phone. Pick it again here, or use another one.</p>}
+        {part.clip?.from === 'pixabay' && (
+          <p className="m-0 text-xs text-muted">
+            <a href={part.clip.page} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-6 text-accent">
+              From Pixabay{part.clip.by && `, by ${part.clip.by}`}
+            </a>
+            {part.clip.ai && '. Made with AI, so turn on Instagram’s AI label.'}
+          </p>
+        )}
+        {finding ? (
+          <FindClips
+            terms={[]}
+            room={1}
+            onAdd={async ([one]) => {
+              if (one) await useClip({ from: 'pixabay', id: one.from.id, page: one.from.page, by: one.from.by, ai: one.from.ai, file: one.from.file, bytes: one.from.bytes }, one.file);
+            }}
+          />
+        ) : (
+          <Button disabled={busy} onClick={() => setFinding(true)}>
+            <Search size={16} aria-hidden="true" />
+            Find another free clip
+          </Button>
+        )}
+        <label className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
+          <Clapperboard size={16} aria-hidden="true" />
+          Use one from this phone
+          <input
+            type="file"
+            accept="video/*"
+            disabled={busy}
+            className="absolute opacity-0 w-px h-px"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void useClip({ from: 'phone', id: newId(), name: file.name.slice(0, 200) }, file);
+            }}
+          />
+        </label>
+      </Card>
+
+      <Card>
+        <CardHeader title="The whole reel" />
+        {heading('Colour of the words', <span className="font-normal text-muted">{INKS[draft.ink].label}</span>)}
+        <div role="group" aria-label="Colour of the words" className="grid grid-cols-5 gap-2">
+          {(Object.keys(INKS) as Ink[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-label={INKS[k].label}
+              aria-pressed={draft.ink === k}
+              disabled={busy}
+              onClick={() => change((d) => ({ ...d, ink: k }))}
+              className={`min-h-10 rounded-lg border border-line-strong ${draft.ink === k ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
+              style={{ background: INKS[k].fill }}
+            />
+          ))}
+        </div>
+        <div>
+          <Choice label="Clips change" value={draft.melt > 0} options={[[true, 'Softly'], [false, 'At once']]} disabled={busy} onPick={(soft) => change((d) => ({ ...d, melt: soft ? 0.4 : 0 }))} />
+          {draft.sound && <Choice label="Music" value={draft.soundOn} options={[[true, draft.sound.name], [false, 'None']]} disabled={busy} onPick={(soundOn) => change((d) => ({ ...d, soundOn }))} />}
+          <Choice label="Words" value={bare} options={[[false, 'On the video'], [true, 'Add in Edits']]} disabled={busy} onPick={(v) => { setPlaying(false); setBare(v); }} />
+        </div>
+        {!ready && (
+          <Button variant="primary" disabled={busy || missing === null || missing.length > 0 || draft.parts.some((p) => !p.clip)} onClick={() => void make()}>
+            {done !== null ? `Making it… ${Math.round(done * 100)}%` : `${made ? 'Something changed: make it again' : 'Make the reel'} · ${seconds(lengthOf(draft))}`}
+          </Button>
+        )}
+        {done !== null && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
+        {ready && !busy && (
+          <ReadyReel url={ready.url} file={ready.file} bare={ready.bare} words={wordsOf(draft)} caption={draft.caption} onProblem={setMessage}>
+            {ready.facts}
+          </ReadyReel>
+        )}
+        <Button variant="quiet" disabled={busy} onClick={() => void copyLink()}>
+          Copy this draft for Claude
+        </Button>
+      </Card>
+
+      <p role="status" className={`sticky bottom-24 m-0 rounded-xl border border-line bg-card p-3 text-sm text-bad ${message ? '' : 'hidden'}`}>
+        {message}
+      </p>
+    </div>
+  );
+}

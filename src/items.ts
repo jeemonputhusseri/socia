@@ -1,19 +1,20 @@
 import type { Idea } from './ideas';
+import type { ReelDraft } from './reelDraft';
 import { withTodos, type Todo } from './todos';
 
 /**
- * Ideas, to-dos and skipped comments, one row each (Dexie "items", socia.items on the server), so
+ * Ideas, to-dos, skipped comments and reel drafts, one row each (Dexie "items", socia.items on the server), so
  * two devices changing different ones never overwrite each other. Until 27 Dec 2026 they were lists
  * inside Settings. That old copy is still there, no longer written, and still read for items an
  * older version of the app put in it (legacyItems). Everything here is pure; itemStore.ts saves.
  */
-export type ItemKind = 'idea' | 'todo' | 'skip';
+export type ItemKind = 'idea' | 'todo' | 'skip' | 'reel';
 
 export interface Item {
-  /** "idea:<id>", "todo:<id>" or "skip:<comment id>". */
+  /** "idea:<id>", "todo:<id>", "skip:<comment id>" or "reel:<id>". */
   id: string;
   kind: ItemKind;
-  data: Idea | Todo | { id: string };
+  data: Idea | Todo | ReelDraft | { id: string };
   updated_at: string;
   deleted_at: string | null;
   /** 1 until the server has this version. */

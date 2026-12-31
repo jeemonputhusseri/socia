@@ -1,0 +1,173 @@
+import { z } from 'zod';
+import { INKS, type Ink } from './ink';
+
+/**
+ * A reel as a draft that can still be changed: Claude writes one on the laptop, the owner opens it on the
+ * phone, and the phone makes the video (draftVideo.ts). It is small, because it only names its clips: each
+ * device fetches them itself. It syncs like an idea does (items.ts, kind "reel"). Everything here is pure.
+ */
+
+/** The letters to choose from. All are open fonts from Google Fonts (SIL Open Font License). */
+export const LETTERS = {
+  serif: { label: 'Merriweather', font: '400 {}px Merriweather, Georgia, serif' },
+  italic: { label: 'Instrument Serif', font: 'italic 400 {}px "Instrument Serif", Georgia, serif' },
+  bold: { label: 'Merriweather Bold', font: '700 {}px Merriweather, Georgia, serif' },
+  modern: { label: 'Poppins', font: '600 {}px Poppins, Arial, sans-serif' },
+  soft: { label: 'Quicksand', font: '700 {}px Quicksand, "Trebuchet MS", sans-serif' },
+  script: { label: 'Dancing Script', font: '700 {}px "Dancing Script", cursive' },
+} as const;
+export type Letters = keyof typeof LETTERS;
+export const LETTER_KEYS = Object.keys(LETTERS) as [Letters, ...Letters[]];
+
+const num = (from: number, to: number) => z.number().min(from).max(to);
+/** Kept short: it is a name in lists and links, never a path. */
+const Id = z.string().regex(/^[\w-]{1,80}$/);
+
+export const DraftClip = z.discriminatedUnion('from', [
+  z.object({
+    from: z.literal('pixabay'),
+    id: z.number().int(),
+    /** The clip's own page, and who made it. */
+    page: z.string().max(300).startsWith('https://pixabay.com/'),
+    by: z.string().max(100).default(''),
+    ai: z.boolean().default(false),
+    file: z.string().max(300).startsWith('https://cdn.pixabay.com/'),
+    bytes: z.number().int().positive(),
+  }),
+  /** From the owner's own phone. Only that phone has it. */
+  z.object({ from: z.literal('phone'), id: Id, name: z.string().max(200).default('') }),
+]);
+export type DraftClip = z.infer<typeof DraftClip>;
+
+export const SIZE = { least: 36, most: 340 };
+export const DraftLine = z.object({
+  text: z.string().max(200),
+  letters: z.enum(LETTER_KEYS),
+  size: num(SIZE.least, SIZE.most),
+  /** Seconds into its part when it comes in. */
+  at: num(0, 60).default(0),
+});
+export type DraftLine = z.infer<typeof DraftLine>;
+
+export const PART = { shortest: 0.8, longest: 15 };
+export const DraftPart = z.object({
+  id: Id,
+  clip: DraftClip.nullable(),
+  /** Where in the clip it starts, and how long the part is on screen. */
+  start: num(0, 3600).default(0),
+  seconds: num(PART.shortest, PART.longest),
+  /** 0.5 is half speed. */
+  speed: num(0.25, 2).default(1),
+  lines: z.array(DraftLine).max(8),
+  /** The middle of the words, as a part of the height. */
+  place: num(0.1, 0.9).default(0.36),
+  /** How much the picture is toned down behind the words. */
+  shade: num(0, 0.8).default(0),
+});
+export type DraftPart = z.infer<typeof DraftPart>;
+
+export const MOST_PARTS = 12;
+export const ReelDraft = z.object({
+  id: Id,
+  title: z.string().min(1).max(100),
+  parts: z.array(DraftPart).min(1).max(MOST_PARTS),
+  ink: z.enum(Object.keys(INKS) as [Ink, ...Ink[]]).default('plain-light'),
+  /** Seconds in which one part melts into the next; 0 for a plain cut. */
+  melt: num(0, 1).default(0.4),
+  sound: z.object({ file: z.string().regex(/^\/sounds\/[\w-]+\.m4a$/), name: z.string().max(100) }).nullable().default(null),
+  soundOn: z.boolean().default(true),
+  caption: z.string().max(5000).default(''),
+  createdAt: z.string().max(40),
+});
+export type ReelDraft = z.infer<typeof ReelDraft>;
+
+export const FPS = 30;
+
+/** When each part starts and ends, counted in pictures, so the parts add up exactly. */
+export function timeline(parts: Pick<DraftPart, 'seconds'>[], fps = FPS): { from: number; to: number }[] {
+  let at = 0;
+  return parts.map((p) => {
+    const from = Math.round(at * fps);
+    at += p.seconds;
+    return { from, to: Math.round(at * fps) };
+  });
+}
+export const lengthOf = (d: Pick<ReelDraft, 'parts'>) => d.parts.reduce((n, p) => n + p.seconds, 0);
+
+/** How long the change into part `i` takes. Never more than a third of either part, or a short one is all change. */
+export const meltInto = (d: Pick<ReelDraft, 'parts' | 'melt'>, i: number) => (i > 0 ? Math.min(d.melt, d.parts[i - 1].seconds / 3, d.parts[i].seconds / 3) : 0);
+
+const clamp = (x: number) => Math.max(0, Math.min(1, x));
+const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+
+/**
+ * How much of a line shows `t` seconds into its part, and how far below its place it still is. A line set to
+ * come in at once is there from the very first picture of the reel, which is the cover. Words leave before
+ * the next part comes in, so two sets never lie over each other. The last ones stay.
+ */
+export function lineAt(line: Pick<DraftLine, 'at'>, t: number, part: { seconds: number; first: boolean; last: boolean }): { alpha: number; below: number } {
+  const slow = Math.min(0.5, part.seconds / 5);
+  const at = Math.min(line.at, Math.max(0, part.seconds - 2 * slow)); // a part made shorter still shows all its lines
+  const come = part.first && at <= 0 ? 1 : 1 - (1 - clamp((t - at) / slow)) ** 3;
+  const leave = part.last ? 1 : 1 - smooth((t - (part.seconds - slow * 0.7)) / (slow * 0.6));
+  return { alpha: come * leave, below: (1 - come) * 24 };
+}
+
+/** What Instagram puts over a reel: its first 14% and its last 35%. */
+export const SAFE = { top: 0.14, bottom: 0.65 };
+
+export const newPart = (id: string): DraftPart => ({ id, clip: null, start: 0, seconds: 3, speed: 1, lines: [{ text: 'Your words', letters: 'serif', size: 120, at: 0 }], place: 0.36, shade: 0.3 });
+
+/** The words in reading order, to copy into another app. */
+export const wordsOf = (d: Pick<ReelDraft, 'parts'>) =>
+  d.parts
+    .map((p) => p.lines.map((l) => l.text.trim()).filter(Boolean).join('\n'))
+    .filter(Boolean)
+    .join('\n\n');
+
+/* ---------- a draft as a link ---------- */
+
+/** After "#", so it stays in the browser and never reaches a server. */
+export const LINK = '#reel=';
+/** Far more than any draft needs. A link that unpacks to more is not one of ours. */
+const MOST_BYTES = 200_000;
+
+async function squeeze(bytes: Uint8Array<ArrayBuffer>, through: ReadableWritablePair<Uint8Array, BufferSource>): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = new Blob([bytes]).stream().pipeThrough(through).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MOST_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('too long');
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+export async function draftLink(draft: ReelDraft, origin: string): Promise<string> {
+  const packed = await squeeze(new TextEncoder().encode(JSON.stringify(draft)), new CompressionStream('deflate-raw'));
+  return `${origin}/${LINK}${btoa(String.fromCharCode(...packed)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+}
+
+/** The draft in a link, or null when it holds none or a broken one. */
+export async function draftFromLink(link: string): Promise<ReelDraft | null> {
+  const at = link.indexOf(LINK);
+  if (at < 0) return null;
+  try {
+    const packed = Uint8Array.from(atob(link.slice(at + LINK.length).trim().replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    return ReelDraft.parse(JSON.parse(new TextDecoder().decode(await squeeze(packed, new DecompressionStream('deflate-raw')))));
+  } catch {
+    return null;
+  }
+}

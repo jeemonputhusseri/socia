@@ -5,7 +5,13 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 14:59 UTC. 16 open, 20 done, 0 discarded.
+Copied 2026-12-31 16:40 UTC. 18 open, 20 done, 0 discarded.
+
+## Going on now
+
+1. **Reel drafts from Claude that you edit on your phone** (Claude builds, build, now) `reel-drafts`
+   - You asked for this on 31 December. Claude makes a draft reel on the laptop: clips, words, letters, timing and music. You open the same draft in Socia on your phone, change what you like, and your phone makes the video. It is built and tested on the laptop, and not live yet. The New Year reel is the first draft.
+   - Waiting for: your yes to put it live, then you to try the New Year draft on your phone
 
 ## What comes next, in this order
 
@@ -49,6 +55,11 @@ Copied 2026-12-31 14:59 UTC. 16 open, 20 done, 0 discarded.
 - **Find free clips and make the reel in Socia** (Claude builds, build, soon) `find-clips`
    - Live since 31 December. Make the reel has a Find free clips button: it searches Pixabay with words that fit your quote, you tap up to 5 clips, and your phone joins them with your words on top. Finish in Edits gives you the same video without words, and the words to copy, so you can change everything in Instagram's Edits app. Only Pixabay for now, because Pexels has stopped giving out new keys. To check it: search once on your phone, make a reel, and try Finish in Edits. Then tick this.
    - Waiting for: you to try one search and one reel on your phone, then tick it
+
+## New from Claude, not placed by the owner yet
+
+- **Make the older Make the reel faster too** (Claude builds, build, soon) `faster-maker`
+   - Reel drafts read the clips in a new, quicker way: a 25 second reel took under 15 seconds on the laptop. The Make the reel on your posts still uses the old way and took over a minute for 10 seconds. It can use the new way as well.
 
 ## Done
 

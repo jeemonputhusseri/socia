@@ -10,6 +10,7 @@ import { nextAsk, nextRemakes } from '../brief';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { GoToMaker, PackageView } from '../components/PackageView';
 import { NeedsYou } from '../components/NeedsYou';
+import { ReelDrafts } from '../components/ReelDrafts';
 import { Sheet } from '../components/Sheet';
 import { Thumb } from '../components/Thumb';
 import { AsPosted } from '../components/AsPosted';
@@ -35,7 +36,7 @@ const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 
 type OnCreate = (date: string, format?: 'story') => void;
 
-export function PlanTab({ settings, posts, onCreate, onComments }: { settings: Settings; posts: Post[]; onCreate: OnCreate; onComments: () => void }) {
+export function PlanTab({ settings, posts, onCreate, onComments, onDraft }: { settings: Settings; posts: Post[]; onCreate: OnCreate; onComments: () => void; onDraft: (id: string) => void }) {
   const today = todayIST();
   const [monday, setMonday] = useState(mondayOf(today));
   const [open, setOpen] = useState<Post | null>(null);
@@ -119,6 +120,8 @@ export function PlanTab({ settings, posts, onCreate, onComments }: { settings: S
       {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} onComments={onComments} />}
 
       <NeedsYou settings={settings} posts={live} today={today} thisWeek={isThisWeek} warnings={warnings} onCreate={onCreate} />
+
+      <ReelDrafts onOpen={onDraft} />
 
       <div className="flex items-center justify-between">
         <Button variant="quiet" aria-label="Previous week" className="px-2" onClick={() => setMonday(addDays(monday, -7))}>

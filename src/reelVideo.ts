@@ -1,6 +1,6 @@
 import type { Card } from './cards';
 import { INKS, needOf, putWords, together, veilFor, type Ink, type Need } from './ink';
-import { mp4, type Mp4Picture, type Mp4Track } from './mp4';
+import { mp4, type Mp4Picture, type Mp4Sound, type Mp4Track } from './mp4';
 
 /**
  * Lays text over a clip and gives back a finished reel (BACKLOG.md, 1). It steps through the clip one
@@ -177,7 +177,7 @@ export function setQuote(text: string, width: number, measure: (s: string, size:
 export const greetingSize = (quote: number) => Math.max(64, Math.min(92, Math.round(quote * 1.05)));
 
 const FONT_SHEET =
-  'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@500&family=Merriweather:wght@700&family=Poppins:wght@600&family=Quicksand:wght@700&display=swap';
+  'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@500&family=Instrument+Serif:ital@1&family=Merriweather:wght@400;700&family=Poppins:wght@600&family=Quicksand:wght@700&display=swap';
 let fonts: Promise<void> | undefined;
 /** The page's text style (scenes.ts TEXT_STYLE), loaded only when a reel is made. Without a connection plain fonts are used. */
 export function loadReelFonts(): Promise<void> {
@@ -190,7 +190,7 @@ export function loadReelFonts(): Promise<void> {
     });
     document.head.append(link);
     await loaded;
-    await Promise.all(['700 80px Merriweather', '600 80px Poppins', '700 80px Quicksand', '700 92px "Dancing Script"', '500 30px Inter'].map((f) => document.fonts.load(f)));
+    await Promise.all(['700 80px Merriweather', '400 80px Merriweather', 'italic 400 80px "Instrument Serif"', '600 80px Poppins', '700 80px Quicksand', '700 92px "Dancing Script"', '500 30px Inter'].map((f) => document.fonts.load(f)));
   })().catch(() => {
     fonts = undefined; // tried again for the next clip
   });
@@ -263,25 +263,28 @@ export async function needsOf(shot: Shot, end: number): Promise<Need> {
   return together(words);
 }
 
-/** The clip fills the frame: its sides or top are cut if it has another shape. */
-function fillFrame(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, width: number, height: number) {
-  const { videoWidth: vw, videoHeight: vh } = video;
-  if (!vw || !vh) return;
-  const s = Math.max(width / vw, height / vh);
-  ctx.drawImage(video, (width - vw * s) / 2, (height - vh * s) / 2, vw * s, vh * s);
+/** A picture fills the frame: its sides or top are cut if it has another shape. */
+export function fillWith(ctx: CanvasRenderingContext2D, picture: CanvasImageSource, pw: number, ph: number, width: number, height: number) {
+  if (!pw || !ph) return;
+  const s = Math.max(width / pw, height / ph);
+  ctx.drawImage(picture, (width - pw * s) / 2, (height - ph * s) / 2, pw * s, ph * s);
+}
+const fillFrame = (ctx: CanvasRenderingContext2D, video: HTMLVideoElement, width: number, height: number) => fillWith(ctx, video, video.videoWidth, video.videoHeight, width, height);
+
+/** Tones the picture down from the top to `end`, then eases off, so no edge shows where it stops. */
+export function drawVeil(ctx: CanvasRenderingContext2D, { amount, end, ink }: Shade) {
+  if (amount <= 0) return;
+  const fade = end + 420;
+  const g = ctx.createLinearGradient(0, 0, 0, fade);
+  for (const [at, part] of [[end / fade, 1], [(end + 140) / fade, 0.7], [(end + 280) / fade, 0.25], [1, 0]]) g.addColorStop(at, `rgba(${INKS[ink].veil},${amount * part})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, REEL.width, fade);
 }
 
 /** The clip, the veil where it is needed, then the words. */
 export function drawReel(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, words: HTMLCanvasElement, shade: Shade) {
   fillFrame(ctx, video, REEL.width, REEL.height);
-  if (shade.amount > 0) {
-    const fade = shade.end + 420;
-    const g = ctx.createLinearGradient(0, 0, 0, fade);
-    // Eased, so no edge shows where it stops.
-    for (const [at, part] of [[shade.end / fade, 1], [(shade.end + 140) / fade, 0.7], [(shade.end + 280) / fade, 0.25], [1, 0]]) g.addColorStop(at, `rgba(${INKS[shade.ink].veil},${shade.amount * part})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, REEL.width, fade);
-  }
+  drawVeil(ctx, shade);
   ctx.drawImage(words, 0, 0);
 }
 
@@ -366,8 +369,6 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   if (!shots.length) throw new Error('Pick a clip first.');
   await loadReelFonts();
   const fps = await rateOf(shots[0].video);
-  const config = await encoderSettings(fps);
-  if (!config) throw new Error('This browser cannot make videos. Try Chrome.');
   const counts = shots.map((s) => Math.max(1, Math.floor(s.seconds * fps + 0.01)));
   const count = counts.reduce((a, b) => a + b, 0);
   const seconds = count / fps;
@@ -391,6 +392,32 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   for (const shot of shots) seen.push(await needsOf(shot, end));
   const shades = seen.map((n): Shade => ({ amount: wordless(text) ? 0 : veilFor(n, text.ink), end, ink: text.ink }));
   const ctx = canvas.getContext('2d', { alpha: false })!;
+  const starts = counts.map((_, n) => counts.slice(0, n).reduce((a, b) => a + b, 0));
+  return pack(canvas, { fps, count, cuts: starts, onStep, signal }, async (i) => {
+    const n = starts.findLastIndex((s) => s <= i);
+    const shot = shots[n];
+    // The middle of a picture's time, so rounding never lands on its neighbour.
+    await goTo(shot.video, Math.min(shot.start + (i - starts[n] + 0.5) / fps, shot.video.duration - 0.001));
+    drawReel(ctx, shot.video, layer(i / fps), shades[n]);
+  });
+}
+
+export interface PackJob {
+  fps: number;
+  /** How many pictures the video has. */
+  count: number;
+  /** The pictures at which a new clip starts: those are kept whole. */
+  cuts: number[];
+  sound?: Mp4Sound;
+  onStep: (part: number) => void;
+  signal: AbortSignal;
+}
+
+/** Has every picture drawn on the canvas, one by one, and packs them into a video. */
+export async function pack(canvas: HTMLCanvasElement, { fps, count, cuts, sound, onStep, signal }: PackJob, draw: (i: number) => Promise<void>): Promise<MadeReel> {
+  const config = await encoderSettings(fps);
+  if (!config) throw new Error('This browser cannot make videos. Try Chrome.');
+  const whole = new Set(cuts);
   const pictures: Mp4Picture[] = [];
   let track: Mp4Track | undefined;
   let failed: Error | undefined;
@@ -415,27 +442,22 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   });
   try {
     encoder.configure(config);
-    let i = 0;
-    for (const [n, shot] of shots.entries()) {
-      for (let k = 0; k < counts[n]; k++, i++) {
-        await inView();
-        signal.throwIfAborted();
-        // The middle of a picture's time, so rounding never lands on its neighbour.
-        await goTo(shot.video, Math.min(shot.start + (k + 0.5) / fps, shot.video.duration - 0.001));
-        drawReel(ctx, shot.video, layer(i / fps), shades[n]);
-        const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
-        // A full picture every 2 seconds, and at each cut.
-        encoder.encode(frame, { keyFrame: k === 0 || i % Math.round(fps * 2) === 0 });
-        frame.close();
-        while (encoder.encodeQueueSize > 4 && !failed) await new Promise((r) => setTimeout(r, 4));
-        if (failed) throw failed;
-        onStep((i + 1) / count);
-      }
+    for (let i = 0; i < count; i++) {
+      await inView();
+      signal.throwIfAborted();
+      await draw(i);
+      const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
+      // A full picture every 2 seconds, and at each cut.
+      encoder.encode(frame, { keyFrame: whole.has(i) || i % Math.round(fps * 2) === 0 });
+      frame.close();
+      while (encoder.encodeQueueSize > 4 && !failed) await new Promise((r) => setTimeout(r, 4));
+      if (failed) throw failed;
+      onStep((i + 1) / count);
     }
     await encoder.flush();
     if (failed) throw failed;
     if (!track || pictures.length !== count) throw new Error('The phone did not finish the video. Please try again.');
-    return { blob: new Blob([mp4(track, pictures) as Uint8Array<ArrayBuffer>], { type: 'video/mp4' }), fps, pictures: count };
+    return { blob: new Blob([mp4(track, pictures, sound) as Uint8Array<ArrayBuffer>], { type: 'video/mp4' }), fps, pictures: count };
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }

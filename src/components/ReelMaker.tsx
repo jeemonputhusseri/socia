@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Clapperboard, Download, Search, Send, X } from 'lucide-react';
+import { ArrowUp, Clapperboard, Search, X } from 'lucide-react';
 import type { FoundClip, ReelPackage } from '../contracts';
-import { Button, Card, CardHeader, CopyButton } from '../ui';
+import { Button, Card, CardHeader } from '../ui';
 import { splitCover } from '../greetings';
 import { todayIST } from '../dates';
 import { NO_NEED, pickInk, veilFor, type Ink } from '../ink';
 import { keepUsed, MOST_CLIPS } from '../clips';
 import { FindClips } from './FindClips';
 import { InkChoice } from './InkChoice';
+import { ReadyReel } from './ReadyReel';
 import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
@@ -198,14 +199,6 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
     }
   }
 
-  async function share(file: File) {
-    try {
-      await navigator.share({ files: [file] });
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setMessage('Sharing did not work here. Save it, then open it in Instagram.');
-    }
-  }
-
   const picker = (label: string) => (
     <label
       className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent border border-line-strong font-medium ${busy ? 'opacity-50 pointer-events-none' : ''}`}
@@ -352,26 +345,9 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
       </p>
 
       {ready && !busy && (
-        <div className="flex flex-col gap-2 rounded-xl border border-good-line bg-good-ground p-3">
-          <div className="text-sm font-semibold">{bare ? 'Your video is ready for Edits' : 'Your reel is ready'}</div>
-          <video src={ready.url} controls playsInline loop className="mx-auto w-full max-w-[240px] aspect-[9/16] rounded-xl bg-black" />
-          {navigator.canShare?.({ files: [ready.file] }) && (
-            <Button variant="primary" onClick={() => void share(ready.file)}>
-              <Send size={16} aria-hidden="true" />
-              {bare ? 'Share to Edits' : 'Share to Instagram'}
-            </Button>
-          )}
-          <a href={ready.url} download={ready.file.name} className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong text-ink no-underline">
-            <Download size={16} aria-hidden="true" />
-            Save to this phone
-          </a>
-          {bare && <CopyButton text={toCopy} label="Copy the words" />}
-          {caption && <CopyButton text={caption} label="Copy caption" />}
-          <p className="m-0 text-xs text-muted">
-            {bare && 'If Edits is not in the share list, save the video and open it from there. '}
-            {ready.facts}. It has no sound: add the audio in {bare ? 'Edits' : 'Instagram'} ({pkg.shotPlan.audio.split('·')[0].trim()}). Socia does not keep the video, so share or save it now.
-          </p>
-        </div>
+        <ReadyReel url={ready.url} file={ready.file} bare={bare} words={toCopy} caption={caption} onProblem={setMessage}>
+          {ready.facts}. It has no sound: add the audio in {bare ? 'Edits' : 'Instagram'} ({pkg.shotPlan.audio.split('·')[0].trim()}).
+        </ReadyReel>
       )}
     </Card>
   );
