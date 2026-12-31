@@ -51,6 +51,8 @@ Claude writes a reel as a draft, the owner changes it on the phone, and the phon
 
 - A draft is a JSON file in `docs/drafts/` (its fields: `src/reelDraft.ts`). It names its clips on Pixabay; the phone fetches them.
 - Give it its `day` (`2027-01-01`): it is then that day's post on Plan and in the reminders. Without one it waits under "When you have time".
+- Give a new draft `"tune": true`: the phone then picks the colour, each clip's darkness and the shadow from the clips, once
+  (`src/draftLook.ts`). Leave it out only when the owner asked for a certain look.
 - Once it is pushed, it shows on Plan by itself (`/api/drafts`, signed in only) and syncs to the owner's devices. One that
   is there already, or was removed, is never touched, so a new version needs a new `id`. Set `createdAt` to the real time (UTC).
 - Without a push: `node scratchpad/draft_link.mjs docs/drafts/<name>.json` prints a link that adds the draft when it is opened.

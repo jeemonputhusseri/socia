@@ -12,6 +12,7 @@ import { INKS, SHADOW_KEYS, SHADOWS, veilFor, type Ink } from '../ink';
 import { megabytes } from '../clips';
 import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
 import { openVideo } from '../clipReader';
+import { findLook, inLook, needOfPart, shadeOn } from '../draftLook';
 import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor, type Layout } from '../draftVideo';
 import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
 import { canMakeReels, factsOf, goTo, loadReelFonts, REEL } from '../reelVideo';
@@ -124,6 +125,10 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
   const work = useRef<AbortController | null>(null);
   const lastChange = useRef(0);
   const url = useRef('');
+  const latest = useRef(draft); // for what takes a while
+  latest.current = draft;
+  const [tuning, setTuning] = useState(false);
+  const looked = useRef(false);
 
   const index = Math.min(at, draft.parts.length - 1);
   const part = draft.parts[index];
@@ -244,15 +249,53 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
     setMessage('');
     try {
       const { video, close } = await openVideo(file, host.current); // proves that the phone can show it
-      const long = video.duration;
+      const seconds = Math.max(PART.shortest, Math.min(part.seconds, Math.floor((video.duration / part.speed) * 10) / 10));
+      // The shade was set for the clip before.
+      const need = await needOfPart(video, { ...part, start: 0, seconds }, draft, handle).catch(() => null);
       close();
       await keepClip(next, file);
-      changePart({ clip: next, start: 0, seconds: Math.max(PART.shortest, Math.min(part.seconds, Math.floor((long / part.speed) * 10) / 10)) });
+      changePart({ clip: next, start: 0, seconds, ...(need && { shade: shadeOn(need, draft.ink) }) });
       setFinding(false);
     } catch (e) {
       setMessage((e as Error).message);
     }
   }
+
+  /** Socia picks the look from the clips. The arrow back undoes it. */
+  async function tune() {
+    if (tuning) return;
+    setTuning(true);
+    setPlaying(false);
+    const seen = latest.current;
+    try {
+      const look = await findLook(seen, handle, host.current);
+      if (gone.current || !look) return;
+      const now = latest.current;
+      setPast((p) => [...p.slice(-29), { ...now, tune: undefined }]);
+      lastChange.current = 0;
+      setPlaying(false);
+      setDraft(inLook(now, seen, look));
+      toast('Socia set the colour, darkness and shadow to suit your clips');
+    } catch {
+      if (!gone.current) setMessage('Socia could not look at the clips. Set the look yourself, or try again.');
+    } finally {
+      if (!gone.current) setTuning(false);
+    }
+  }
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
+  // A new draft gets its look once, as soon as its clips are here.
+  useEffect(() => {
+    if (!draft.tune || looked.current || missing === null || missing.length || busy) return;
+    looked.current = true;
+    void tune();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, [draft.tune, missing, busy]);
 
   // Only the clip of the part you look at is open.
   useEffect(() => {
@@ -686,6 +729,10 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
                 />
               ))}
             </div>
+            <Button disabled={busy || tuning || !!missing?.length || !draft.parts.some((p) => p.clip)} onClick={() => void tune()}>
+              {tuning ? 'Looking at your clips…' : 'Let Socia pick the look'}
+            </Button>
+            <p className="m-0 text-xs text-muted">It sets the colour, how dark each clip is, and the shadow. The arrow next to Finish takes it back.</p>
             <div>
               <Choice label="Clips change" value={draft.melt > 0} options={[[true, 'Softly'], [false, 'At once']]} disabled={busy} onPick={(soft) => change((d) => ({ ...d, melt: soft ? 0.4 : 0 }))} />
               {draft.sound && <Choice label="Music" value={draft.soundOn} options={[[true, draft.sound.name], [false, 'None']]} disabled={busy} onPick={(soundOn) => change((d) => ({ ...d, soundOn }))} />}

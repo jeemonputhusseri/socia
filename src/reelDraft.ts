@@ -109,6 +109,8 @@ export const ReelDraft = z.object({
   mark: DraftMark.default({ place: 'under', size: 40, strength: 0.6 }),
   /** The name is set for each part on its own. A part that has none yet takes the reel's. */
   markEach: z.boolean().optional(),
+  /** Socia still has to pick the look from the clips (draftLook.ts): the colour, each shade and the shadow. A new draft has it on; it goes off once done. */
+  tune: z.boolean().optional(),
   sound: z.object({ file: z.string().regex(/^\/sounds\/[\w-]+\.m4a$/), name: z.string().max(100) }).nullable().default(null),
   soundOn: z.boolean().default(true),
   caption: z.string().max(5000).default(''),
