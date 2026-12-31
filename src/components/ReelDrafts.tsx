@@ -4,6 +4,7 @@ import { ChevronRight, X } from 'lucide-react';
 import { Button, Card, CardHeader } from '../ui';
 import { allDrafts, removeDraft } from '../draftStore';
 import { lengthOf } from '../reelDraft';
+import { shortLabel } from '../dates';
 
 /** The reel drafts from Claude, on Plan. Nothing shows while there are none. */
 export function ReelDrafts({ onOpen }: { onOpen: (id: string) => void }) {
@@ -32,7 +33,7 @@ export function ReelDrafts({ onOpen }: { onOpen: (id: string) => void }) {
                   <span className="flex-1 min-w-0">
                     <span className="block truncate text-sm font-medium">{d.title}</span>
                     <span className="block text-xs text-muted">
-                      {d.parts.length} {d.parts.length === 1 ? 'part' : 'parts'} · {lengthOf(d).toFixed(1)}s
+                      {d.parts.length} {d.parts.length === 1 ? 'part' : 'parts'} · {lengthOf(d).toFixed(1)}s · {d.day ? `for ${shortLabel(d.day)}` : 'no day yet'}
                     </span>
                   </span>
                   <ChevronRight size={18} className="text-muted shrink-0" aria-hidden="true" />

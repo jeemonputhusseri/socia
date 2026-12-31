@@ -16,7 +16,6 @@ import { Sheet } from './Sheet';
 import { TodoCard } from './TodoCard';
 
 const ICON: Record<NeedId, typeof ListChecks> = { warning: TriangleAlert, review: ChartColumn, todo: ListChecks, festival: PartyPopper, account: ShieldCheck, profile: UserRound, recap: ChartColumn };
-const SHOWN = 3;
 
 interface Props {
   settings: Settings;
@@ -27,11 +26,10 @@ interface Props {
   onCreate: (date: string) => void;
 }
 
-/** One short list for everything on Plan that isn't today or the week. A tap opens the whole card. */
+/** One short list, behind "When you have time" on Plan, for everything that isn't a post. A tap opens the whole card. */
 export function NeedsYou({ settings, posts, today, thisWeek, warnings, onCreate }: Props) {
   const list = needsYou({ today, thisWeek, settings, posts, warnings });
   const [open, setOpen] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
   // The to-do list also opens with nothing on it, to add a job. Anything else closes once it is dealt with.
   const need: Need | undefined = list.find((n) => n.key === open) ?? (open === 'todo' ? { id: 'todo', key: 'todo', title: 'To do' } : undefined);
   const gone = !!open && !need;
@@ -41,11 +39,10 @@ export function NeedsYou({ settings, posts, today, thisWeek, warnings, onCreate 
   const close = () => setOpen(null);
 
   if (!list.length && !thisWeek) return null;
-  const shown = all ? list : list.slice(0, SHOWN);
   return (
     <Card>
       <CardHeader
-        title={list.length ? 'Needs you' : 'Nothing else needs you'}
+        title={list.length ? 'Jobs and tips' : 'Nothing waits here'}
         right={
           thisWeek && (
             <Button variant="quiet" className="min-h-8 px-2 -my-1 text-xs" onClick={() => setOpen('todo')}>
@@ -55,9 +52,9 @@ export function NeedsYou({ settings, posts, today, thisWeek, warnings, onCreate 
           )
         }
       />
-      {shown.length > 0 && (
+      {list.length > 0 && (
         <ul className="m-0 p-0 list-none flex flex-col divide-y divide-line -my-1">
-          {shown.map((n) => {
+          {list.map((n) => {
             const Icon = ICON[n.id];
             return (
               <li key={n.key}>
@@ -73,11 +70,6 @@ export function NeedsYou({ settings, posts, today, thisWeek, warnings, onCreate 
             );
           })}
         </ul>
-      )}
-      {list.length > SHOWN && (
-        <button type="button" className="self-start min-h-8 text-xs text-muted" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `Show ${list.length - SHOWN} more`}
-        </button>
       )}
       {need && (
         <Sheet label={need.title} onClose={close}>

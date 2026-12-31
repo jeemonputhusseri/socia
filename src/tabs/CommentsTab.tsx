@@ -12,6 +12,7 @@ import { EngageSection } from '../components/EngageSection';
 import { Thumb } from '../components/Thumb';
 import { toast } from '../toast';
 import { Swipe } from '../components/Swipe';
+import { useKept } from '../kept';
 import { draftReplies, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
@@ -59,7 +60,11 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   // Name each post by the words on its picture when Socia has read them (else the caption's first line).
   const shown = useLiveQuery(async () => new Map((await db.posts.toArray()).filter((p) => p.igId && p.screenText).map((p) => [p.igId!, lineOf(p)!])), [], new Map<string, string>());
   const titleOf = (p: { mediaId: string; firstLine: string | null }) => shown.get(p.mediaId) ?? p.firstLine;
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Replies not sent yet stay on this device, so leaving the screen never loses one.
+  const [drafts, setAll] = useKept<Record<string, string>>('replies', {});
+  const setDrafts = (next: (d: Record<string, string>) => Record<string, string>) =>
+    setAll((d) => Object.fromEntries(Object.entries(next(d)).filter(([, t]) => t.trim()).slice(-60)));
+  const letGo = (id: string) => setDrafts(({ [id]: _, ...rest }) => rest);
   const [drafting, setDrafting] = useState<string | null>(null); // 'all' or a comment id
   const [draftError, setDraftError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -109,6 +114,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
     setItemError((x) => ({ ...x, [c.id]: '' }));
     try {
       await sendReply(c.id, message);
+      letGo(c.id);
       setSent((n) => n + 1);
       toast('Reply posted on Instagram');
     } catch (e) {
@@ -117,6 +123,8 @@ export function CommentsTab({ settings }: { settings: Settings }) {
       setBusy(null);
     }
   }
+
+  const skip = (c: WaitingComment) => void skipComment(c).then(() => (letGo(c.id), toast('Skipped')));
 
   if (data?.problem === 'needs-permission') {
     return (
@@ -140,7 +148,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
 
   /** One comment: who and when, what they said, the reply box, Send and Skip. */
   const item = (c: WaitingComment, p: PostComments) => (
-    <Swipe key={c.id} label="Skip" onSwipe={() => void skipComment(c).then(() => toast('Skipped'))}>
+    <Swipe key={c.id} label="Skip" onSwipe={() => skip(c)}>
     <div className="rounded-xl border border-line bg-card p-3 flex flex-col gap-2">
       <div className="text-xs text-muted">
         {c.username ? `@${c.username}` : 'Someone'} · {ago(c.timestamp)}
@@ -159,7 +167,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
         rows={2}
         value={drafts[c.id] ?? ''}
         placeholder={c.followUp ? 'Optional: write a reply, or tap Draft' : 'Write a reply, or tap Draft above'}
-        onChange={(e) => setDrafts({ ...drafts, [c.id]: e.target.value })}
+        onChange={(e) => setDrafts((d) => ({ ...d, [c.id]: e.target.value }))}
         className="w-full rounded-xl border border-line bg-ground p-2.5 text-[13px] leading-relaxed"
       />
       {itemError[c.id] && <p className="m-0 text-xs text-bad">{itemError[c.id]}</p>}
@@ -175,7 +183,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
             {busy === c.id ? 'Sending…' : 'Send reply'}
           </Button>
         )}
-        <Button className="min-h-9 text-xs" disabled={busy === c.id} onClick={() => void skipComment(c).then(() => toast('Skipped'))}>
+        <Button className="min-h-9 text-xs" disabled={busy === c.id} onClick={() => skip(c)}>
           Skip
         </Button>
       </div>

@@ -295,7 +295,8 @@ function CarouselTestCard({ growth, posts, today }: { growth?: Growth | null; po
               : lift <= 0.9
                 ? 'Carousels brought no more follows than reels. Go back to the Thursday photo.'
                 : 'About the same as reel days: no clear winner yet.'
-            : 'Average follows on the day. Counted two days later, when Instagram has settled them; each side needs 4 days.'}
+            : 'Average follows on the day. Counted two days later, when Instagram has settled them; each side needs 4 days.'}{' '}
+        From 7 January these Thursdays have a reel in the morning as well, so the last two say less.
       </p>
     </Card>
   );

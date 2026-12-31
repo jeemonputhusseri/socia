@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { captionProblem, canWait, isOver, sevenOn, type PostJob } from '../../src/postJob';
+import { captionProblem, canWait, isOver, POST_TIMES, sevenOn, type PostJob } from '../../src/postJob';
 import { serverDb } from '../lib/db';
 import { authError, isLocal, json } from '../lib/http';
 import { isPermissionError } from '../lib/instagram';
@@ -13,7 +13,7 @@ import { fail, logProblem } from '../lib/problems';
  *   GET                        may Socia post, and what is set
  *   GET ?set=1                 only what is set (Plan asks this; it does not call Instagram)
  *   POST a JPEG                keeps one picture, gives back its name
- *   POST {do:"set", …}         now, or at 7:00 on the post's day (post-at-seven.ts sends that one)
+ *   POST {do:"set", …}         now, or at 7:00 am or pm on the post's day (post-at-seven.ts sends that one)
  *   POST {do:"go", id}         carries on with a post for now; the app calls it until it is over
  *   POST {do:"cancel", id}
  */
@@ -29,6 +29,8 @@ const Body = z.discriminatedUnion('do', [
     photos: z.array(z.string().regex(/^[0-9a-f-]{36}\.jpg$/)).min(1).max(20),
     key: z.string().max(20_000),
     seven: z.boolean(),
+    /** Which 7:00; an older app only knows the morning. */
+    time: z.enum(POST_TIMES).default('07:00'),
   }),
   z.object({ do: z.literal('go'), id: Id }),
   z.object({ do: z.literal('cancel'), id: Id }),
@@ -89,7 +91,7 @@ export default async (req: Request): Promise<Response> => {
       captionProblem(b.caption) ??
       (b.kind === 'image' && b.photos.length !== 1 ? 'A photo post has one picture.' : null) ??
       (b.kind === 'carousel' && b.photos.length < 2 ? 'A carousel needs at least 2 pictures.' : null) ??
-      (b.seven && !canWait(b.date) ? 'It is too late for 7:00 on that day.' : null);
+      (b.seven && !canWait(b.date, Date.now(), b.time) ? 'It is too late for 7:00 on that day.' : null);
     if (wrong) return json({ error: wrong }, 400);
     try {
       const q = await deps.ig.quota();
@@ -105,7 +107,7 @@ export default async (req: Request): Promise<Response> => {
       ai: b.ai,
       photos: b.photos,
       key: b.key,
-      at: b.seven ? sevenOn(b.date) : null,
+      at: b.seven ? sevenOn(b.date, b.time) : null,
       state: 'waiting',
       setAt: new Date().toISOString(),
     };

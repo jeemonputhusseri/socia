@@ -11,6 +11,7 @@ import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFo
 import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
 import { canMakeReels, goTo, loadReelFonts, REEL } from '../reelVideo';
 import { toast } from '../toast';
+import { markMade } from '../made';
 import { FindClips } from './FindClips';
 import { ReadyReel } from './ReadyReel';
 
@@ -377,6 +378,10 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
         </Button>
       </div>
       <h2 className="m-0 font-display text-lg">{draft.title}</h2>
+      <label className="flex items-center justify-between gap-3 min-h-11 text-sm">
+        The day it is for
+        <input type="date" value={draft.day ?? ''} disabled={busy} onChange={(e) => change((d) => ({ ...d, day: e.target.value || null }))} className="min-h-11 rounded-xl border border-line bg-card px-3 text-sm text-ink" />
+      </label>
 
       {free.length > 0 && (
         <Card tone="hero">
@@ -583,7 +588,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
         )}
         {done !== null && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
         {ready && !busy && (
-          <ReadyReel url={ready.url} file={ready.file} bare={ready.bare} words={wordsOf(draft)} caption={draft.caption} onProblem={setMessage}>
+          <ReadyReel url={ready.url} file={ready.file} bare={ready.bare} words={wordsOf(draft)} caption={draft.caption} onProblem={setMessage} onTaken={() => markMade(draft)}>
             {ready.facts}
           </ReadyReel>
         )}

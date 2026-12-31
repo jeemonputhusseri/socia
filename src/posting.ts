@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { apiFetch, serverError } from './api';
 import { db, upsertPost } from './db';
-import { isOver, type PostJob } from './postJob';
+import { isOver, type PostJob, type PostTime } from './postJob';
 import { checkInstagram, istDateTime } from './stats';
 
 /** The app's side of posting a photo or carousel (netlify/functions/post.ts does the work). */
@@ -53,8 +53,8 @@ export async function loadPosting(): Promise<Posting> {
 export async function sendPhoto(blob: Blob): Promise<string> {
   return (await call<{ photo: string }>('/api/post', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg' } })).photo;
 }
-export const setPost = (p: Pick<PostJob, 'id' | 'kind' | 'date' | 'caption' | 'ai' | 'photos' | 'key'> & { seven: boolean }) =>
-  tell({ do: 'set', id: p.id, kind: p.kind, date: p.date, caption: p.caption, ai: p.ai, photos: p.photos, key: p.key, seven: p.seven });
+export const setPost = (p: Pick<PostJob, 'id' | 'kind' | 'date' | 'caption' | 'ai' | 'photos' | 'key'> & { seven: boolean; time: PostTime }) =>
+  tell({ do: 'set', id: p.id, kind: p.kind, date: p.date, caption: p.caption, ai: p.ai, photos: p.photos, key: p.key, seven: p.seven, time: p.time });
 export const cancelPost = (id: string) => tell({ do: 'cancel', id });
 
 /** Carries on until it is over. If the connection drops it asks again: the server never sends twice. */

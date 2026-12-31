@@ -4,6 +4,7 @@ import { checkPost, fixEasy } from '../check';
 import { CheckCard } from '../components/CheckCard';
 import type { DayKey, Settings } from '../settings';
 import { todayIST, yearOf } from '../dates';
+import { useKept } from '../kept';
 
 const DAYS: { key: DayKey | 'hard'; label: string }[] = [
   { key: 'mon', label: 'Mon' },
@@ -15,7 +16,7 @@ const DAYS: { key: DayKey | 'hard'; label: string }[] = [
 ];
 
 export function CheckTab({ settings }: { settings: Settings }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useKept('check', '');
   const [day, setDay] = useState<DayKey | 'hard'>('sat');
   const [morning, setMorning] = useState(true);
   const results = text.trim()

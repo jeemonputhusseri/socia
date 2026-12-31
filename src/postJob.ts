@@ -1,8 +1,8 @@
 import type { CreateResponse } from './contracts';
 
 /**
- * A photo or carousel you told Socia to post (BACKLOG.md, 2). Only your tap makes one: now, or at 7:00
- * on the post's own day. The server keeps it, so your phone can be off at 7:00.
+ * A photo or carousel you told Socia to post (BACKLOG.md, 2). Only your tap makes one: now, or at 7:00 in
+ * the morning or evening of the post's own day. The server keeps it, so your phone can be off then.
  */
 export type JobState =
   | 'waiting' // set for 7:00, or just made
@@ -46,13 +46,20 @@ export interface PostJob {
 }
 
 export const isOver = (j: PostJob) => ['done', 'failed', 'unsure', 'cancelled'].includes(j.state);
-/** Set for 7:00, and still going to happen. */
+/** Set for its time, and still going to happen. */
 export const isSet = (j: PostJob | undefined): boolean => !!j?.at && !isOver(j);
 
-/** 7:00 in India on a day, as the server's time. */
-export const sevenOn = (date: string) => new Date(`${date}T07:00:00+05:30`).toISOString();
-/** Pure: 7:00 on that day is still far enough ahead to be set. */
-export const canWait = (date: string, now = Date.now()) => Date.parse(sevenOn(date)) - now > 2 * 60_000;
+/** The two times Socia can post by itself (post-at-seven.ts runs around both): the morning, and the evening photo. */
+export const POST_TIMES = ['07:00', '19:00'] as const;
+export type PostTime = (typeof POST_TIMES)[number];
+/** Which of the two fits a planned time. */
+export const postTimeFor = (planned: string): PostTime => (planned < '12:00' ? '07:00' : '19:00');
+/** That time in India on a day, as the server's time. */
+export const sevenOn = (date: string, time: PostTime = '07:00') => new Date(`${date}T${time}:00+05:30`).toISOString();
+/** Pure: that time on that day is still far enough ahead to be set. */
+export const canWait = (date: string, now = Date.now(), time: PostTime = '07:00') => Date.parse(sevenOn(date, time)) - now > 2 * 60_000;
+/** "7:00 am" or "7:00 pm": when a job goes out. */
+export const jobClock = (j: Pick<PostJob, 'at' | 'date'>) => (j.at === sevenOn(j.date, '19:00') ? '7:00 pm' : '7:00 am');
 
 /** Pure: the words that go out, from the picture and the caption. A change after your tap shows as another key. */
 export function planKey(post: { caption?: string; pkg?: CreateResponse }): string {

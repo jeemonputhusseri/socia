@@ -30,7 +30,7 @@ const stickerName = { poll: 'Poll', addyours: 'Add Yours', question: 'Question b
 /**
  * The jobs for one week: a reel for every reel slot from today on that has no package yet,
  * and the sticker story frame for each sticker day. Asks alternate, starting with `firstAsk`.
- * Image Thursdays get an image draft and the monthly carousel day a carousel (always a Save ask).
+ * Photo days get an image draft next to the reel, or a carousel (always a Save ask).
  * A draft written for another format (a reel draft on what is now the carousel day) is rewritten.
  * Remake slots take the next unused remake-bank lines (`remakes`, in order); festival days get
  * a festival greeting idea.
@@ -57,7 +57,7 @@ export function batchJobs(
     const wrongFormat = !!p && p.status === 'idea' && !!p.pkg && p.format !== 'story' && p.format !== day.slot.format;
     const draft = !!redo && !!p && ((p.status === 'idea' && !!p.pkg) || (redo === 'ready' && p.status === 'ready' && !p.igId));
     if (!p || p.status === 'empty' || (p.status === 'idea' && !p.pkg) || wrongFormat || draft) {
-      const fest = festivalOn(day.date);
+      const fest = day.second ? undefined : festivalOn(day.date);
       // A replanned remake keeps its line (the bank skips lines a draft already uses).
       const remakeDay = day.slot.format === 'reel' && !fest && isRemakeTheme(day.slot.theme);
       const remakeOf = remakeDay ? (draft && p?.remakeOf ? p.remakeOf : queue.shift()) : undefined;
@@ -136,7 +136,7 @@ export async function runBatch(jobs: BatchJob[], settings: Settings, posts: Post
 
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
-    const slot = planSlot(job.date, settings);
+    const slot = planSlot(job.date, settings, job.format);
     setItem(i, 'writing');
     const req = buildRequest({ format: job.format, date: job.date, settings, posts: seen, ask: job.ask ?? 'send', idea: job.idea, remakeOf: job.remakeOf, extraFirstLines: written, extraScenes: scenes });
     if (req.scene) scenes.push(req.scene);

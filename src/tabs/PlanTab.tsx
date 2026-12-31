@@ -1,33 +1,41 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Circle, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, RefreshCw, Sparkles, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Check, ChevronLeft, ChevronRight, CircleCheck, Clapperboard, GalleryHorizontal, Image as ImageIcon, LoaderCircle, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../ui';
 import { cardTones } from '../ui/Card';
 import { upsertPost, type Post, type StoryTier } from '../db';
 import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
+import { needsYou } from '../needs';
+import { clockOf, draftOn, nextSteps, otherOn, planDays, stageOf, todayLine, withDrafts, type PlanDay, type Stage, type Step } from '../next';
+import { madeOnes } from '../made';
+import { useKept } from '../kept';
 import { nextAsk, nextRemakes } from '../brief';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
 import { GoToMaker, PackageView } from '../components/PackageView';
 import { NeedsYou } from '../components/NeedsYou';
+import { NextCard } from '../components/NextCard';
+import { NumberStrip } from '../components/NumberStrip';
+import { ComingUp } from '../components/ComingUp';
 import { ReelDrafts } from '../components/ReelDrafts';
 import { Sheet } from '../components/Sheet';
 import { Thumb } from '../components/Thumb';
 import { AsPosted } from '../components/AsPosted';
 import { PostLook } from '../components/PostLook';
-import { toast } from '../toast';
 import { loadComments, useComments } from '../comments';
 import { unusedIdeas } from '../ideas';
 import { checkInstagram, lastChecked, savedTokenWarning, syncStats } from '../stats';
 import { useStoryDays } from '../stories';
-import { isSet } from '../postJob';
+import { isSet, jobClock } from '../postJob';
 import { loadJobs, useJobs } from '../posting';
 import { canCallServer } from '../api';
 import { loadThumbs } from '../thumbs';
-import { loadDrafts } from '../draftStore';
+import { allDrafts, loadDrafts } from '../draftStore';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { PullIndicator } from '../components/PullIndicator';
 import { lineOf } from '../screenText';
+import { useBack } from '../back';
 
 const statusTone = { empty: 'neutral', idea: 'info', ready: 'good', posted: 'good' } as const;
 const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Ready', posted: 'Posted' } as const;
@@ -35,36 +43,68 @@ const stickerLabel = { poll: 'Poll', addyours: 'Add Yours', question: 'Question 
 /** A post written by Plan my week (or saved before Check passed): it has a package but isn't Ready yet. */
 const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 
-type OnCreate = (date: string, format?: 'story') => void;
+type OnCreate = (date: string, what?: 'story' | 'photo') => void;
+/** Which of a day's posts Create opens. */
+const partOf = (d: DayPlan) => (d.second ? ('photo' as const) : undefined);
 
-export function PlanTab({ settings, posts, onCreate, onComments, onDraft }: { settings: Settings; posts: Post[]; onCreate: OnCreate; onComments: () => void; onDraft: (id: string) => void }) {
+export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDraft }: { settings: Settings; posts: Post[]; onCreate: OnCreate; onComments: () => void; onNumbers: () => void; onDraft: (id: string) => void }) {
   const today = todayIST();
   const [monday, setMonday] = useState(mondayOf(today));
   const [open, setOpen] = useState<Post | null>(null);
-  const [sheet, setSheet] = useState<string | null>(null); // the day whose sheet is open
+  const [sheet, setSheet] = useState<string | null>(null); // the day (its key) whose sheet is open
+  const [view, setView] = useState<'next' | 'later' | 'weeks'>('next');
+  useBack(view !== 'next', () => setView('next'));
+  useBack(!!open, () => setOpen(null));
+  // A screen opens at its top; back on Plan you are where you were.
+  const left = useRef(0);
+  const screen = open ? 'post' : view;
+  const was = useRef(screen);
+  useLayoutEffect(() => {
+    if (was.current === screen) return;
+    window.scrollTo(0, screen === 'next' ? left.current : 0);
+    was.current = screen;
+  }, [screen]);
+  const leave = () => {
+    if (screen === 'next') left.current = window.scrollY;
+  };
+  const show = (p: Post) => {
+    leave();
+    setSheet(null);
+    setOpen(p);
+  };
+  const go = (to: 'later' | 'weeks') => {
+    leave();
+    setView(to);
+  };
   const live = posts.filter((p) => !p.deleted_at);
+  const drafts = useLiveQuery(allDrafts, []);
+  const jobs = useJobs();
+  const clock = useClock();
   const week = useMemo(() => buildWeek(monday, settings, live), [monday, settings, live]);
-  const isThisWeek = monday === mondayOf(today);
-  const tokenLine = isThisWeek ? savedTokenWarning() : null;
-  const warnings = [...(tokenLine ? [tokenLine] : []), ...weekWarnings(week, live)];
-  const todayPlan = week.find((d) => d.date === today);
+  const thisWeek = useMemo(() => buildWeek(mondayOf(today), settings, live), [today, settings, live]);
+  const tokenLine = savedTokenWarning();
+  const warnings = weekWarnings(thisWeek, live);
+  const todayPlan = thisWeek.find((d) => d.date === today);
+  const waiting = useComments().data?.totals.waiting ?? 0;
+  const [skips, setSkips] = useKept<{ day: string; what: string[] }>('skips', { day: '', what: [] });
   // Pull down: fresh comments, and a real check of Instagram (new posts, stories, numbers).
   const { pull, refreshing } = usePullToRefresh(() => Promise.all([loadComments(true), checkInstagram().catch(() => syncStats().catch(() => {})), loadThumbs(true), loadDrafts(true)]));
 
-  // Which posts are set to go out at 7:00.
+  // Which posts are set to go out by themselves.
   useEffect(() => {
     if (canCallServer()) void loadJobs().catch(() => {});
   }, []);
 
   // Once today's post or story time has passed and Instagram hasn't shown it yet, Socia checks
   // Instagram by itself (at most every 10 minutes). Nothing is ticked by hand.
-  const storySeenToday = !!useStoryDays().find((d) => d.date === today)?.frames.length;
+  const storyDays = useStoryDays();
+  const storySeenToday = !!storyDays.find((d) => d.date === today)?.frames.length;
   useEffect(() => {
     if (!canCallServer() || !todayPlan?.slot) return;
-    const time = todayPlan.post?.time ?? todayPlan.slot.time;
-    const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
-    const postWaiting = todayPlan.post?.status === 'ready' || (todayPlan.post?.status === 'posted' && !todayPlan.post.igId);
-    if (now < time || (!postWaiting && storySeenToday)) return;
+    const now = clockNow();
+    const due = thisWeek.filter((d) => d.date === today && now >= (d.post?.time ?? d.slot?.time ?? '07:00'));
+    const postWaiting = due.some((d) => d.post?.status === 'ready' || (d.post?.status === 'posted' && !d.post.igId));
+    if (!due.length || (!postWaiting && storySeenToday)) return;
     if (Date.now() - lastChecked() < 10 * 60_000) return;
     void checkInstagram().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit to Plan
@@ -74,7 +114,7 @@ export function PlanTab({ settings, posts, onCreate, onComments, onDraft }: { se
     return (
       <div className="flex flex-col gap-3">
         <Button variant="quiet" className="self-start px-0" onClick={() => setOpen(null)}>
-          ← Back to the week
+          ← {view === 'weeks' ? 'Back to the weeks' : 'Back to Plan'}
         </Button>
         <h2 className="m-0 font-display text-lg">{shortLabel(open.date)} · {open.theme}</h2>
         {open.status === 'posted' && open.igId ? (
@@ -115,52 +155,165 @@ export function PlanTab({ settings, posts, onCreate, onComments, onDraft }: { se
     );
   }
 
+  const daySheet = (days: PlanDay[]) => {
+    const day = days.find((d) => d.key === sheet);
+    return day && <DaySheet day={day} onClose={() => setSheet(null)} onCreate={onCreate} onOpen={show} onDraft={onDraft} />;
+  };
+
+  if (view === 'weeks') {
+    const isThisWeek = monday === mondayOf(today);
+    const days = withDrafts(week, drafts ?? []);
+    // A day that has its reel draft is not written again.
+    const toWrite = days.filter((d) => !draftOn(d));
+    return (
+      <div className="flex flex-col gap-4">
+        <Button variant="quiet" className="self-start px-0 -mb-2" onClick={() => setView('next')}>
+          ← Back to Plan
+        </Button>
+        <div className="flex items-center justify-between">
+          <Button variant="quiet" aria-label="Previous week" className="px-2" onClick={() => setMonday(addDays(monday, -7))}>
+            <ChevronLeft size={18} aria-hidden="true" />
+          </Button>
+          <h2 className="m-0 text-sm font-medium">{isThisWeek ? 'This week' : `Week of ${shortLabel(monday)}`}</h2>
+          <Button variant="quiet" aria-label="Next week" className="px-2" onClick={() => setMonday(addDays(monday, 7))}>
+            <ChevronRight size={18} aria-hidden="true" />
+          </Button>
+        </div>
+        <BatchCard week={toWrite} settings={settings} posts={live} today={today} />
+        <div className="flex flex-col gap-2">
+          {days.map((d) => (
+            <DayRow key={d.key} day={d} isToday={d.date === today} onCreate={onCreate} onOpen={show} onDraft={onDraft} onDetails={() => setSheet(d.key)} />
+          ))}
+        </div>
+        <BatchCard week={toWrite} settings={settings} posts={live} today={today} replan />
+        {daySheet(days)}
+      </div>
+    );
+  }
+
+  if (view === 'later')
+    return (
+      <div className="flex flex-col gap-4">
+        <Button variant="quiet" className="self-start px-0 -mb-2" onClick={() => setView('next')}>
+          ← Back to Plan
+        </Button>
+        <NeedsYou settings={settings} posts={live} today={today} thisWeek warnings={warnings} onCreate={onCreate} />
+        <ReelDrafts onOpen={onDraft} />
+      </div>
+    );
+
+  if (!drafts) return null; // read from this phone in a moment; the card would jump
+  const known = { jobs, made: madeOnes() };
+  const days = planDays(today, settings, live, drafts);
+  const now = { ...known, today, clock, days, storySeen: storySeenToday, waiting, skipped: skips.day === today ? skips.what : [] };
+  const steps = nextSteps(now);
+  const line = todayLine(now);
+  const cardDay = steps[0] && steps[0].kind !== 'comments' ? steps[0].day.key : today;
+  const later = needsYou({ today, thisWeek: true, settings, posts: live, warnings }).length + drafts.filter((d) => !d.day).length;
+  const empty = days.filter((d) => stageOf(d, known) === 'write');
+
+  /** Opens the screen where a day's next step is done. */
+  const openStage = (day: PlanDay, stage: Stage) => {
+    if (stage === 'write' || stage === 'read') return onCreate(day.date, partOf(day));
+    if (day.draft && (stage === 'make' || stage === 'post')) return onDraft(day.draft.id);
+    if (day.post) show(day.post);
+  };
+  const doStep = (step: Step) => {
+    if (step.kind === 'comments') return onComments();
+    if (step.kind === 'story') return void window.open(step.day.post?.permalink ?? 'https://www.instagram.com/', '_blank', 'noopener');
+    openStage(step.day, step.kind);
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <PullIndicator pull={pull} refreshing={refreshing} />
-      {isThisWeek && todayPlan && <TodayCard day={todayPlan} onCreate={onCreate} onOpen={setOpen} onComments={onComments} />}
-
-      <NeedsYou settings={settings} posts={live} today={today} thisWeek={isThisWeek} warnings={warnings} onCreate={onCreate} />
-
-      <ReelDrafts onOpen={onDraft} />
-
-      <div className="flex items-center justify-between">
-        <Button variant="quiet" aria-label="Previous week" className="px-2" onClick={() => setMonday(addDays(monday, -7))}>
-          <ChevronLeft size={18} aria-hidden="true" />
-        </Button>
-        <div className="text-sm font-medium">
-          {isThisWeek ? 'This week' : `Week of ${shortLabel(monday)}`}
-        </div>
-        <Button variant="quiet" aria-label="Next week" className="px-2" onClick={() => setMonday(addDays(monday, 7))}>
-          <ChevronRight size={18} aria-hidden="true" />
-        </Button>
-      </div>
-
-      <BatchCard week={week} settings={settings} posts={live} today={today} />
-
-      <div className="flex flex-col gap-2">
-        {week.map((d) => (
-          <DayRow key={d.date} day={d} isToday={d.date === today} onCreate={onCreate} onOpen={setOpen} onDetails={() => setSheet(d.date)} />
-        ))}
-      </div>
-
-      <BatchCard week={week} settings={settings} posts={live} today={today} replan />
-      {sheet && week.find((d) => d.date === sheet) && (
-        <DaySheet day={week.find((d) => d.date === sheet)!} onClose={() => setSheet(null)} onCreate={onCreate} onOpen={(p) => { setSheet(null); setOpen(p); }} />
+      {tokenLine && <p className="m-0 rounded-xl border border-warn-line bg-warn-ground p-3 text-sm">{tokenLine}</p>}
+      <NumberStrip posts={live} settings={settings} today={today} onOpen={onNumbers} />
+      {line && (
+        <p className={`m-0 px-1 flex items-center gap-2 text-[15px] ${line.good ? 'text-good' : 'text-muted'}`}>
+          {line.good && <CircleCheck size={20} className="shrink-0" aria-hidden="true" />}
+          <span className="flex-1 min-w-0">{line.text}</span>
+          {todayPlan?.post?.igId && (
+            <button type="button" className="min-h-8 px-1 -my-1 text-sm font-semibold text-accent cursor-pointer" onClick={() => show(todayPlan.post!)}>
+              See it
+            </button>
+          )}
+        </p>
       )}
+
+      <NextCard
+        steps={steps}
+        known={known}
+        today={today}
+        clock={clock}
+        story={todayPlan?.slot ? storyLine(todayPlan) : ''}
+        onDo={doStep}
+        onOther={(p) => (p.status === 'ready' ? show(p) : onCreate(p.date, p.format === 'reel' ? undefined : 'photo'))}
+        onSkip={(what) => setSkips((s) => ({ day: today, what: [...(s.day === today ? s.what : []), what] }))}
+        onStory={() => setSheet(today)}
+      />
+
+      <ComingUp days={days.filter((d) => (d.date > today || d.second) && d.key !== cardDay)} known={known} onDo={openStage} onDetails={setSheet} />
+
+      <BatchCard week={days} settings={settings} posts={live} today={today} empty={empty} />
+
+      <div className={`rounded-2xl border divide-y divide-line ${cardTones.default}`}>
+        <Fold label="When you have time" count={later} onClick={() => go('later')} />
+        <Fold label="Week by week" detail="Days already posted, and the weeks ahead" onClick={() => { setMonday(mondayOf(today)); go('weeks'); }} />
+      </div>
+      {daySheet(days)}
     </div>
   );
 }
 
+function Fold({ label, detail, count, onClick }: { label: string; detail?: string; count?: number; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="w-full min-h-13 px-4 py-3 flex items-center gap-3 text-left cursor-pointer">
+      <span className="flex-1 min-w-0">
+        <span className="block text-[15px]">{label}</span>
+        {detail && <span className="block text-[13px] text-muted">{detail}</span>}
+      </span>
+      {!!count && <span className="text-[15px] text-muted">{count}</span>}
+      <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
+    </button>
+  );
+}
+
+const clockNow = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+
+/** The time in India, kept right while Plan is open: the card changes at the post's time and in the evening. */
+function useClock(): string {
+  const [clock, setClock] = useState(clockNow);
+  useEffect(() => {
+    const look = () => setClock(clockNow());
+    const timer = window.setInterval(look, 30_000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+  return clock;
+}
+
+/** What to put up as the day's story, in one line. */
+function storyLine(day: DayPlan): string {
+  const tier: StoryTier = day.post?.storyTier ?? (day.slot?.sticker ? 'normal' : 'minimum');
+  const { sticker, stickerText } = day.slot!;
+  if (tier === 'minimum') return `At about ${clockOf(addMinutes(day.post?.time ?? day.slot!.time, 5))}`;
+  return `${sticker ? `With the ${stickerLabel[sticker]} sticker: “${stickerText}”` : 'With a Poll or Question sticker'}${tier === 'bonus' ? ', and one extra frame' : ''}`;
+}
+
 /**
  * Plan my week, above the week while days are open (and its progress while it writes). Once every day
- * is written, only a quiet Replan button is left, under the week (`replan`).
+ * is written, only a quiet Replan button is left, under the week (`replan`). On Plan itself
+ * (`empty`: its days with nothing written) it is one plain button, and nothing while only one day is empty.
  */
-function BatchCard({ week, settings, posts, today, replan = false }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string; replan?: boolean }) {
+function BatchCard({ week, settings, posts, today, replan = false, empty }: { week: DayPlan[]; settings: Settings; posts: Post[]; today: string; replan?: boolean; empty?: DayPlan[] }) {
   const batch = useBatch();
   const remakes = nextRemakes(posts, settings).map((r) => r.line);
   const ideas = [...unusedIdeas(settings.ideas)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((i) => ({ id: i.id, text: [i.text, i.note].filter(Boolean).join(' · ').slice(0, 500) }));
-  const jobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas);
+  const jobs = batchJobs(empty ?? week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas);
   const [withReady, setWithReady] = useState(false);
   const draftJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 3, true);
   const allJobs = batchJobs(week, today, nextAsk(posts, today, settings.askMode), settings.askMode !== 'alternate', remakes, ideas, 3, 'ready');
@@ -211,11 +364,19 @@ function BatchCard({ week, settings, posts, today, replan = false }: { week: Day
           ))}
         </ul>
         {!batch.running && done > 0 && (
-          <p className="m-0 text-xs text-muted">Drafts are in the week below. Tap Review on each to check and edit it, then save it as Ready.</p>
+          <p className="m-0 text-xs text-muted">The drafts are on their days. Read each one, change what you like, then save it.</p>
         )}
       </Card>
     );
   }
+
+  if (empty)
+    return empty.length > 1 ? (
+      <Button disabled={batch.running} onClick={() => void runBatch(jobs, settings, posts)}>
+        <Sparkles size={16} aria-hidden="true" />
+        {batch.running ? 'Another week is being planned…' : `Write the ${empty.length} empty posts for me`}
+      </Button>
+    ) : null;
 
   const confirmBlock = (
     <>
@@ -313,146 +474,6 @@ function saveDay(day: DayPlan, patch: Partial<Post>) {
   void upsertPost({ ...base, ...patch });
 }
 
-/** Today's three jobs in one place: the post, the story, the replies. */
-function TodayCard({ day, onCreate, onOpen, onComments }: { day: DayPlan; onCreate: OnCreate; onOpen: (p: Post) => void; onComments: () => void }) {
-  const { data: comments, error: commentsError, loading: commentsLoading } = useComments();
-  const status = day.post?.status ?? 'empty';
-  const slot = day.slot;
-  const format = slot ? (FORMAT[day.post?.format ?? slot.format]?.label ?? 'Post') : null;
-  const time = day.post?.time ?? slot?.time ?? '07:00';
-
-  // Done only when Instagram shows it: the post linked to a real Instagram post, a story seen that day.
-  const postDone = status === 'posted' && !!day.post?.igId;
-  const handMarked = status === 'posted' && !day.post?.igId;
-  const story = useStoryDays().find((d) => d.date === day.date);
-  const storyDone = !!story?.frames.length;
-  const [checking, setChecking] = useState(false);
-  const checked = lastChecked();
-  const check = () => {
-    setChecking(true);
-    void checkInstagram()
-      .then(() => toast('Checked Instagram'))
-      .catch((e: Error) => toast(e.message, 'warn'))
-      .finally(() => setChecking(false));
-  };
-  const waiting = comments?.totals.waiting ?? 0;
-  const repliesKnown = !!comments?.ok;
-  const repliesDone = repliesKnown && waiting === 0;
-  const job = useJobs().find((j) => j.id === day.post?.id);
-  const allDone = (!slot || (postDone && storyDone)) && repliesDone;
-
-  const tier: StoryTier = day.post?.storyTier ?? (slot?.sticker ? 'normal' : 'minimum');
-  const storyText = !slot
-    ? 'One calm frame, or nothing'
-    : `Reshare at ${addMinutes(time, 5)}${tier !== 'minimum' && slot.sticker ? ` + ${stickerLabel[slot.sticker]} sticker` : tier !== 'minimum' ? ' + a sticker' : ''}${tier === 'bonus' ? ' + extra frame' : ''}`;
-
-  return (
-    <Card tone={allDone ? 'good' : 'hero'}>
-      <CardHeader
-        eyebrow={`Today · ${shortLabel(day.date).slice(0, 6)}`}
-        title={allDone ? 'All done for today' : slot ? (lineOf(day.post) ?? slot.theme) : 'Rest day'}
-        right={slot && <span className="text-xs text-muted whitespace-nowrap">{[postDone, storyDone, repliesDone].filter(Boolean).length} of 3</span>}
-      />
-      <ul className="m-0 p-0 list-none flex flex-col divide-y divide-line">
-        {slot ? (
-          <TodayJob
-            done={postDone}
-            label={`${format} · ${time}`}
-            detail={
-              isDraft(day.post)
-                ? 'Draft to review'
-                : status === 'ready'
-                  ? isSet(job)
-                    ? 'Goes out by itself at 7:00'
-                    : 'Ready · ticks itself once it is on Instagram'
-                  : postDone
-                    ? 'On Instagram'
-                    : handMarked
-                      ? 'Not seen on Instagram yet'
-                      : 'Not written yet'
-            }
-            action={
-              status === 'empty' || status === 'idea' ? (
-                <Button variant="primary" className="min-h-9 px-3 text-xs" onClick={() => onCreate(day.date)}>
-                  {isDraft(day.post) ? 'Review' : 'Write'}
-                </Button>
-              ) : status === 'ready' && day.post?.pkg ? (
-                <Button className="min-h-9 px-3 text-xs bg-card" onClick={() => onOpen(day.post!)}>
-                  Open
-                </Button>
-              ) : postDone ? (
-                <Button className="min-h-9 px-3 text-xs bg-card" onClick={() => onOpen(day.post!)}>
-                  See it
-                </Button>
-              ) : null
-            }
-          />
-        ) : (
-          <TodayJob done label="No post today" detail="Rest days keep the page from feeling pushy" />
-        )}
-        {slot && (
-          <TodayJob
-            done={storyDone}
-            label="Story"
-            detail={storyDone ? `On Instagram · ${story!.frames.length} frame${story!.frames.length > 1 ? 's' : ''}` : storyText}
-          />
-        )}
-        <TodayJob
-          done={repliesDone}
-          label="Replies"
-          detail={
-            comments?.problem === 'needs-permission'
-              ? 'Needs one Instagram permission'
-              : comments?.problem === 'withheld'
-                ? 'Instagram is holding them back: one Meta setting'
-              : commentsError || (comments && !comments.ok)
-                ? "Couldn't read comments"
-                : !comments
-                  ? commentsLoading ? 'Checking…' : 'Open Comments to check'
-                  : waiting
-                    ? `${waiting} comment${waiting > 1 ? 's' : ''} waiting`
-                    : comments.totals.followUps
-                      ? `All caught up · ${comments.totals.followUps} optional`
-                      : 'All caught up'
-          }
-          action={
-            waiting > 0 || (comments && !comments.ok) ? (
-              <Button variant={waiting > 0 ? 'primary' : 'ghost'} className="min-h-9 px-3 text-xs" onClick={onComments}>
-                {waiting > 0 ? 'Reply' : 'Open'}
-              </Button>
-            ) : null
-          }
-        />
-      </ul>
-      {/* Nothing here is ticked by hand: Instagram is the record. */}
-      {slot && !allDone && (
-        <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5 -mb-1">
-          <span className="text-[11px] text-muted">
-            Ticks come from Instagram{checked ? ` · checked ${new Date(checked).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}
-          </span>
-          <Button variant="quiet" className="min-h-8 px-2 text-xs" disabled={checking} onClick={check}>
-            <RefreshCw size={13} aria-hidden="true" className={checking ? 'animate-spin' : ''} />
-            {checking ? 'Checking…' : 'Check now'}
-          </Button>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function TodayJob({ done, label, detail, action }: { done: boolean; label: string; detail: string; action?: React.ReactNode }) {
-  return (
-    <li className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-      {done ? <CircleCheck size={20} className="text-good shrink-0" aria-label="Done" /> : <Circle size={20} className="text-muted shrink-0" aria-label="To do" />}
-      <div className="flex-1 min-w-0">
-        <div className={`text-sm font-medium ${done ? 'text-muted' : ''}`}>{label}</div>
-        <div className="text-xs text-muted truncate">{detail}</div>
-      </div>
-      {action && <div className="flex items-center gap-2 shrink-0">{action}</div>}
-    </li>
-  );
-}
-
 /** What a day needs, shared by the compact row and its sheet. */
 function dayState(day: DayPlan) {
   const status = day.post?.status ?? 'empty';
@@ -465,9 +486,16 @@ function dayState(day: DayPlan) {
 }
 
 /** The one action that fits the day, as a button (or a status chip when there is nothing to do). */
-function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; compact?: boolean }) {
+function DayAction({ day, isToday, onCreate, onOpen, onDraft, compact }: { day: PlanDay; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; onDraft: (id: string) => void; compact?: boolean }) {
   const { status, missed, unseen } = dayState(day);
   const size = compact ? 'min-h-9 px-3 text-xs' : 'flex-1';
+  const reel = draftOn(day);
+  if (reel)
+    return (
+      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onDraft(reel.id)}>
+        Open reel
+      </Button>
+    );
   // A day that has passed keeps what was written for it: the reel or photo can still be made from it.
   if ((missed || unseen) && day.post?.pkg && !(compact && unseen))
     return (
@@ -479,13 +507,13 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
   if (unseen) return <Badge tone="warn">{compact ? 'Not seen' : 'Not seen on Instagram'}</Badge>;
   if (isDraft(day.post))
     return (
-      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date)}>
+      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date, partOf(day))}>
         Review draft
       </Button>
     );
   if (status === 'empty' || status === 'idea')
     return (
-      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date)}>
+      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date, partOf(day))}>
         Write
       </Button>
     );
@@ -502,7 +530,7 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
           Open package
         </Button>
         {status === 'ready' && (
-          <Button className={size} onClick={() => onCreate(day.date, day.post!.format === 'story' ? 'story' : undefined)}>
+          <Button className={size} onClick={() => onCreate(day.date, day.post!.format === 'story' ? 'story' : partOf(day))}>
             Edit
           </Button>
         )}
@@ -515,13 +543,14 @@ function DayAction({ day, isToday, onCreate, onOpen, compact }: { day: DayPlan; 
  * One compact line per day: picture or format, the line, and the one thing to do. Tap the day for
  * its sheet (the story steps, notes and every action).
  */
-function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; onDetails: () => void }) {
+function DayRow({ day, isToday, onCreate, onOpen, onDraft, onDetails }: { day: PlanDay; isToday: boolean; onCreate: OnCreate; onOpen: (p: Post) => void; onDraft: (id: string) => void; onDetails: () => void }) {
   const { status, past, missed, unseen } = dayState(day);
   const storyDone = !!useStoryDays().find((d) => d.date === day.date)?.frames.length;
-  const set = isSet(useJobs().find((j) => j.id === day.post?.id));
-  const time = day.post?.time ?? day.slot?.time;
+  const job = useJobs().find((j) => j.id === day.post?.id);
+  const time = day.post?.time ?? day.slot?.time ?? '07:00';
   const theme = day.post?.theme ?? day.slot?.theme;
-  if (!day.slot && (!day.post || status === 'empty')) {
+  const reel = draftOn(day);
+  if (!day.slot && !reel && (!day.post || status === 'empty')) {
     // Rest days recede: no card, just a quiet line.
     return (
       <div className="rounded-2xl border border-dashed border-line px-3 py-2 flex items-center gap-3 text-muted">
@@ -531,8 +560,8 @@ function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; i
     );
   }
   // The coloured edge says what the day needs: amber to write (or check), blue a draft to review, green ready or posted.
-  const stripe = missed ? 'bg-line-strong' : unseen ? 'bg-warn' : isDraft(day.post) ? 'bg-info' : status === 'empty' || status === 'idea' ? 'bg-warn' : 'bg-good';
-  const format = day.post?.format ?? day.slot!.format;
+  const stripe = missed ? 'bg-line-strong' : unseen ? 'bg-warn' : reel || isDraft(day.post) ? 'bg-info' : status === 'empty' || status === 'idea' ? 'bg-warn' : 'bg-good';
+  const format = reel ? 'reel' : (day.post?.format ?? day.slot!.format);
   return (
     <div className={`relative overflow-hidden rounded-2xl border flex items-center gap-2 pr-2 ${isToday ? cardTones.hero : cardTones.default} ${past && !isToday && !unseen ? 'opacity-75' : ''}`}>
       <span className={`absolute left-0 inset-y-0 w-1 ${stripe}`} aria-hidden="true" />
@@ -543,24 +572,26 @@ function DayRow({ day, isToday, onCreate, onOpen, onDetails }: { day: DayPlan; i
         </div>
         <Thumb igId={day.post?.igId} format={format} size={36} />
         <div className="flex-1 min-w-0">
-          <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{lineOf(day.post) ?? theme}</div>
+          <div className={`text-sm truncate ${missed ? 'text-muted' : ''}`}>{reel?.title ?? lineOf(day.post) ?? theme}</div>
           <div className="text-[11px] text-muted truncate">
             {isToday ? 'Today · ' : ''}
-            {set ? 'Goes out at 7:00' : time} · {format === 'reel' && day.post?.remakeOf ? 'Reel · remake' : (FORMAT[format]?.label ?? format)}
-            {day.slot ? (storyDone ? ' · story ✓' : '') : ' · extra'}
+            {job && isSet(job) ? `Goes out at ${jobClock(job)}` : time} · {format === 'reel' && !reel && day.post?.remakeOf ? 'Reel · remake' : (FORMAT[format]?.label ?? format)}
+            {day.slot ? (storyDone && !day.second ? ' · story ✓' : '') : ' · extra'}
           </div>
         </div>
       </button>
-      <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} compact />
+      <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} onDraft={onDraft} compact />
     </div>
   );
 }
 
 /** A day's details, in a sheet from the bottom: the line, notes, the story steps and its actions. */
-function DaySheet({ day, onClose, onCreate, onOpen }: { day: DayPlan; onClose: () => void; onCreate: OnCreate; onOpen: (p: Post) => void }) {
+function DaySheet({ day, onClose, onCreate, onOpen, onDraft }: { day: PlanDay; onClose: () => void; onCreate: OnCreate; onOpen: (p: Post) => void; onDraft: (id: string) => void }) {
   const { unseen } = dayState(day);
   const isToday = day.date === todayIST();
-  const format = day.post?.format ?? day.slot?.format ?? 'reel';
+  const reel = draftOn(day);
+  const other = otherOn(day);
+  const format = reel ? 'reel' : (day.post?.format ?? day.slot?.format ?? 'reel');
   return (
     <Sheet label={shortLabel(day.date)} onClose={onClose}>
       <div className="flex items-start gap-3">
@@ -568,27 +599,35 @@ function DaySheet({ day, onClose, onCreate, onOpen }: { day: DayPlan; onClose: (
         <div className="flex-1 min-w-0">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
             {isToday ? 'Today · ' : ''}
-            {shortLabel(day.date)} · {day.post?.time ?? day.slot?.time}
+            {shortLabel(day.date)} · {day.post?.time ?? day.slot?.time ?? '07:00'}
           </div>
-          <div className="font-display text-[15px] font-semibold leading-snug break-words">{lineOf(day.post) ?? day.post?.theme ?? day.slot?.theme}</div>
+          <div className="font-display text-[15px] font-semibold leading-snug break-words">{reel?.title ?? lineOf(day.post) ?? day.post?.theme ?? day.slot?.theme}</div>
           <div className="mt-1">
-            <FormatTag format={format} remake={!!day.post?.remakeOf} />
+            <FormatTag format={format} remake={!reel && !!day.post?.remakeOf} />
           </div>
         </div>
         <Button variant="quiet" aria-label="Close" className="px-2" onClick={onClose}>
           <X size={18} aria-hidden="true" />
         </Button>
       </div>
-      {day.slot && isDraft(day.post) && day.post!.format !== day.slot.format && (
+      {!reel && day.slot && isDraft(day.post) && day.post!.format !== day.slot.format && (
         <p className="m-0 text-xs text-info">
-          This is the monthly {day.slot.format} day. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
+          A {day.slot.format} is planned here. Plan my week rewrites this {day.post!.format} draft as a {day.slot.format}.
         </p>
       )}
       {unseen && <p className="m-0 text-xs text-warn">Not seen on Instagram yet. If you posted it, Socia links it on the next check (pull down on Plan to check now), even if you changed the line there.</p>}
       <div className="flex gap-2">
-        <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} />
+        <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} onDraft={onDraft} />
       </div>
-      {day.slot && (
+      {other && (
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="min-w-0">There is another draft for this day.</span>
+          <Button variant="quiet" className="shrink-0 px-2" onClick={() => (other.status === 'ready' ? onOpen(other) : onCreate(day.date, other.format === 'reel' ? undefined : 'photo'))}>
+            See it
+          </Button>
+        </div>
+      )}
+      {day.slot && !day.second && (
         <Card>
           <StoryStrip day={day} onCreate={onCreate} onOpen={onOpen} />
         </Card>

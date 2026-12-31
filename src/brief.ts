@@ -1,9 +1,9 @@
 import type { CreateRequest } from './contracts';
 import type { Post } from './db';
-import { endLines, filmDayOf, type DayKey, type Settings, type Slot } from './settings';
+import { defaultSettings, endLines, filmDayOf, type Settings } from './settings';
 import { daysBetween, todayIST, WEEKDAYS, weekdayOf } from './dates';
 import { winningInsights } from './analytics';
-import { CAROUSEL_TEST_THEME, CAROUSEL_THEME, IMAGE_THEME, isCarouselDay, isCarouselThursday, isImageThursday } from './week';
+import { samePlace, slotsOn, type DaySlot } from './week';
 import { festivalOn } from './festivals';
 import { pickScene, recentLooks } from './scenes';
 import { angleFor, dayWish, overusedWords, searchWordFor } from './fresh';
@@ -19,25 +19,19 @@ export type Format = 'reel' | 'image' | 'carousel' | 'story';
 /** Formats that are feed posts with a caption (everything but story frames). */
 export const hasCaption = (f: Format) => f !== 'story';
 
-export function slotFor(date: string, settings: Settings): Slot | undefined {
-  return settings.slots.find((s) => s.weekday === weekdayOf(date));
-}
+export type PlanSlot = Pick<DaySlot, 'time' | 'theme' | 'set' | 'format'> & {
+  /** The day's second post: the photo or carousel after the reel. */
+  second?: boolean;
+};
 
-export interface PlanSlot {
-  time: string;
-  theme: string;
-  set: DayKey;
-  /** The planned format: a reel slot, the monthly carousel, or the every-other-Thursday image. */
-  format: 'reel' | 'image' | 'carousel';
-}
+/** Everything planned for a date, in the order it goes out. */
+export const planSlots = (date: string, settings: Settings): PlanSlot[] =>
+  slotsOn(date, settings).map(({ time, theme, set, format }, n) => ({ time, theme, set, format, ...(n ? { second: true } : {}) }));
 
-/** The plan for a date: its reel slot, an image Thursday, or nothing (a rest day). */
-export function planSlot(date: string, settings: Settings): PlanSlot | undefined {
-  const s = slotFor(date, settings);
-  if (s) return isCarouselDay(date, settings) ? { time: s.time, theme: CAROUSEL_THEME, set: s.set, format: 'carousel' } : { time: s.time, theme: s.theme, set: s.set, format: 'reel' };
-  if (isCarouselThursday(date)) return { time: settings.imageThursday.time, theme: CAROUSEL_TEST_THEME, set: 'sun', format: 'carousel' };
-  if (weekdayOf(date) === 4 && isImageThursday(date, settings)) return { time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
-  return undefined;
+/** The plan for a post of this kind on a date; without a kind the day's first post. Nothing on a rest day. */
+export function planSlot(date: string, settings: Settings, format?: Format): PlanSlot | undefined {
+  const slots = planSlots(date, settings);
+  return (format && slots.find((s) => samePlace(date, settings, s.format, format))) || slots[0];
 }
 
 /** Slots whose theme is a remake take the next line from the remake bank. */
@@ -46,7 +40,7 @@ export const isRemakeTheme = (theme: string | undefined) => /remake/i.test(theme
 /** A remake day: the remake slot, once a week (Wednesday). Over 412 reels, remakes of winners reached as
  *  many people as new lines did, not more (27 Dec 2026), so Sunday is a new line again. */
 export function isRemakeDay(date: string, settings: Settings): boolean {
-  const slot = planSlot(date, settings);
+  const slot = planSlot(date, settings, 'reel');
   if (!slot || slot.format !== 'reel' || festivalOn(date)) return false;
   return isRemakeTheme(slot.theme);
 }
@@ -57,9 +51,9 @@ export function nextRemakes(posts: Post[], settings: Settings, n = 8): Settings[
   return (settings.remakeBank ?? []).filter((r) => !used.has(r.line.trim().toLowerCase())).slice(0, n);
 }
 
-export function hashtagsFor(date: string, settings: Settings): string[] {
-  const set: DayKey = planSlot(date, settings)?.set ?? 'sat';
-  return settings.hashtagSets[set];
+export function hashtagsFor(date: string, settings: Settings, format?: Format): string[] {
+  const set = planSlot(date, settings, format)?.set ?? 'sat';
+  return settings.hashtagSets[set] ?? defaultSettings.hashtagSets[set];
 }
 
 /**
@@ -78,13 +72,14 @@ export function nextAsk(posts: Post[], today: string, mode: Settings['askMode'] 
 }
 
 /** The ask's wording for a date: rotates through the variants so no two days in a row read the same. */
-export function askLine(settings: Settings, ask: AskKey, date: string): string {
-  const list = settings.askVariants?.[ask]?.filter((l) => l.trim()) ?? [];
+export function askLine(settings: Settings, ask: AskKey, date: string, morning = true): string {
+  const list = settings.askVariants?.[ask]?.filter((l) => l.trim() && (morning || !/morning|start|coffee/i.test(l))) ?? [];
   if (!list.length) return settings.asks[ask];
   return list[Math.abs(daysBetween('2026-01-01', date)) % list.length];
 }
 
-export function greetingFor(date: string): string {
+export function greetingFor(date: string, morning = true): string {
+  if (!morning) return `Good evening. ${dayWish(date)} 🌿`;
   const fest = festivalOn(date);
   if (fest) return `Good morning, and ${fest.greeting} to you and yours ☀️`;
   const weekday = weekdayOf(date);
@@ -115,13 +110,15 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
   const q = (format === 'reel' || format === 'image') && quote?.trim() ? quote.trim() : undefined;
   if (q) remakeOf = undefined;
   const looks = recentLooks(posts, date);
-  const slot = planSlot(date, settings);
-  const fest = festivalOn(date);
+  const slot = planSlot(date, settings, format);
+  // A festival is the day's first post; the evening photo stays an ordinary one.
+  const fest = slot?.second ? undefined : festivalOn(date);
   // What went out: the words on the picture when known (what people saw), and the caption's first line.
   // Newest first: the list sent is the last 30, and posts come from the database in id order.
   const recent = [...posts].filter((p) => !p.deleted_at && p.firstLine).sort((a, b) => a.date.localeCompare(b.date)).flatMap((p) => (p.screenText && lineOf(p) !== p.firstLine ? [lineOf(p)!, p.firstLine!] : [p.firstLine!]));
   const time = slot?.time ?? '07:00';
-  const c = creativeFor(date, { ask, morning: time < '12:00', format });
+  const morning = time < '12:00';
+  const c = creativeFor(date, { ask, morning, format });
   return {
     format,
     date,
@@ -129,14 +126,14 @@ export function buildRequest({ format, date, settings, posts, ask, idea, remakeO
     time: slot?.time ?? '07:00',
     // A festival takes over the day's theme: a warm, sendable greeting, still in the page voice.
     theme: fest ? `${fest.name} greeting (warm and sendable, still calm, no sales tone)` : slot?.theme ?? 'Calm morning',
-    greeting: greetingFor(date),
-    hashtags: hashtagsFor(date, settings),
+    greeting: greetingFor(date, morning),
+    hashtags: hashtagsFor(date, settings, format),
     idea: idea || (fest ? fest.idea : undefined),
     remakeOf: remakeOf || undefined,
-    ask: c.sendTo ? sendToAsk(c.sendTo) : askLine(settings, ask, date),
+    ask: c.sendTo ? sendToAsk(c.sendTo) : askLine(settings, ask, date, morning),
     sendTo: c.sendTo,
     // Festivals are always a wish; stories have no quote line.
-    lineType: format === 'story' || q ? undefined : fest ? 'wish' : (lineType ?? c.lineType),
+    lineType: format === 'story' || q ? undefined : fest ? 'wish' : (lineType ?? (morning ? c.lineType : 'thought')), // the wish is a morning wish
     captionStyle: c.captionStyle,
     captionOpen: captionOpenFor(date, format),
     lightMood: c.lightMood,

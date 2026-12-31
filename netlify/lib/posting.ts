@@ -47,7 +47,7 @@ export interface Deps {
 
 const LOCK_MS = 60_000; // longer than a function may run
 const SETTLE_MS = 45_000;
-/** The morning's last run is 15 minutes after 7:00. */
+/** The last run is 15 minutes after 7:00. */
 export const LAST_RUN = 13 * 60_000;
 const ALREADY = { state: 'failed', error: 'A post with this first line is already on Instagram, so Socia did not post it again.' } as const;
 /** Instagram writes "+0000", which is not a strict time. */
@@ -202,7 +202,7 @@ export function changedSince(job: PostJob, post: Awaited<ReturnType<Store['plann
 }
 
 /**
- * The 7:00 run. It comes round every 5 minutes from 6:55: the first gives Instagram the pictures, the one at
+ * The 7:00 run, morning and evening. It comes round every 5 minutes from 6:55: the first gives Instagram the pictures, the one at
  * 7:00 posts, and the later ones finish what got stuck. Gives back the jobs that ended, to tell you.
  */
 export async function runSeven(deps: Deps): Promise<PostJob[]> {
@@ -218,7 +218,7 @@ export async function runSeven(deps: Deps): Promise<PostJob[]> {
       if (why) job = await stop(j.id, why, store);
       else {
         job = await work(j.id, deps, 12_000);
-        // The last run of the morning: say so rather than leave it hanging.
+        // The last run: say so rather than leave it hanging.
         if (!isOver(job) && late > LAST_RUN) job = await stop(j.id, 'Instagram took too long.', store);
       }
     } catch {

@@ -104,6 +104,8 @@ export const ReelDraft = z.object({
   soundOn: z.boolean().default(true),
   caption: z.string().max(5000).default(''),
   createdAt: z.iso.datetime(),
+  /** The day it is for. null: the owner took it off its day. Missing on drafts from before this. */
+  day: z.iso.date().nullable().optional(),
 });
 export type ReelDraft = z.infer<typeof ReelDraft>;
 

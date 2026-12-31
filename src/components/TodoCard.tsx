@@ -6,10 +6,11 @@ import type { Settings } from '../settings';
 import { Card, CardHeader } from '../ui';
 import { CopyButton } from '../ui/CopyButton';
 import { dueLabel, openTodos, type Todo } from '../todos';
+import { useKept } from '../kept';
 
 /** Your own jobs outside Socia, soonest first. Tick one off and it moves to "Done". */
 export function TodoCard({ settings, today }: { settings: Settings; today: string }) {
-  const [adding, setAdding] = useState('');
+  const [adding, setAdding] = useKept('todo', '');
   const [showDone, setShowDone] = useState(false);
   const list = settings.todos ?? [];
   const open = openTodos(list);

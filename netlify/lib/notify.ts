@@ -1,5 +1,5 @@
 import type { Post } from '../../src/db';
-import { defaultSettings, type Settings } from '../../src/settings';
+import { defaultSettings, withDefaults, type Settings } from '../../src/settings';
 import { addDays, mondayOf, weekdayOf } from '../../src/dates';
 import { buildWeek, daysSinceLastPost, type DayPlan } from '../../src/week';
 import { recapDue, reviewDue } from '../../src/review';
@@ -17,11 +17,12 @@ import type { PushMessage } from './push';
  *  07:30  comments   N comments waiting (or: you posted this morning, reply to the first comments)
  *  08:30  comments   ...second check
  *  18:00  sunday     (Sundays) Plan my week: how many slots next week are open
+ *  18:00  tonight    (other days) The photo or carousel for 7 pm, on the days that have one
  *  20:00  comments   You posted this evening: check comments
  *  21:00  comments   ...second reminder
  *  21:00  tomorrow   Tomorrow's slot is still empty
  */
-export type Slot = 'morning' | 'story705' | 'morning730' | 'morning830' | 'sunday' | 'evening8' | 'evening9';
+export type Slot = 'morning' | 'story705' | 'morning730' | 'morning830' | 'sunday' | 'tonight' | 'evening8' | 'evening9';
 
 const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
 const open = (d: DayPlan) => !!d.slot && (!d.post || d.post.status === 'empty' || (d.post.status === 'idea' && !d.post.pkg));
@@ -31,7 +32,7 @@ export function slotForIstTime(hour: number, minute: number, weekday: number): S
   if (hour === 7 && minute < 15) return 'story705';
   if (hour === 7 && minute >= 15) return 'morning730';
   if (hour === 8) return 'morning830';
-  if (hour === 18 && weekday === 0) return 'sunday';
+  if (hour === 18) return weekday === 0 ? 'sunday' : 'tonight';
   if (hour === 20) return 'evening8';
   if (hour === 21) return 'evening9';
   return null;
@@ -68,31 +69,47 @@ function waitingMessage(n: number, slot: Slot): PushMessage {
   };
 }
 
+/** Create on that day: it opens the draft that is there, or an empty post for it. */
+const writeUrl = (day: string, second = false) => `/?tab=create&day=${day}${second ? '&post=photo' : ''}`;
+const THING = { reel: 'reel', image: 'photo', carousel: 'carousel' } as const;
+
+/** A reel draft that has its day (src/reelDraft.ts): on that day it is the post, as on Plan. */
+export interface DayReel {
+  title: string;
+  day: string;
+}
+
 export function messagesFor(
   slot: Slot,
   today: string,
   posts: Post[],
   settingsIn: Partial<Settings> | null,
-  extra: { waitingComments?: number | null } = {},
+  extra: { waitingComments?: number | null; reels?: DayReel[] } = {},
 ): PushMessage[] {
   const waiting = extra.waitingComments ?? null;
-  const settings: Settings = { ...defaultSettings, ...(settingsIn ?? {}) };
+  const settings: Settings = withDefaults(settingsIn ?? undefined);
   const prefs = { ...defaultSettings.notify, ...(settings.notify ?? {}) };
   const live = posts.filter((p) => !p.deleted_at);
   const week = buildWeek(mondayOf(today), settings, live);
-  const day = (date: string) => week.find((d) => d.date === date) ?? buildWeek(mondayOf(date), settings, live).find((d) => d.date === date)!;
+  /** The posts of a date: one, or the reel and then the photo. */
+  const daysOn = (date: string) => (mondayOf(date) === mondayOf(today) ? week : buildWeek(mondayOf(date), settings, live)).filter((d) => d.date === date);
+  const day = (date: string) => daysOn(date)[0];
+  const reelOn = (date: string) => (day(date).post?.status === 'posted' ? undefined : extra.reels?.find((r) => r.day === date));
   const out: PushMessage[] = [];
 
   if (slot === 'morning' && prefs.today) {
     const d = day(today);
-    if (d.slot && d.post?.status !== 'posted') {
+    const reel = reelOn(today);
+    if (reel) {
+      out.push({ title: `Today's reel · ${d.post?.time ?? d.slot?.time ?? '07:00'}`, body: `"${reel.title}" is on Plan: make the video if you have not yet, then post it.`, url: '/?tab=plan', tag: 'today' });
+    } else if (d.slot && d.post?.status !== 'posted') {
       const at = d.slot.time;
       if (d.post?.status === 'ready') {
         out.push({ title: `Today's ${d.slot.format} is Ready · ${at}`, body: d.post.firstLine ?? d.slot.theme, url: '/?tab=plan', tag: 'today' });
       } else if (isDraft(d.post)) {
-        out.push({ title: `Today's draft is waiting · ${at}`, body: `Review "${d.post!.firstLine ?? d.slot.theme}" and save it as Ready.`, url: '/?tab=create', tag: 'today' });
+        out.push({ title: `Today's draft is waiting · ${at}`, body: `Review "${d.post!.firstLine ?? d.slot.theme}" and save it as Ready.`, url: writeUrl(today), tag: 'today' });
       } else {
-        out.push({ title: `Today's slot is empty · ${at}`, body: `Theme: ${d.slot.theme}. Tap to write it.`, url: '/?tab=create', tag: 'today' });
+        out.push({ title: `Today's slot is empty · ${at}`, body: `Theme: ${d.slot.theme}. Tap to write it.`, url: writeUrl(today), tag: 'today' });
       }
     }
     // Never more than 2 days without a post (the playbook's biggest finding).
@@ -101,7 +118,7 @@ export function messagesFor(
     if (gap != null && gap >= 2 && !goingOut) {
       const note = `${gap} days since your last post. Gaps caused most of the decline: post today, even a remake.`;
       if (out.length) out[out.length - 1] = { ...out[out.length - 1], body: `${out[out.length - 1].body} ${note}` };
-      else out.push({ title: `${gap} days since your last post`, body: 'Gaps caused most of the decline. Post today, even a remake from the bank.', url: '/?tab=create', tag: 'gap' });
+      else out.push({ title: `${gap} days since your last post`, body: 'Gaps caused most of the decline. Post today, even a remake from the bank.', url: writeUrl(today), tag: 'gap' });
     }
   }
 
@@ -168,13 +185,29 @@ export function messagesFor(
     }
   }
 
+  // An hour before the evening photo or carousel.
+  if (slot === 'tonight' && prefs.today) {
+    const d = daysOn(today).find((x) => x.second);
+    if (d?.slot && d.post?.status !== 'posted') {
+      const what = THING[d.slot.format];
+      const line = d.post?.firstLine ?? d.slot.theme;
+      if (d.post?.status === 'ready') out.push({ title: `Tonight's ${what} · 7:00 pm`, body: `"${line}" is Ready. If you set it to go out by itself, there is nothing to do.`, url: '/?tab=plan', tag: 'tonight' });
+      else if (isDraft(d.post)) out.push({ title: `Tonight's ${what} is still a draft · 7:00 pm`, body: `Review "${line}" and save it as Ready.`, url: writeUrl(today, true), tag: 'tonight' });
+      else out.push({ title: `Tonight's ${what} is not written yet · 7:00 pm`, body: 'Tap to write it. If tonight is too much, skip it: the reel matters more.', url: writeUrl(today, true), tag: 'tonight' });
+    }
+  }
+
   if (slot === 'evening9' && prefs.tomorrow) {
     const tomorrow = addDays(today, 1);
-    const d = day(tomorrow);
-    if (open(d)) {
-      out.push({ title: "Tomorrow's slot is still empty", body: `${d.slot!.time} · ${d.slot!.theme}. Tap to write it.`, url: '/?tab=create', tag: 'tomorrow' });
+    const reel = reelOn(tomorrow);
+    // The first of tomorrow's posts that still needs you.
+    const d = daysOn(tomorrow).find((x) => open(x) || isDraft(x.post)) ?? day(tomorrow);
+    if (reel) {
+      out.push({ title: "Tomorrow's reel", body: `"${reel.title}": make the video tonight if you have not yet, and the morning is easy.`, url: '/?tab=plan', tag: 'tomorrow' });
+    } else if (open(d)) {
+      out.push({ title: "Tomorrow's slot is still empty", body: `${d.slot!.time} · ${d.slot!.theme}. Tap to write it.`, url: writeUrl(tomorrow, d.second), tag: 'tomorrow' });
     } else if (isDraft(d.post)) {
-      out.push({ title: "Tomorrow's draft isn't Ready yet", body: `Review "${d.post!.firstLine ?? d.slot!.theme}" tonight.`, url: '/?tab=create', tag: 'tomorrow' });
+      out.push({ title: "Tomorrow's draft isn't Ready yet", body: `Review "${d.post!.firstLine ?? d.slot!.theme}" tonight.`, url: writeUrl(tomorrow, d.second), tag: 'tomorrow' });
     }
   }
   return out;

@@ -86,7 +86,8 @@ export function carouselTest(days: GrowthDay[] | undefined, posts: Post[], from:
   const pick = (test: (d: GrowthDay) => boolean) => settled.filter(test).map((d) => d.follows);
   const group = (label: string, f: number[]): FollowGroup => ({ label, n: f.length, avg: f.length ? f.reduce((a, b) => a + b, 0) / f.length : null });
   const carousel = group('Carousel Thursdays', pick((d) => weekdayOf(d.day) === 4 && posted(d.day).some((p) => p.format === 'carousel')));
-  const reels = group('Reel days', pick((d) => posted(d.day).some((p) => p.format === 'reel')));
+  // From 7 January those Thursdays have a reel too: they count as carousel days only.
+  const reels = group('Reel days', pick((d) => posted(d.day).some((p) => p.format === 'reel') && !posted(d.day).some((p) => p.format === 'carousel')));
   const none = group('No post', pick((d) => posted(d.day).length === 0));
   return { groups: [carousel, reels, none], ready: carousel.n >= 4 && reels.n >= 4 };
 }

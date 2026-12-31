@@ -13,6 +13,7 @@ import type { DayKey, Settings } from './settings';
 import { WEEKDAYS } from './dates';
 import { compact, pullNow, syncStats, type StatsResponse } from './stats';
 import { ProblemsCard } from './components/ProblemsCard';
+import { useKept } from './kept';
 
 const when = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '–';
@@ -350,11 +351,17 @@ function InstagramCard() {
   );
 }
 
-const SETS: (DayKey | 'hard')[] = ['mon', 'wed', 'fri', 'sat', 'sun', 'hard'];
+const SETS: (DayKey | 'hard')[] = ['mon', 'wed', 'fri', 'sat', 'sun', 'eve', 'hard'];
 
 export function SettingsSheet({ settings, onClose }: { settings: Settings; onClose: () => void }) {
   const session = useSession();
-  const [draft, setDraft] = useState<Settings>(settings);
+  // Only what you changed here and did not save yet is kept, so it never covers what another device saved.
+  const [opened, setOpened] = useState(settings);
+  const [typed, setTyped] = useKept<Partial<Settings>>('settings', {});
+  const [backAgain, setBackAgain] = useState(Object.keys(typed).length > 0);
+  const draft: Settings = { ...opened, ...typed };
+  const setDraft = (next: Settings) =>
+    setTyped(Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(opened[k as keyof Settings]))) as Partial<Settings>);
   const [saved, setSaved] = useState(false);
   const yours = changedNames(draft);
 
@@ -362,6 +369,9 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
     // Keep what other screens changed while Settings was open (the checklist, the monthly check).
     const latest = await getSettings();
     await saveSettings({ ...draft, profileSetup: latest.profileSetup, accountCheck: latest.accountCheck });
+    setOpened(draft);
+    setTyped({});
+    setBackAgain(false);
     toast('Settings saved');
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
@@ -378,7 +388,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div key={String(backAgain)} className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <p className="m-0 text-sm text-muted">
           {yours.length ? `You changed: ${yours.join(', ')}. The rest follows the app.` : 'Everything follows the app. Tap a group to change something.'}
@@ -387,6 +397,19 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
           <X size={20} aria-hidden="true" />
         </Button>
       </div>
+      {backAgain && (
+        <Card tone="info">
+          <p className="m-0 text-sm">Your last changes are still here, but not saved yet.</p>
+          <div className="flex gap-2">
+            <Button className="flex-1" onClick={() => { setTyped({}); setBackAgain(false); }}>
+              Undo them
+            </Button>
+            <Button variant="primary" className="flex-1" onClick={() => void save()}>
+              Save them
+            </Button>
+          </div>
+        </Card>
+      )}
 
       <Section title="Your page" hint="Page name, voice, posting days and themes, hashtags">
         <Card>
@@ -449,7 +472,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
           {SETS.map((k) => (
             <div key={k} className="flex flex-col gap-1">
               <label htmlFor={`set-${k}`} className="text-xs text-muted capitalize">
-                {k === 'hard' ? 'Hard day' : k}
+                {k === 'hard' ? 'Hard day' : k === 'eve' ? 'Evening photo or carousel' : k === 'wed' ? 'Wed, Tue' : k === 'fri' ? 'Fri, Thu' : k}
               </label>
               <input
                 id={`set-${k}`}
@@ -462,7 +485,7 @@ export function SettingsSheet({ settings, onClose }: { settings: Settings; onClo
         </Card>
       </Section>
 
-      <Section title="Plan and posts" hint="Asks, image days, the monthly carousel, sign-off, remakes, scenes, pages to comment on">
+      <Section title="Plan and posts" hint="Asks, photo days, the monthly carousel, sign-off, remakes, scenes, pages to comment on">
         <PlanRulesCard draft={draft} setDraft={setDraft} />
       </Section>
 
@@ -521,7 +544,7 @@ function LinesArea({ initial, onLines, rows, placeholder }: { initial: string; o
 }
 const select = 'min-h-11 rounded-xl border border-line bg-ground px-3 text-sm';
 
-/** The plan's rules that used to live only in code: ask, image Thursdays, monthly carousel, sign-off, remakes, scenes. */
+/** The plan's rules that used to live only in code: ask, photo days, monthly carousel, sign-off, remakes, scenes. */
 function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Settings) => void }) {
   const carousel = draft.monthlyCarousel ?? { enabled: true, weekday: 6 };
   return (
@@ -535,38 +558,31 @@ function PlanRulesCard({ draft, setDraft }: { draft: Settings; setDraft: (s: Set
           <option value="alternate">Alternate Send and Save (a test)</option>
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Image post on Thursdays
-        <select
-          className={select}
-          value={draft.imageThursday.everyWeeks}
-          onChange={(e) => setDraft({ ...draft, imageThursday: { ...draft.imageThursday, everyWeeks: Number(e.target.value) } })}
-        >
-          <option value={0}>Off</option>
-          <option value={1}>Every Thursday</option>
-          <option value={2}>Every other Thursday</option>
-          <option value={4}>Every fourth Thursday</option>
-        </select>
-      </label>
       <div className="flex flex-col gap-1 text-xs text-muted">
+        A photo or carousel at 7:00 pm, next to that day's reel (from 4 January)
+        <div role="group" aria-label="Photo and carousel days" className="grid grid-cols-7 gap-1.5">
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+            const on = draft.postDays.weekdays.includes(d);
+            const next = on ? draft.postDays.weekdays.filter((x) => x !== d) : [...draft.postDays.weekdays, d];
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={on}
+                aria-label={WEEKDAYS[d]}
+                onClick={() => setDraft({ ...draft, postDays: { ...draft.postDays, weekdays: next.sort((a, b) => a - b) } })}
+                className={`min-h-11 rounded-xl text-sm font-medium border ${on ? 'bg-accent text-ground border-transparent' : 'border-line text-muted'}`}
+              >
+                {WEEKDAYS[d].slice(0, 2)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
         <label className="flex items-center gap-2 text-sm text-ink">
           <input type="checkbox" checked={carousel.enabled} onChange={(e) => setDraft({ ...draft, monthlyCarousel: { ...carousel, enabled: e.target.checked } })} />
-          One carousel a month, in place of that day's reel
+          One carousel a month, in place of the first photo
         </label>
-        <select
-          className={select}
-          disabled={!carousel.enabled}
-          aria-label="Monthly carousel day"
-          value={carousel.weekday}
-          onChange={(e) => setDraft({ ...draft, monthlyCarousel: { ...carousel, weekday: Number(e.target.value) } })}
-        >
-          {draft.slots.map((s) => (
-            <option key={s.weekday} value={s.weekday}>
-              First {WEEKDAYS[s.weekday]} of the month
-            </option>
-          ))}
-        </select>
-      </div>
       <label className="flex flex-col gap-1 text-xs text-muted">
         Sign-off (one line each, added under every caption; {'{year}'} becomes the year)
         <LinesArea rows={2} initial={draft.signOff.join('\n')} onLines={(signOff) => setDraft({ ...draft, signOff })} />

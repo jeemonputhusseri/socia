@@ -40,6 +40,7 @@ export function playbookTargets(
   const last = (days: number) => feed.filter((p) => p.date > addDays(today, -days) && p.date <= today);
 
   const reelsWeek = last(7).filter((p) => p.status === 'posted' && p.format === 'reel').length;
+  const postsWeek = last(7).filter((p) => p.status === 'posted' && p.format !== 'reel').length;
   const reels30 = last(30).filter((p) => p.format === 'reel' && p.stats?.views != null);
   const views = median(reels30.map((p) => p.stats!.views!));
   const shares = median(reels30.map((p) => perThousand(p.stats?.shares, p.stats?.views)).filter((n): n is number => n != null));
@@ -51,7 +52,8 @@ export function playbookTargets(
   // Shares: reels with 100+ shares had no more follows that day than the rest (19 Dec 2026, 19 post days),
   // so shares spread the quote without bringing the page followers. Still a reach target.
   const rows: Target[] = [
-    { label: 'Reels a week', baseline: '0–2', actual: reelsWeek, shown: String(reelsWeek), week4: 5, week12: 5, week4Text: '5', week12Text: '5–6', note: 'Posted in the last 7 days' },
+    { label: 'Reels a week', baseline: '0–2', actual: reelsWeek, shown: String(reelsWeek), week4: 7, week12: 7, week4Text: '7', week12Text: '7', note: 'Posted in the last 7 days' },
+    { label: 'Photos and carousels a week', baseline: 'not counted', actual: postsWeek, shown: String(postsWeek), week4: 2, week12: 2, week4Text: '2', week12Text: '2', note: 'Posted in the last 7 days' },
     { label: 'Median reel views', baseline: '~2,200', actual: views, shown: views != null ? Math.round(views).toLocaleString('en-IN') : '–', week4: 5000, week12: 10000, week4Text: '5K', week12Text: '10K–15K', note: 'Reels from the last 30 days' },
     { label: 'Shares per 1,000 views', baseline: '~7', actual: shares, shown: shares != null ? shares.toFixed(1) : '–', week4: 20, week12: 25, week4Text: '20', week12Text: '25+', note: 'Brings reach; so far not follows' },
     { label: 'New followers a day', baseline: '~10', actual: perDay, shown: perDay != null ? perDay.toFixed(1) : '–', week4: 15, week12: 25, week4Text: '15', week12Text: '25', note: perDay == null ? 'Needs two mornings of follower counts' : `Over ${span} days` },

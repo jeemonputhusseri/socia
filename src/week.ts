@@ -2,46 +2,90 @@ import type { Post } from './db';
 import type { Settings, Slot } from './settings';
 import { addDays, daysBetween, hourIST, todayIST, WEEKDAYS, weekdayOf } from './dates';
 
+export type DaySlot = Slot & { format: 'reel' | 'image' | 'carousel' };
+type AnyFormat = Post['format'];
+
+/** One post of a day. Most days have one entry; a day with a reel and a photo or carousel has two. */
 export interface DayPlan {
+  /** Unique in the week: the date, and "-2" behind it for a day's second post. */
+  key: string;
   date: string;
   weekday: number;
-  slot: (Slot & { format: 'reel' | 'image' | 'carousel' }) | null;
+  /** The photo or carousel that comes after the day's reel. The story belongs to the first. */
+  second: boolean;
+  slot: DaySlot | null;
   post: Post | undefined;
   /** The day's story frames, if any were written. */
   story: Post | undefined;
 }
 
 const RANK = { posted: 0, ready: 1, idea: 2, empty: 3 } as const;
-/** When a day has more than one feed post, show the one that went out (then Ready, a draft, empty). */
+/** When a day has more than one feed post, show the one that went out (then Ready, a draft, empty); of two that did, the one people saw. */
 export function bestOf(list: Post[]): Post | undefined {
-  return [...list].sort((a, b) => RANK[a.status] - RANK[b.status] || Number(!a.igId) - Number(!b.igId))[0];
+  return [...list].sort((a, b) => RANK[a.status] - RANK[b.status] || Number(!a.igId) - Number(!b.igId) || (b.stats?.views ?? 0) - (a.stats?.views ?? 0))[0];
 }
 
-/** The 7 days starting at `monday`, each with its slot (if any) and the post filling it. */
-export function buildWeek(monday: string, settings: Settings, posts: Post[]): DayPlan[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(monday, i);
-    const weekday = weekdayOf(date);
-    let slot: DayPlan['slot'] = null;
-    const reel = settings.slots.find((s) => s.weekday === weekday);
-    if (reel) slot = isCarouselDay(date, settings) ? { ...reel, theme: CAROUSEL_THEME, format: 'carousel' } : { ...reel, format: 'reel' };
-    else if (weekday === 4 && isCarouselThursday(date)) {
-      slot = { weekday, time: settings.imageThursday.time, theme: CAROUSEL_TEST_THEME, set: 'sun', format: 'carousel' };
-    } else if (weekday === 4 && isImageThursday(date, settings)) {
-      slot = { weekday, time: settings.imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' };
+const isReel = (f: AnyFormat) => f === 'reel';
+
+/** What is planned for a date, in the order it goes out: nothing, one post, or the reel and a photo or carousel. */
+export function slotsOn(date: string, settings: Settings): DaySlot[] {
+  const weekday = weekdayOf(date);
+  const carousel = isCarouselDay(date, settings);
+  const reel = settings.slots.find((s) => s.weekday === weekday && (!s.from || date >= s.from));
+  const { postDays, imageThursday } = settings;
+  if (date >= postDays.from) {
+    const out: DaySlot[] = reel ? [{ ...reel, format: 'reel' }] : [];
+    if (postDays.weekdays.includes(weekday)) {
+      const set = postDays.time < '12:00' ? ('sun' as const) : ('eve' as const);
+      const at = { weekday, time: postDays.time, set };
+      if (isCarouselThursday(date)) out.push({ ...at, theme: CAROUSEL_TEST_THEME, format: 'carousel' });
+      else if (carousel) out.push({ ...at, theme: CAROUSEL_THEME, format: 'carousel' });
+      else out.push({ ...at, theme: IMAGE_THEME, format: 'image' });
     }
-    const post = bestOf(posts.filter((p) => p.date === date && !p.deleted_at && p.format !== 'story'));
+    return out.sort((a, b) => a.time.localeCompare(b.time));
+  }
+  if (reel) return [carousel ? { ...reel, theme: CAROUSEL_THEME, format: 'carousel' } : { ...reel, format: 'reel' }];
+  if (isCarouselThursday(date)) return [{ weekday, time: imageThursday.time, theme: CAROUSEL_TEST_THEME, set: 'sun', format: 'carousel' }];
+  if (weekday === 4 && isImageThursday(date, settings)) return [{ weekday, time: imageThursday.time, theme: IMAGE_THEME, set: 'sun', format: 'image' }];
+  return [];
+}
+
+/** Two posts of a day want the same place. A story never does; a reel and a photo only when the day has one place. */
+export function samePlace(date: string, settings: Settings, a: AnyFormat, b: AnyFormat): boolean {
+  if (a === 'story' || b === 'story') return a === b;
+  return isReel(a) === isReel(b) || slotsOn(date, settings).length < 2;
+}
+
+/** The 7 days starting at `monday`, each with its slot (if any) and the post filling it; two entries for a day with two posts. */
+export function buildWeek(monday: string, settings: Settings, posts: Post[]): DayPlan[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i)).flatMap((date): DayPlan[] => {
+    const weekday = weekdayOf(date);
+    const slots = slotsOn(date, settings);
+    const feed = posts.filter((p) => p.date === date && !p.deleted_at && p.format !== 'story');
     const story = posts.find((p) => p.date === date && !p.deleted_at && p.format === 'story');
-    return { date, weekday, slot, post, story };
+    if (slots.length < 2) return [{ key: date, date, weekday, second: false, slot: slots[0] ?? null, post: bestOf(feed), story }];
+    return slots.map((slot, n) => {
+      const post = bestOf(feed.filter((p) => isReel(p.format) === isReel(slot.format)));
+      // Written while the day had another time: it goes out at the time of its place.
+      const moved = post && post.status !== 'posted' && !post.igId && post.time !== slot.time;
+      return { key: n ? `${date}-${n + 1}` : date, date, weekday, second: n > 0, slot, post: moved ? { ...post, time: slot.time } : post, story: n ? undefined : story };
+    });
   });
 }
 
 /** The theme of the monthly carousel (the playbook's sendable wishes carousel). */
 export const CAROUSEL_THEME = 'Sendable wishes carousel';
 
-/** The first chosen weekday of the month (first Saturday by default), when it has a reel slot. */
+/** The month's first photo day. Until the week had photo days: the first chosen weekday (Saturday), when it has a reel. */
 export function isCarouselDay(date: string, settings: Settings): boolean {
   const m = settings.monthlyCarousel ?? { enabled: true, weekday: 6 }; // older saved settings lack it
+  const { from, weekdays } = settings.postDays;
+  if (date >= from) {
+    // The month the new week starts in has had its carousel on the old day.
+    if (!m.enabled || date.slice(0, 7) === from.slice(0, 7) || !weekdays.includes(weekdayOf(date))) return false;
+    const day = Number(date.slice(8, 10));
+    return Array.from({ length: day - 1 }, (_, i) => addDays(date, -1 - i)).every((d) => !weekdays.includes(weekdayOf(d)));
+  }
   return m.enabled && weekdayOf(date) === m.weekday && Number(date.slice(8, 10)) <= 7 && settings.slots.some((s) => s.weekday === m.weekday);
 }
 
@@ -86,11 +130,12 @@ export function weekWarnings(week: DayPlan[], allPosts: Post[], now: Date = new 
   }
 
   const count = week.filter((d) => d.post && d.post.status !== 'empty').length;
-  if (count > 6) out.push(`${count} posts this week; keep it to 5 or 6.`);
+  const planned = week.filter((d) => d.slot).length;
+  if (count > Math.max(6, planned)) out.push(`${count} posts this week; keep it to ${planned > 6 ? planned : '5 or 6'}.`);
 
   const today = todayIST(now);
-  const tomorrow = week.find((d) => d.date === addDays(today, 1));
-  if (tomorrow?.slot && (!tomorrow.post || tomorrow.post.status === 'empty' || tomorrow.post.status === 'idea') && hourIST(now) >= 21) {
+  const tomorrow = week.filter((d) => d.date === addDays(today, 1));
+  if (hourIST(now) >= 21 && tomorrow.some((d) => d.slot && (!d.post || d.post.status === 'empty' || (d.post.status === 'idea' && !d.post.pkg)))) {
     out.push("Tomorrow's slot is still empty.");
   }
 
@@ -99,12 +144,12 @@ export function weekWarnings(week: DayPlan[], allPosts: Post[], now: Date = new 
 
   out.push(...timeWarnings(week));
 
-  // Carousels did 0.28x on this page: one test a month at most.
+  // Carousels did 0.28x on this page: one a month at most, next to the Thursday test Socia itself plans.
   for (const month of new Set(week.map((d) => d.date.slice(0, 7)))) {
-    const n = carouselsInMonth(allPosts, month).length;
+    const n = extraCarousels(allPosts, month).length;
     if (n > 1) out.push(`${n} carousels in ${MONTH_NAMES[Number(month.slice(5)) - 1]}. They did 0.28x your usual; keep it to one test a month.`);
   }
-  return out;
+  return [...new Set(out)];
 }
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -113,6 +158,9 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 export function carouselsInMonth(posts: Post[], month: string): Post[] {
   return posts.filter((p) => !p.deleted_at && p.format === 'carousel' && p.status !== 'empty' && p.date.startsWith(month));
 }
+
+/** The ones you added yourself or for the monthly day: without the Thursday test, which Socia plans. */
+export const extraCarousels = (posts: Post[], month: string): Post[] => carouselsInMonth(posts, month).filter((p) => !isCarouselThursday(p.date));
 
 const isFeed = (p: Post) => !p.deleted_at && p.format !== 'story';
 
@@ -151,7 +199,9 @@ const clock = (t: string) => {
 
 /** Pure: warnings about posting times this week: a slot set outside the window, posts that went out
  *  outside it. (Socia learns a post is out at the next pull, so it can't warn on the morning itself.) */
-export function timeWarnings(week: DayPlan[]): string[] {
+export function timeWarnings(all: DayPlan[]): string[] {
+  // The evening photo has its own time.
+  const week = all.filter((d) => d.slot?.set !== 'eve');
   const out: string[] = [];
   const day = (d: DayPlan) => WEEKDAYS[d.weekday];
   const offSlots = week.filter((d) => d.slot && !onTime(d.slot.time));

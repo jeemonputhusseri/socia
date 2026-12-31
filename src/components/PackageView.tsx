@@ -8,6 +8,7 @@ import { scoreHook } from '../hooks';
 import { coverLine, newerLine, quoteAt, sameLine, withCover } from '../cover';
 import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
+import { markMade } from '../made';
 import type { GreetingOption } from '../greetings';
 
 // Loaded when a reel is shown: the video maker is no use anywhere else.
@@ -296,7 +297,7 @@ export function PackageView({
             </Card>
           )}
           <Suspense fallback={null}>
-            {pkg.kind === 'reel' ? <ReelMaker pkg={pkg} caption={caption} handle={handle} /> : <PhotoPoster pkg={pkg} caption={caption} handle={handle} post={post} />}
+            {pkg.kind === 'reel' ? <ReelMaker pkg={pkg} caption={caption} handle={handle} onTaken={post && (() => markMade(post))} /> : <PhotoPoster pkg={pkg} caption={caption} handle={handle} post={post} />}
           </Suspense>
         </div>
       )}

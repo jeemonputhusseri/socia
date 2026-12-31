@@ -37,7 +37,7 @@ const planned: Post = {
 describe('unlinkStories', () => {
   it('undoes what an older app did: a story taken for the day’s planned reel', () => {
     // The old app matched the story by date (one planned post that day).
-    const [wrong] = reconcile([planned], [{ ...story, product_type: 'FEED' }]);
+    const [wrong] = reconcile([planned], [{ ...story, product_type: 'FEED', media_type: 'VIDEO' }]);
     expect(wrong.status).toBe('posted');
     expect(wrong.prePostStatus).toBe('ready');
 

@@ -23,6 +23,7 @@ import { AskSheet } from './components/AskSheet';
 import { SETTINGS_VERSION, updateOldSettings } from './oldSettings';
 import { loadDrafts, takeDraft } from './draftStore';
 import { draftFromLink, LINK } from './reelDraft';
+import { useBack } from './back';
 
 const DraftEditor = lazy(() => import('./components/DraftEditor'));
 
@@ -36,21 +37,27 @@ const TABS: { id: Tab; label: string; Icon: typeof CalendarDays }[] = [
   { id: 'log', label: 'Log', Icon: ListOrdered },
 ];
 
-/** A tapped notification opens "/?tab=create" etc.; read it once, then tidy the address bar. */
-function tabFromUrl(): Tab {
+/** A tapped notification opens "/?tab=create&day=2027-01-03" etc.; read it once, then tidy the address bar. */
+function fromUrl(): { tab: Tab; day?: string; format?: 'photo' } {
   try {
     const url = new URL(window.location.href);
     const t = url.searchParams.get('tab');
-    if (t) {
+    const day = url.searchParams.get('day') ?? '';
+    const format = url.searchParams.get('post') === 'photo' ? ('photo' as const) : undefined;
+    if (t || day) {
       url.searchParams.delete('tab');
+      url.searchParams.delete('day');
+      url.searchParams.delete('post');
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
-    if (t === 'check') return 'create'; // Check now lives at the bottom of Create
-    return TABS.some((x) => x.id === t) ? (t as Tab) : 'plan';
+    if (t === 'check') return { tab: 'create' }; // Check now lives at the bottom of Create
+    if (t === 'create' && /^\d{4}-\d{2}-\d{2}$/.test(day)) return { tab: 'create', day, format };
+    return { tab: TABS.some((x) => x.id === t) ? (t as Tab) : 'plan' };
   } catch {
-    return 'plan';
+    return { tab: 'plan' };
   }
 }
+const startAt = fromUrl();
 
 /** A link from Claude carries a reel draft after "#" (reelDraft.ts). Read once, then the address bar is tidied. */
 function draftInUrl(): string | null {
@@ -62,8 +69,9 @@ function draftInUrl(): string | null {
 const openedWith = draftInUrl();
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>(tabFromUrl);
-  const [target, setTarget] = useState<{ date?: string; remakeOf?: string; format?: 'story' } | null>(null);
+  const [tab, setTab] = useState<Tab>(startAt.tab);
+  const [target, setTarget] = useState<{ date?: string; remakeOf?: string; format?: 'story' | 'photo' } | null>(startAt.day ? { date: startAt.day, format: startAt.format } : null);
+  const [cameFrom, setCameFrom] = useState<Tab | null>(null); // Remake this opens Create from Numbers or Log
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const settings = useLiveQuery(getSettings, []);
@@ -138,6 +146,19 @@ export default function App() {
     return () => window.removeEventListener('hashchange', look);
   }, []);
   const signedIn = !supabase || !!auth.session;
+
+  /** Every way to another tab: Create starts clean unless something opens a day or a remake in it. */
+  function goTo(next: Tab, open: typeof target = null, from: Tab | null = null) {
+    setTarget(open);
+    setCameFrom(from);
+    setTab(next);
+  }
+  // The phone's Back button: what is on top closes first, then the tab, and only on Plan it leaves Socia.
+  useBack(signedIn && tab !== 'plan', () => goTo('plan'));
+  useBack(!!cameFrom, () => goTo(cameFrom!));
+  useBack(!!draftId, () => setDraftId(null));
+  useBack(settingsOpen, () => setSettingsOpen(false));
+  useBack(askOpen, () => setAskOpen(false));
   useEffect(() => {
     if (!link || !signedIn) return;
     setLink(null);
@@ -189,19 +210,7 @@ export default function App() {
       <header className="sticky top-0 z-10 bg-ground/95 backdrop-blur border-b border-line">
         <div className="mx-auto max-w-xl flex items-center gap-3 px-4 py-3">
           <Logo size={32} />
-          {/* Which page this is, then where you are in it. */}
-          <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-accent truncate">
-              {settings.pageName ? `@${settings.pageName.replace(/^@/, '')}` : 'Socia · Instagram manager'}
-            </div>
-            {/* On a phone just "Socia"; the tab name always shows in full. */}
-            <h1 className="m-0 flex items-baseline gap-1.5 min-w-0 leading-tight">
-              <span className="min-w-0 truncate font-display text-base text-muted font-medium">
-                Socia<span className="hidden sm:inline"> Instagram manager</span> ·
-              </span>
-              <span className="shrink-0 font-display text-base font-semibold">{title}</span>
-            </h1>
-          </div>
+          <h1 className="m-0 flex-1 min-w-0 truncate font-display text-xl font-semibold leading-tight">{title}</h1>
           <button
             type="button"
             aria-label="Ask Jamzy"
@@ -241,33 +250,25 @@ export default function App() {
             onDraft={setDraftId}
             settings={settings}
             posts={posts}
-            onCreate={(date, format) => {
-              setTarget({ date, format });
-              setTab('create');
-            }}
-            onComments={() => setTab('comments')}
+            onCreate={(date, format) => goTo('create', { date, format })}
+            onComments={() => goTo('comments')}
+            onNumbers={() => goTo('numbers')}
           />
         ) : tab === 'create' ? (
-          <CreateTab settings={settings} posts={posts} target={target} onSaved={() => setTab('plan')} />
+          <CreateTab settings={settings} posts={posts} target={target} onSaved={() => goTo('plan')} />
         ) : tab === 'comments' ? (
           <CommentsTab settings={settings} />
         ) : tab === 'numbers' ? (
           <NumbersTab
             posts={posts}
             settings={settings}
-            onRemake={(remakeOf) => {
-              setTarget({ remakeOf });
-              setTab('create');
-            }}
+            onRemake={(remakeOf) => goTo('create', { remakeOf }, 'numbers')}
           />
         ) : (
           <LogTab
             settings={settings}
             posts={posts}
-            onRemake={(remakeOf) => {
-              setTarget({ remakeOf });
-              setTab('create');
-            }}
+            onRemake={(remakeOf) => goTo('create', { remakeOf }, 'log')}
           />
         )}
       </main>
@@ -286,8 +287,7 @@ export default function App() {
                 onClick={() => {
                   setSettingsOpen(false);
                   setDraftId(null);
-                  if (id !== 'create') setTarget(null);
-                  setTab(id);
+                  if (id !== tab) goTo(id);
                 }}
                 className={`flex flex-col items-center justify-center gap-1 min-h-13 text-[11px] ${active ? 'text-socia font-semibold' : 'text-muted'}`}
               >

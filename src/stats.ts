@@ -6,6 +6,7 @@ import { lineKey } from './lineKey';
 import { saveStories } from './stories';
 import { fillScreenText } from './screenText';
 import { saveServerProblems, type Problem } from './problems';
+import { keepFollowers } from './keyNumbers';
 
 /** What /api/stats returns. */
 export interface IgMediaRow {
@@ -45,6 +46,8 @@ export interface StatsResponse {
   stories?: IgMediaRow[];
   /** What failed on the server lately. */
   problems?: Problem[];
+  /** Posts that are no longer on Instagram (ids); missing from older servers. */
+  gone?: string[];
   /** Weekly follows and unfollows; missing from older servers. */
   growth?: Growth | null;
 }
@@ -90,12 +93,17 @@ const statsOf = (m: IgMediaRow): PostStats => ({
 const sameStats = (a: PostStats | undefined, b: PostStats) =>
   !!a && a.views === b.views && a.reach === b.reach && a.likes === b.likes && a.comments === b.comments && a.shares === b.shares && a.saves === b.saves && (a.watchMs ?? null) === (b.watchMs ?? null) && (a.follows ?? null) === (b.follows ?? null);
 
+/** What was really posted, or undefined when Instagram did not say. */
+const formatOf = (m: IgMediaRow): 'reel' | 'image' | 'carousel' | undefined =>
+  m.product_type === 'REELS' || m.media_type === 'VIDEO' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : m.media_type === 'IMAGE' ? 'image' : undefined;
+
 type Upsert = Omit<Post, 'created_at' | 'updated_at' | 'deleted_at'> & Partial<Post>;
 
 /**
  * Links Instagram posts to the app's posts and returns only the rows that change.
- * A post is matched by its first line (and a date within a day of the plan); a match is marked
- * Posted with its numbers. A post made outside the app gets its own "Untagged" row.
+ * A post is matched by its first line (and a date within a day of the plan), or as the day's only
+ * planned post of the same kind; a match is marked Posted with its numbers. A post made outside the
+ * app gets its own "Untagged" row. The kind (reel, image, carousel) is always the one on Instagram.
  */
 export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
   const live = posts.filter((p) => !p.deleted_at);
@@ -108,9 +116,15 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
     const { date, time } = istDateTime(m.posted_at);
     const stats = statsOf(m);
     const key = lineKey(m.first_line);
+    const kind = formatOf(m);
 
     // Planned posts for that exact day that nothing on Instagram has claimed yet.
     const openOn = (d: string) => live.filter((p) => !claimed.has(p) && !p.igId && p.format !== 'story' && p.status !== 'posted' && p.date === d);
+    // The day's only planned post is this one, unless another kind went out (a reel is not the planned carousel).
+    const planned = () => {
+      const open = openOn(date);
+      return open.length === 1 && (!kind || open[0].format === kind) ? open[0] : undefined;
+    };
 
     let post = byIg.get(m.id);
     let byDate = false;
@@ -121,33 +135,35 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
     }
     // The line was changed on Instagram: if that day has exactly one planned post, it is this one.
     if (!post) {
-      const open = openOn(date);
-      if (open.length === 1) [post, byDate] = [open[0], true];
+      post = planned();
+      byDate = !!post;
     }
     // An earlier pull filed it as Untagged; move it onto the day's single planned post.
     if (post && post.id === `ig-${m.id}` && post.theme === 'Untagged') {
-      const open = openOn(date);
-      if (open.length === 1) {
+      const open = planned();
+      if (open) {
         out.push({ ...post, deleted_at: new Date().toISOString() });
-        [post, byDate] = [open[0], true];
+        [post, byDate] = [open, true];
       }
     }
     if (post) claimed.add(post);
+    const format = kind ?? post?.format ?? 'image';
 
     if (byDate && post) {
-      out.push({ ...post, prePostStatus: post.status, igId: m.id, status: 'posted', time, firstLine: m.first_line ?? post.firstLine, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
+      out.push({ ...post, format, prePostStatus: post.status, igId: m.id, status: 'posted', time, firstLine: m.first_line ?? post.firstLine, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
       continue;
     }
 
     if (post) {
-      if (post.igId === m.id && post.status === 'posted' && sameStats(post.stats, stats) && post.permalink === (m.permalink ?? undefined) && post.postedCaption === (m.caption ?? undefined)) continue;
-      out.push({ ...post, prePostStatus: post.igId ? post.prePostStatus : post.status, igId: m.id, status: 'posted', time: post.igId ? post.time : time, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
+      if (post.igId === m.id && post.status === 'posted' && post.format === format && sameStats(post.stats, stats) && post.permalink === (m.permalink ?? undefined) && post.postedCaption === (m.caption ?? undefined)) continue;
+      out.push({ ...post, format, prePostStatus: post.igId ? post.prePostStatus : post.status, igId: m.id, status: 'posted', time: post.igId ? post.time : time, permalink: m.permalink ?? undefined, postedCaption: m.caption ?? undefined, stats });
     } else {
       out.push({
         id: `ig-${m.id}`,
         date,
         time,
-        format: m.product_type === 'REELS' || m.media_type === 'VIDEO' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : 'image',
+        format,
+        deleted_at: null, // it may have been away (archived) and is back
         theme: 'Untagged',
         status: 'posted',
         firstLine: m.first_line ?? undefined,
@@ -168,9 +184,20 @@ export function reconcile(posts: Post[], media: IgMediaRow[]): Upsert[] {
  * goes back to how it was before; a post made from a story is removed.
  */
 export function unlinkStories(posts: Post[], storyIds: Set<string>): Upsert[] {
+  return unlink(posts, storyIds);
+}
+
+/**
+ * Lets go of posts that are no longer on Instagram, so they do not count: a post taken down and put
+ * up again would stand twice on its day, and the empty one held the day's place on Plan. What was
+ * planned goes back to how it was, free for the post that did go out. If it comes back, it is linked again.
+ */
+export const unlinkGone = (posts: Post[], gone: Set<string>): Upsert[] => unlink(posts, gone);
+
+function unlink(posts: Post[], ids: Set<string>): Upsert[] {
   const out: Upsert[] = [];
   for (const p of posts) {
-    if (p.deleted_at || !p.igId || !storyIds.has(p.igId)) continue;
+    if (p.deleted_at || !p.igId || !ids.has(p.igId)) continue;
     if (p.id === `ig-${p.igId}`) {
       out.push({ ...p, deleted_at: new Date().toISOString() });
       continue;
@@ -266,6 +293,7 @@ export function savedTokenWarning(): string | null {
 export async function syncStats(): Promise<StatsResponse> {
   const stats = await fetchStats();
   saveServerProblems(stats.problems);
+  keepFollowers(stats.account);
   try {
     localStorage.setItem(TOKEN_KEY, JSON.stringify(stats.token)); // only its dates; the token never leaves the server
   } catch {
@@ -275,10 +303,11 @@ export async function syncStats(): Promise<StatsResponse> {
   const storyRows = stats.stories ?? stats.media.filter((m) => m.product_type === 'STORY');
   saveStories(storyRows);
   const before = await db.posts.toArray();
-  const repairs = unlinkStories(before, new Set(storyRows.map((m) => m.id)));
+  const gone = new Set(stats.gone ?? []);
+  const repairs = [...unlinkStories(before, new Set(storyRows.map((m) => m.id))), ...unlinkGone(before, gone)];
   const repaired = new Map(repairs.map((r) => [r.id, r]));
   const posts = before.map((p) => (repaired.has(p.id) ? ({ ...p, ...repaired.get(p.id) } as Post) : p));
-  const linked = new Map(reconcile(posts, stats.media).map((c) => [c.id, c]));
+  const linked = new Map(reconcile(posts, stats.media.filter((m) => !gone.has(m.id))).map((c) => [c.id, c]));
   const changes = [...repairs.filter((r) => !linked.has(r.id)), ...linked.values()];
   if (changes.length) {
     const now = new Date().toISOString();

@@ -6,7 +6,7 @@ import type { Todo } from './todos';
  *  Only what you change in the app is saved (ownSettings); everything else is read from here, so a new
  *  default reaches every device with the next version. */
 
-export type DayKey = 'mon' | 'wed' | 'fri' | 'sat' | 'sun';
+export type DayKey = 'mon' | 'wed' | 'fri' | 'sat' | 'sun' | 'eve';
 
 /** The caption template's body line. The old one ("add one picture or feeling") gave paragraphs that wandered off the quote. */
 export const OLD_CAPTION_BODY = '{1-2 short sentences that add one picture or feeling. Plain words. Vary sentence length.}';
@@ -49,6 +49,8 @@ export interface Slot {
   set: DayKey;
   sticker?: 'poll' | 'addyours' | 'question';
   stickerText?: string;
+  /** The first day it counts, so weeks before it stay as they were. */
+  from?: string;
 }
 
 export interface Settings {
@@ -62,8 +64,13 @@ export interface Settings {
   oldLine: string;
   hashtagSets: Record<DayKey | 'hard', string[]>;
   slots: Slot[];
+  /** The photo or carousel next to the reel: on these weekdays, at this time, from this day on. */
+  postDays: { weekdays: number[]; time: string; from: string };
+  /** The posting days are your own choice (setup): days Socia adds later stay out. */
+  ownDays?: boolean;
+  /** The week until `postDays.from`: one photo on Thursday, in the morning. */
   imageThursday: { time: string; firstDate: string; everyWeeks: number };
-  /** One sendable carousel a month, in place of the reel on the first `weekday` (6 = Saturday). */
+  /** One sendable carousel a month, in place of a photo. (Until `postDays.from`: of the reel on the first `weekday`.) */
   monthlyCarousel: { enabled: boolean; weekday: number };
   /** Bigger pages in your niche to leave a warm comment on, 5 a day in rotation (usernames). */
   engagePages?: string[];
@@ -116,6 +123,9 @@ export interface NotifyPrefs {
   story: boolean;
 }
 
+/** From this Monday: 7 reels and 2 posts a week (the owner, 1 Jan 2027). Until then 5 reels and one Thursday post. */
+export const NEW_WEEK = '2027-01-04';
+
 export const defaultSettings: Settings = {
   voice: [
     'Faceless quote page: text on calm visuals (sky, flowers, light, tea or coffee, nature). No voiceover.',
@@ -150,15 +160,19 @@ export const defaultSettings: Settings = {
     fri: ['#goodmorning', '#trusttheprocess', '#riseandshine', '#positivevibesonly', '#lifeisbeautiful'],
     sat: ['#goodmorning', '#weekendvibes', '#riseandshine', '#morningcoffee', '#lifeisbeautiful'],
     sun: ['#goodmorning', '#sundayvibes', '#flower', '#positivevibesonly', '#lifeisbeautiful'],
+    eve: ['#goodevening', '#innerpeace', '#gentlereminders', '#positivevibesonly', '#lifeisbeautiful'],
     hard: ['#goodmorning', '#innerpeace', '#keepgoing', '#gentlereminders', '#lifeisbeautiful'],
   },
   slots: [
     { weekday: 1, time: '07:00', theme: 'Coffee and a new week', set: 'mon', sticker: 'poll', stickerText: 'Coffee or tea this morning? ☕🍵' },
+    { weekday: 2, time: '07:00', theme: 'Sunrise and new hope', set: 'wed', from: NEW_WEEK },
     { weekday: 3, time: '07:00', theme: 'Remake of a past winner', set: 'wed', sticker: 'addyours', stickerText: 'Show your morning view 🌅' },
+    { weekday: 4, time: '07:00', theme: 'Your quiet strength', set: 'fri', from: NEW_WEEK },
     { weekday: 5, time: '07:00', theme: 'Meant for you, trust the journey', set: 'fri', sticker: 'question', stickerText: 'What little thing made you smile this week?' },
     { weekday: 6, time: '07:00', theme: 'Calm slow morning', set: 'sat' },
     { weekday: 0, time: '07:00', theme: 'Smile and flowers', set: 'sun' },
   ],
+  postDays: { weekdays: [2, 4], time: '19:00', from: NEW_WEEK },
   imageThursday: { time: '07:00', firstDate: '2026-12-10', everyWeeks: 1 }, // every Thursday (from 15 Dec 2026)
   monthlyCarousel: { enabled: true, weekday: 6 },
   pageName: 'life.is.beautiful_._',
@@ -233,6 +247,12 @@ export function ownSettings(s: Partial<Settings>): Partial<Settings> {
 /** Pure: the full settings, from what was saved. */
 export const withDefaults = (saved: Partial<Settings> | undefined): Settings => {
   const all = { ...defaultSettings, ...ownSettings(saved ?? {}) };
+  // Themes you changed before the week got 7 reels: your days stay as they are, and the new ones join them.
+  if (saved?.slots && !all.ownDays && !all.slots.some((s) => s.from)) {
+    const added = defaultSettings.slots.filter((d) => d.from && !all.slots.some((s) => s.weekday === d.weekday));
+    all.slots = [...all.slots, ...added].sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7));
+  }
+  all.hashtagSets = { ...defaultSettings.hashtagSets, ...all.hashtagSets };
   // A prompt you edited keeps your words; only the sentence about the room for the text is corrected.
   return { ...all, promptTemplate: all.promptTemplate.replace(THIRD_PROMPT_TEXT_SPACE, PROMPT_TEXT_SPACE) };
 };
@@ -245,7 +265,7 @@ const NAMES: [string, (keyof Settings)[]][] = [
   ['film day', ['filmDay']],
   ['hashtags', ['hashtagSets']],
   ['ask', ['askMode']],
-  ['Thursday image', ['imageThursday']],
+  ['photo and carousel days', ['postDays', 'imageThursday']],
   ['monthly carousel', ['monthlyCarousel']],
   ['sign-off', ['signOff']],
   ['follow line', ['followLine']],

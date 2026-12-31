@@ -2,20 +2,28 @@ import { apiFetch, canCallServer } from './api';
 import { fetchClip } from './clips';
 import { db } from './db';
 import { editItem } from './itemStore';
+import { readKept, writeKept } from './kept';
 import { neverHere, ReelDraft, type DraftClip } from './reelDraft';
 
 /** Keeps reel drafts (synced, items.ts) and the clips they use (on this device only). */
 
 type Kept = ReelDraft & { deletedAt?: string | null };
 
+/**
+ * The days Claude gave to drafts that were here before drafts had a day. They are kept next to the drafts and not
+ * written into them: a save here would beat a change from another phone that has not come in yet.
+ */
+const DAYS = 'draft-days';
+
 /** The drafts, newest first. One this version of the app cannot read is left out, not touched. */
 export async function allDrafts(): Promise<ReelDraft[]> {
   const rows = await db.items.where('kind').equals('reel').toArray();
+  const days = readKept<Record<string, string>>(DAYS, {});
   return rows
     .filter((r) => !r.deleted_at)
     .flatMap((r) => {
       const read = ReelDraft.safeParse(r.data);
-      return read.success ? [read.data] : [];
+      return read.success ? [read.data.day === undefined && days[read.data.id] ? { ...read.data, day: days[read.data.id] } : read.data] : [];
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -50,6 +58,7 @@ export async function loadDrafts(force = false): Promise<void> {
       const one = ReelDraft.safeParse(d);
       return one.success ? [one.data] : [];
     });
+    writeKept(DAYS, Object.fromEntries(read.flatMap((d) => (d.day ? [[d.id, d.day]] : []))), {});
     await db.transaction('rw', db.items, async () => {
       const have = new Set((await db.items.where('kind').equals('reel').primaryKeys()) as string[]);
       const add = neverHere(read, have);

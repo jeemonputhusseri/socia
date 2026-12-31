@@ -5,6 +5,7 @@ import { Button, Card, CardHeader } from '../ui';
 import { daysBetween, todayIST } from '../dates';
 import { draftEngageComment, type OtherPost } from '../comments';
 import { shrinkImage } from '../ideas';
+import { useKept } from '../kept';
 
 const DONE_KEY = 'socia.engageDone';
 const DRAFTS_KEY = 'socia.engageDrafts';
@@ -80,7 +81,9 @@ export function EngageSection({ settings }: { settings: Settings }) {
   const today = todayIST();
   const pages = pagesForToday(settings.engagePages ?? [], today);
   const [done, setDone] = useState<string[]>(() => doneToday(today));
-  const [captions, setCaptions] = useState<Record<string, string>>({});
+  const [typed, setTyped] = useKept<{ day?: string; captions?: Record<string, string> }>('pages', {});
+  const captions = (typed.day === today && typed.captions) || {};
+  const setCaptions = (next: Record<string, string>) => setTyped({ day: today, captions: next });
   const [saved, setSaved] = useState<Today>(() => savedToday(today));
   const { drafts, posts, notes } = saved;
   const [shots, setShots] = useState<Record<string, string>>({});

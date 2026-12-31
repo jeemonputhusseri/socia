@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Post } from '../../src/db';
 import type { Settings } from '../../src/settings';
-import { commentPing, messagesFor, slotForIstTime, type PingState, type Slot } from './notify';
+import { commentPing, messagesFor, slotForIstTime, type DayReel, type PingState, type Slot } from './notify';
 import { sendToAll } from './push';
 import { loadComments, loadSkips } from './comments';
 
@@ -25,12 +25,15 @@ export async function runReminders(db: SupabaseClient<any, 'socia'>, now = new D
   const slot = force ?? slotForIstTime(ist.hour, ist.minute, ist.weekday);
   if (!slot) return { slot: null, sent: 0, messages: [] };
 
-  const [posts, settings] = await Promise.all([
+  const [posts, settings, drafts] = await Promise.all([
     db.from('posts').select('data,updated_at,deleted_at').is('deleted_at', null),
     db.from('settings').select('data').limit(1).maybeSingle(),
+    db.from('items').select('data').eq('kind', 'reel').is('deleted_at', null),
   ]);
   if (posts.error) throw new Error(`Database: ${posts.error.message}`);
   const plan = (posts.data ?? []).map((r) => ({ ...(r.data as Post), updated_at: r.updated_at, deleted_at: r.deleted_at }));
+  // Without them the reminders are as before.
+  const reels = (drafts.data ?? []).map((r) => r.data as Partial<DayReel>).filter((r): r is DayReel => !!r.day && !!r.title);
   const prefs = (settings.data?.data as Partial<Settings> | undefined)?.notify;
   const commentSlot = slot === 'morning730' || slot === 'morning830' || slot === 'evening8' || slot === 'evening9';
   // Count the comments still waiting; null (plain reminder) when the token can't read comments yet.
@@ -58,7 +61,7 @@ export async function runReminders(db: SupabaseClient<any, 'socia'>, now = new D
       /* fall back to the plain reminder */
     }
   }
-  const msgs = messagesFor(slot, ist.date, plan, (settings.data?.data as Partial<Settings>) ?? null, { waitingComments });
+  const msgs = messagesFor(slot, ist.date, plan, (settings.data?.data as Partial<Settings>) ?? null, { waitingComments, reels });
 
   let sent = 0;
   for (const m of msgs) sent += (await sendToAll(db, m)).sent;

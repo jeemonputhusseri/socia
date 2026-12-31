@@ -3,10 +3,11 @@ import { Download, Send } from 'lucide-react';
 import { Button, CopyButton } from '../ui';
 
 /** The finished video: look at it, share it or save it, and copy what goes with it. */
-export function ReadyReel({ url, file, bare, words, caption, onProblem, children }: { url: string; file: File; bare: boolean; words: string; caption?: string; onProblem: (why: string) => void; children: ReactNode }) {
+export function ReadyReel({ url, file, bare, words, caption, onProblem, onTaken, children }: { url: string; file: File; bare: boolean; words: string; caption?: string; onProblem: (why: string) => void; /** It was shared or saved. */ onTaken?: () => void; children: ReactNode }) {
   async function share() {
     try {
       await navigator.share({ files: [file] });
+      onTaken?.();
     } catch (e) {
       if ((e as Error).name !== 'AbortError') onProblem('Sharing did not work here. Save it, then open it in Instagram.');
     }
@@ -21,7 +22,7 @@ export function ReadyReel({ url, file, bare, words, caption, onProblem, children
           {bare ? 'Share to Edits' : 'Share to Instagram'}
         </Button>
       )}
-      <a href={url} download={file.name} className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong text-ink no-underline">
+      <a href={url} download={file.name} onClick={onTaken} className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong text-ink no-underline">
         <Download size={16} aria-hidden="true" />
         Save to this phone
       </a>

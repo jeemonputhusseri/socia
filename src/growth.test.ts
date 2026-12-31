@@ -64,14 +64,14 @@ describe('Thursday carousel test', () => {
   it('makes Thursdays 24 Dec to 14 Jan carousel days, and leaves other Thursdays alone', async () => {
     const { buildWeek } = await import('./week');
     const { defaultSettings } = await import('./settings');
-    const thu = (monday: string) => buildWeek(monday, defaultSettings, []).find((d) => d.weekday === 4)!.slot;
+    const thu = (monday: string) => buildWeek(monday, defaultSettings, []).filter((d) => d.weekday === 4).at(-1)!.slot;
     expect(thu('2026-12-21')).toMatchObject({ format: 'carousel', theme: 'Gentle reminders, one on each slide' });
     expect(thu('2027-01-11')?.format).toBe('carousel');
     expect(thu('2026-12-14')?.format).toBe('image');
     expect(thu('2027-01-18')?.format).toBe('image');
     const { planSlot } = await import('./brief');
     expect(planSlot('2026-12-31', defaultSettings)?.format).toBe('carousel');
-    expect(planSlot('2027-01-21', defaultSettings)?.format).toBe('image');
+    expect(planSlot('2027-01-21', defaultSettings, 'image')?.format).toBe('image');
   });
 
   it('asks for the settling days first, then missing ones, newest first', async () => {

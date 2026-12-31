@@ -30,7 +30,7 @@ export function askContext(
 
   lines.push(`PAGE: @${(settings.pageName ?? '').replace(/^@/, '') || 'unknown'} · today ${today} (${WEEKDAYS[weekdayOf(today)]}) · week ${Math.min(12, weeksIn(today) + 1)} of the 12-week playbook plan`);
   lines.push(
-    `SCHEDULE: ${settings.slots.map((s) => `${WEEKDAYS[s.weekday].slice(0, 3)} ${s.time} "${s.theme}"`).join('; ')}. Ask: ${settings.askMode}. Image Thursdays every ${settings.imageThursday.everyWeeks || 'never'} week(s). Monthly carousel: ${settings.monthlyCarousel?.enabled ? `first ${WEEKDAYS[settings.monthlyCarousel.weekday]}` : 'off'}.`,
+    `SCHEDULE: ${settings.slots.map((s) => `${WEEKDAYS[s.weekday].slice(0, 3)} ${s.time} "${s.theme}"`).join('; ')}. Ask: ${settings.askMode}. Photo or carousel next to the reel, from ${settings.postDays.from}: ${settings.postDays.weekdays.map((d) => WEEKDAYS[d].slice(0, 3)).join(', ') || 'none'} at ${settings.postDays.time}. Monthly carousel in place of the first photo: ${settings.monthlyCarousel?.enabled ? 'on' : 'off'}.`,
   );
 
   // This week and next

@@ -66,7 +66,7 @@ function Behind({ video }: { video: HTMLVideoElement }) {
  * The finished reel, made on the phone: find free clips or pick your own (or the film day's shots), and the
  * package's words go on them with their timings. Or no words, to finish it in Instagram's Edits app. Nothing is uploaded, and the video is not kept in Socia.
  */
-export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; caption?: string; handle: string }) {
+export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: ReelPackage; caption?: string; handle: string; onTaken?: () => void }) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [part, setPart] = useState<number | null>(null); // how much is made; null when not making
   const [message, setMessage] = useState('');
@@ -345,7 +345,7 @@ export default function ReelMaker({ pkg, caption, handle }: { pkg: ReelPackage; 
       </p>
 
       {ready && !busy && (
-        <ReadyReel url={ready.url} file={ready.file} bare={bare} words={toCopy} caption={caption} onProblem={setMessage}>
+        <ReadyReel url={ready.url} file={ready.file} bare={bare} words={toCopy} caption={caption} onProblem={setMessage} onTaken={onTaken}>
           {ready.facts}. It has no sound: add the audio in {bare ? 'Edits' : 'Instagram'} ({pkg.shotPlan.audio.split('·')[0].trim()}).
         </ReadyReel>
       )}

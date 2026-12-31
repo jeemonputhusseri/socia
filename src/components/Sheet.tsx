@@ -1,7 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
+import { useBack } from '../back';
 
-/** A sheet from the bottom of the screen. Escape or a tap outside closes it. */
+/** A sheet from the bottom of the screen. Escape, the phone's Back button or a tap outside closes it. */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  useBack(true, onClose);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);

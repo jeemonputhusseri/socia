@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compact, istDateTime, lineKey, reconcile, usualViews, type IgMediaRow, tokenWarning } from './stats';
+import { compact, istDateTime, lineKey, reconcile, unlinkGone, usualViews, type IgMediaRow, tokenWarning } from './stats';
 import type { Post } from './db';
 
 function post(p: Partial<Post> & Pick<Post, 'id' | 'date'>): Post {
@@ -99,6 +99,41 @@ describe('reconcile', () => {
   it('leaves story rows alone', () => {
     const story = post({ id: 'st', date: '2026-11-28', format: 'story', firstLine: sat.firstLine });
     expect(reconcile([story], [media({ id: 'x', posted_at: '2026-11-28T01:42:00+0000', first_line: sat.firstLine! })])[0].id).toBe('ig-x');
+  });
+});
+
+describe('a post taken down and put up again (31 December 2026)', () => {
+  const line = 'Another year comes to an end. Thank you, 2026.';
+  // Planned as the Thursday carousel; the first, removed reel took its place, the real one stood apart.
+  const plan = post({ id: 'thu', date: '2026-12-31', time: '07:03', format: 'carousel', theme: 'Gentle reminders', status: 'posted', prePostStatus: 'ready', igId: 'first', firstLine: line, stats: { views: 0 } });
+  const real = post({ id: 'ig-real', date: '2026-12-31', time: '07:12', theme: 'Untagged', status: 'posted', igId: 'real', firstLine: line, stats: { views: 13_000 } });
+  const media1 = media({ id: 'real', posted_at: '2026-12-31T01:42:00+0000', first_line: 'Another line', views: 13_000 });
+
+  it('lets go of the one that is gone, and keeps the plan', () => {
+    const [back, ...rest] = unlinkGone([plan, real], new Set(['first']));
+    expect(rest).toEqual([]);
+    expect(back).toMatchObject({ id: 'thu', status: 'ready', format: 'carousel', igId: undefined, stats: undefined });
+  });
+  it('leaves the real reel as a reel: it is not the planned carousel', () => {
+    const [back] = unlinkGone([plan, real], new Set(['first']));
+    const out = reconcile([back as Post, real], [media1]);
+    expect(out.every((o) => o.id === 'ig-real' && !o.deleted_at && o.format === 'reel')).toBe(true);
+  });
+  it('removes a gone post that Socia only knew from Instagram, and takes it back if it returns', () => {
+    const [off] = unlinkGone([real], new Set(['real']));
+    expect(off.deleted_at).toBeTruthy();
+    expect(reconcile([off as Post], [media1])[0]).toMatchObject({ id: 'ig-real', deleted_at: null });
+  });
+});
+
+describe('the kind of post', () => {
+  it('is what is on Instagram, also for one linked before', () => {
+    const linked = post({ id: 'a', date: '2026-12-31', format: 'carousel', status: 'posted', igId: '1', firstLine: 'x' });
+    expect(reconcile([linked], [media({ id: '1', posted_at: '2026-12-31T01:30:00+0000' })])[0].format).toBe('reel');
+  });
+  it('stays as planned when Instagram does not say', () => {
+    const plan = post({ id: 'a', date: '2026-12-31', format: 'carousel', firstLine: 'x' });
+    expect(reconcile([plan], [media({ id: '1', posted_at: '2026-12-31T01:30:00+0000', media_type: null, product_type: null })])[0]).toMatchObject({ id: 'a', format: 'carousel' });
   });
 });
 

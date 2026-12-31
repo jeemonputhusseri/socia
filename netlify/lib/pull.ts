@@ -59,6 +59,47 @@ export function istDay(now: Date): string {
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/** Where the ids of posts that left Instagram are kept (socia.secrets, so no new table is needed). */
+export const GONE = 'gone';
+/** More than this at once is Instagram answering badly, not you taking posts down. */
+const GONE_AT_ONCE = 5;
+
+/**
+ * Which stored posts are no longer on the page: newer than the oldest one Instagram listed, but not in
+ * its list. Older ones can't be told, so they keep what was known. Pure.
+ */
+export function goneIds(stored: { id: string; posted_at: string; product_type: string | null }[], listed: IgMedia[], before: string[]): string[] {
+  if (!listed.length) return before;
+  const here = new Set(listed.map((m) => m.id));
+  const oldest = Math.min(...listed.map((m) => Date.parse(normaliseTs(m.timestamp))));
+  const known = before.filter((id) => !here.has(id));
+  const fresh = stored.filter((r) => r.product_type !== 'STORY' && !here.has(r.id) && !known.includes(r.id) && Date.parse(normaliseTs(r.posted_at)) > oldest).map((r) => r.id);
+  return fresh.length > GONE_AT_ONCE ? known : [...known, ...fresh];
+}
+
+export function readGone(value: string | null | undefined): string[] {
+  try {
+    const list = JSON.parse(value ?? '[]');
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function noteGone(db: SupabaseClient<any, 'socia'>, listed: IgMedia[]): Promise<void> {
+  const [kept, stored] = await Promise.all([
+    db.from('secrets').select('value').eq('name', GONE).maybeSingle(),
+    db.from('ig_media').select('id,posted_at,product_type').order('posted_at', { ascending: false }).limit(400),
+  ]);
+  const failed = kept.error ?? stored.error;
+  if (failed) throw new Error(`Database: ${failed.message}`);
+  const before = readGone(kept.data?.value);
+  const now = goneIds(stored.data ?? [], listed, before);
+  if (JSON.stringify(now) === JSON.stringify(before)) return;
+  const { error } = await db.from('secrets').upsert({ name: GONE, value: JSON.stringify(now), expires_at: null, updated_at: new Date().toISOString() });
+  if (error) throw new Error(`Database: ${error.message}`);
+}
+
 /* ---------- the token ---------- */
 
 /**
@@ -214,6 +255,8 @@ export async function runPull(db: SupabaseClient<any, 'socia'>, budgetMs: number
         })),
       );
       if (error) throw new Error(`Database: ${error.message}`);
+      // Posts taken down since: noted, so they stop counting. A failure here never stops the pull.
+      await noteGone(db, listed).catch((e) => logProblem('Posts taken down', (e as Error).message));
     }
 
     const { data: knownRows } = await db.from('ig_media').select('id,insights_at').in('id', listed.map((m) => m.id));

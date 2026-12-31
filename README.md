@@ -33,12 +33,19 @@ npm run build
 | `src/contracts/` | Zod shapes for what the app and the server send each other |
 | `netlify/functions/` | Server functions (`/api/create`), which hold the secrets |
 
+## Plan
+
+The card on top is the first step of one ordered list, `src/next.ts` (pure, tested): today's post, its story, the comments, then the coming
+days. The rest is behind "When you have time" and "Week by week". Anything new that wants the owner's attention goes in one of these, never
+in another card on Plan.
+
 ## Reel drafts
 
 Claude writes a reel as a draft, the owner changes it on the phone, and the phone makes the video. Nothing is uploaded.
 
 - A draft is a JSON file in `docs/drafts/` (its fields: `src/reelDraft.ts`). It names its clips on Pixabay; the phone fetches them.
-- Once it is pushed, it shows on Plan under Reel drafts by itself (`/api/drafts`, signed in only) and syncs to the owner's devices. One that
+- Give it its `day` (`2027-01-01`): it is then that day's post on Plan and in the reminders. Without one it waits under "When you have time".
+- Once it is pushed, it shows on Plan by itself (`/api/drafts`, signed in only) and syncs to the owner's devices. One that
   is there already, or was removed, is never touched, so a new version needs a new `id`. Set `createdAt` to the real time (UTC).
 - Without a push: `node scratchpad/draft_link.mjs docs/drafts/<name>.json` prints a link that adds the draft when it is opened.
 - "Copy this draft for Claude" gives the changed draft back as such a link. Save it in a file and read it with `--read`.

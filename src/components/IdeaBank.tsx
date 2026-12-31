@@ -6,6 +6,7 @@ import { apiFetch } from '../api';
 import { serverError } from '../api';
 import { toast } from '../toast';
 import { addIdea, deleteIdea, keepThumb, liveIdeas, shrinkImage, thumbFor, unusedIdeas, updateIdea, type Idea } from '../ideas';
+import { useKept } from '../kept';
 
 /** Gemini reads an image into words; the image itself isn't kept anywhere. */
 async function readImage(dataUrl: string, note: string): Promise<{ quote: string; idea: string; visual: string }> {
@@ -73,7 +74,7 @@ export async function addImageIdea(file: Blob, note = '', link?: string): Promis
  * a post from it. Ideas are marked used once a post from them is saved.
  */
 export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea: Idea) => void }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useKept('idea', '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);

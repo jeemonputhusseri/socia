@@ -6,8 +6,8 @@ import { sendToAll } from '../lib/push';
 import { isOver } from '../../src/postJob';
 
 /**
- * 01:25 to 01:45 UTC, every 5 minutes = 6:55 to 7:15am IST: sends the photos and carousels you set for
- * 7:00, and nothing else. Most days there are none, and it stops at once.
+ * 01:25 to 01:45 and 13:25 to 13:45 UTC, every 5 minutes = 6:55 to 7:15 IST, morning and evening: sends the
+ * photos and carousels you set for that 7:00, and nothing else. Mostly there are none, and it stops at once.
  */
 export default async (): Promise<void> => {
   const db = serverDb();
@@ -37,4 +37,4 @@ export default async (): Promise<void> => {
   console.log('post-at-seven', ended.map((j) => j.state).join(' '));
 };
 
-export const config = { schedule: '25,30,35,40,45 1 * * *' };
+export const config = { schedule: '25,30,35,40,45 1,13 * * *' };

@@ -102,6 +102,7 @@ describe('playbook targets and carousels', () => {
     const t = playbookTargets(posts, [{ day: '2026-12-10', followers: 61_900 }, { day: '2026-12-20', followers: 62_100 }], today);
     expect(t.map((x) => [x.label, x.shown])).toEqual([
       ['Reels a week', '3'],
+      ['Photos and carousels a week', '0'],
       ['Median reel views', '2,000'],
       ['Shares per 1,000 views', '25.0'],
       ['New followers a day', '20.0'],
@@ -118,6 +119,28 @@ describe('playbook targets and carousels', () => {
     expect(carouselsInMonth(two, '2026-12')).toHaveLength(2);
     const week = buildWeek('2026-12-14', defaultSettings, two);
     expect(weekWarnings(week, two, new Date('2026-12-01T06:00:00Z')).some((w) => w.startsWith('2 carousels in December'))).toBe(true);
+  });
+
+  it('does not count the Thursday carousels Socia plans itself', async () => {
+    const { weekWarnings } = await import('./week');
+    const posts = [post({ date: '2026-12-05', format: 'carousel' }), post({ date: '2026-12-24', format: 'carousel' }), post({ date: '2026-12-31', format: 'carousel' })];
+    expect(weekWarnings(buildWeek('2026-12-28', defaultSettings, posts), posts, new Date('2026-12-28T06:00:00Z')).filter((w) => w.includes('carousels in'))).toEqual([]);
+  });
+
+  it("says tomorrow is empty only when nothing is written for it", async () => {
+    const { weekWarnings } = await import('./week');
+    const { sampleReel } = await import('../netlify/lib/sample');
+    const night = new Date('2026-12-31T16:30:00Z'); // 10pm in India, Friday is a reel day
+    const says = (posts: Post[]) => weekWarnings(buildWeek('2026-12-28', defaultSettings, posts), posts, night).includes("Tomorrow's slot is still empty.");
+    expect(says([])).toBe(true);
+    expect(says([post({ date: '2027-01-01', status: 'idea' })])).toBe(true);
+    expect(says([post({ date: '2027-01-01', status: 'idea', pkg: sampleReel })])).toBe(false);
+  });
+
+  it('shows the post people saw when a day has two', async () => {
+    const { bestOf } = await import('./week');
+    const two = [post({ date: '2026-12-31', id: 'a', igId: '1', stats: { views: 0 } }), post({ date: '2026-12-31', id: 'b', igId: '2', stats: { views: 13_000 } })].map((p) => ({ ...p, status: 'posted' as const }));
+    expect(bestOf(two)?.id).toBe('b');
   });
 });
 

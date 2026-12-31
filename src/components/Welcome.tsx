@@ -24,7 +24,7 @@ export function Welcome({ settings, onDone }: { settings: Settings; onDone: () =
     const slots: Slot[] = ORDER.filter((d) => days.has(d)).map(
       (d) => settings.slots.find((s) => s.weekday === d) ? { ...settings.slots.find((s) => s.weekday === d)!, time } : { weekday: d, time, theme: 'Calm morning', set: 'sat' },
     );
-    await saveSettings({ ...settings, slots, voice, pageName: page.replace(/^@/, '').trim() || settings.pageName, onboarded: true });
+    await saveSettings({ ...settings, slots, ownDays: true, voice, pageName: page.replace(/^@/, '').trim() || settings.pageName, onboarded: true });
     toast('All set. Your week is ready on Plan.');
     onDone();
   }
@@ -76,7 +76,7 @@ export function Welcome({ settings, onDone }: { settings: Settings; onDone: () =
       {step === 1 && (
         <div className="flex flex-col gap-4 fade-in">
           <h1 className="m-0 font-display text-2xl font-semibold leading-tight">Which days do you post?</h1>
-          <p className="m-0 text-sm text-ink-soft">Five a week works well. Leave rest days for stories only.</p>
+          <p className="m-0 text-sm text-ink-soft">Reels go out on these days. Your photos and carousels have their own days in Settings.</p>
           <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Posting days">
             {ORDER.map((d) => (
               <button

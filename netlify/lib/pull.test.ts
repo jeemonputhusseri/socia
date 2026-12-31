@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insightTargets, istDay, normaliseTs, shouldRefresh } from './pull';
+import { goneIds, insightTargets, istDay, normaliseTs, noteGone, readGone, shouldRefresh } from './pull';
 import { firstLineOf, type IgMedia } from './instagram';
 
 const now = new Date('2026-11-29T00:30:00Z');
@@ -28,6 +28,46 @@ describe('shouldRefresh', () => {
     expect(shouldRefresh('2026-11-20T00:00:00Z', null, now)).toBe(false);
     expect(shouldRefresh('2026-11-05T00:00:00Z', null, now)).toBe(true);
     expect(shouldRefresh('2026-11-20T00:00:00Z', '2026-12-05T00:00:00Z', now)).toBe(true);
+  });
+});
+
+describe('posts taken down', () => {
+  const row = (id: string, posted_at: string, product_type = 'REELS') => ({ id, posted_at, product_type });
+  const listed = [m('new', '2026-12-31T01:42:00+0000'), m('old', '2026-12-01T01:30:00+0000')];
+  it('finds one that was stored and is not in the list any more', () => {
+    const stored = [row('new', '2026-12-31T01:42:00+00:00'), row('first', '2026-12-31T01:33:00+00:00'), row('old', '2026-12-01T01:30:00+00:00')];
+    expect(goneIds(stored, listed, [])).toEqual(['first']);
+  });
+  it('says nothing of stories, or of posts older than the list goes', () => {
+    expect(goneIds([row('st', '2026-12-30T01:33:00+00:00', 'STORY'), row('2024', '2024-05-01T01:30:00+00:00')], listed, [])).toEqual([]);
+  });
+  it('remembers, and takes back one that returned', () => {
+    expect(goneIds([], listed, ['x', 'new'])).toEqual(['x']);
+  });
+  it('does not believe an empty list, or many gone at once', () => {
+    const many = Array.from({ length: 6 }, (_, i) => row(`p${i}`, `2026-12-1${i}T01:30:00+00:00`));
+    expect(goneIds(many, listed, ['x'])).toEqual(['x']);
+    expect(goneIds(many, [], ['x'])).toEqual(['x']);
+  });
+  it('is written down once, and only when something changed', async () => {
+    let kept: string | null = null;
+    const writes: string[] = [];
+    const answer = (data: unknown) => {
+      const q: any = { select: () => q, eq: () => q, order: () => q, limit: () => q, maybeSingle: () => q, then: (ok: (r: unknown) => void) => ok({ data, error: null }) };
+      return q;
+    };
+    const db: any = {
+      from: (table: string) =>
+        table === 'ig_media'
+          ? answer([row('new', '2026-12-31T01:42:00+00:00'), row('first', '2026-12-31T01:33:00+00:00')])
+          : { ...answer(kept && { value: kept }), upsert: async (r: { name: string; value: string }) => (writes.push(`${r.name} ${(kept = r.value)}`), { error: null }) },
+    };
+    await noteGone(db, listed);
+    await noteGone(db, listed);
+    expect(writes).toEqual(['gone ["first"]']);
+  });
+  it('reads what is stored, or nothing', () => {
+    expect([readGone('["a"]'), readGone('oops'), readGone(null)]).toEqual([['a'], [], []]);
   });
 });
 

@@ -5,10 +5,11 @@ import type { Post } from '../db';
 import { shortLabel, todayIST } from '../dates';
 import { pickInk, type Ink, type Need } from '../ink';
 import { drawPhoto, PHOTO, toJpeg, type PhotoText, type Place } from '../photoWords';
-import { canWait, captionProblem, isSet, planKey, type PostJob } from '../postJob';
+import { canWait, captionProblem, isSet, jobClock, planKey, postTimeFor, type PostJob } from '../postJob';
 import { cancelPost, finishPost, loadPosting, sendPhoto, setPost, useJobs, type Posting } from '../posting';
 import { keepLook, loadReelFonts, LOOKS, savedLook, type Look } from '../reelVideo';
 import { toast } from '../toast';
+import { markMade } from '../made';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { InkChoice } from './InkChoice';
 
@@ -67,7 +68,7 @@ function Picture({ photo, text, label, onNeed }: { photo: Photo; text: PhotoText
 
 /**
  * The finished photo or slides, made on the phone: pick the photos and the package's words go on them. From
- * a Ready post on Plan they can then go straight to Instagram, now or at 7:00, only when you tap.
+ * a Ready post on Plan they can then go straight to Instagram, now or at 7:00 on their day, only when you tap.
  */
 export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: ImagePackage | CarouselPackage; caption?: string; handle: string; post?: Post }) {
   const words = useMemo(() => (pkg.kind === 'image' ? [pkg.textOnImage] : pkg.slides.map((s) => s.text)), [pkg]);
@@ -130,13 +131,18 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
     setMessage('');
     try {
       const files = (await finished()).map((b, i) => new File([b], `${many ? `slide-${i + 1}` : 'photo'}-${post?.date ?? todayIST()}.jpg`, { type: 'image/jpeg' }));
-      if (share && navigator.canShare?.({ files })) return await navigator.share({ files });
+      if (share && navigator.canShare?.({ files })) {
+        await navigator.share({ files });
+        if (post) markMade(post);
+        return;
+      }
       for (const f of files) {
         const url = URL.createObjectURL(f);
         Object.assign(document.createElement('a'), { href: url, download: f.name }).click();
         setTimeout(() => URL.revokeObjectURL(url), 30_000);
         await new Promise((r) => setTimeout(r, 250)); // one at a time, or a browser drops some
       }
+      if (post) markMade(post);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setMessage((e as Error).message);
     }
@@ -254,7 +260,7 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
 
 const STEP: Partial<Record<PostJob['state'], string>> = { waiting: 'Handing it to Instagram…', preparing: 'Instagram is reading the pictures…', prepared: 'Posting…', publishing: 'Making sure it went out…' };
 
-/** The last step: to Instagram, now or at 7:00. */
+/** The last step: to Instagram, now or at 7:00 on its day (in the evening for an evening post). */
 function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carousel'; post: Post; handle: string; pictures: (() => Promise<Blob[]>) | null; left: number }) {
   const [info, setInfo] = useState<Posting | null>(null);
   const [problem, setProblem] = useState('');
@@ -264,6 +270,8 @@ function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carou
   const job = useJobs().find((j) => j.id === post.id);
   const what = kind === 'image' ? 'photo' : 'carousel';
   const day = shortLabel(post.date);
+  const time = postTimeFor(post.time);
+  const at = time === '19:00' ? '7:00 pm' : '7:00 am';
   const alive = useRef(true);
 
   const load = () => {
@@ -302,8 +310,8 @@ function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carou
         photos = [];
         for (const b of await pictures!()) photos.push(await sendPhoto(b));
       }
-      await setPost({ id: post.id, kind, date: post.date, caption: kept?.caption ?? post.caption!, ai: kept ? kept.ai : ai === 'ai', photos, key: kept?.key ?? planKey(post), seven });
-      if (seven) toast(`Set for ${day}, 7:00`);
+      await setPost({ id: post.id, kind, date: post.date, caption: kept?.caption ?? post.caption!, ai: kept ? kept.ai : ai === 'ai', photos, key: kept?.key ?? planKey(post), seven, time });
+      if (seven) toast(`Set for ${day}, ${at}`);
       else {
         setBusy('Handing it to Instagram…');
         await finish();
@@ -364,11 +372,11 @@ function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carou
     return box(
       changed ? 'border-warn-line bg-warn-ground' : 'border-good-line bg-good-ground',
       <>
-        <strong>Set for {day}, 7:00</strong>
+        <strong>Set for {day}, {jobClock(job)}</strong>
         <span className="text-xs text-ink-soft">
           {changed
             ? 'You changed the words after setting it, so it will not go out like this. Stop it, then set it again.'
-            : 'Socia posts it at 7:00, and tells you if you have notifications on. Your phone can be off.'}
+            : `Socia posts it at ${jobClock(job)}, and tells you if you have notifications on. Your phone can be off.`}
         </span>
         {note}
         <Button onClick={() => void run('Stopping it…', () => cancelPost(post.id))}>Stop it</Button>
@@ -439,9 +447,9 @@ function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carou
             <span className="text-xs text-muted">{ai === 'ai' ? 'Instagram’s AI label goes on it.' : ai === 'real' ? 'No AI label.' : 'Pick one to go on. With AI, Socia adds Instagram’s label.'}</span>
           </div>
           {wrong && <p className="m-0 text-sm text-bad">{wrong}</p>}
-          {canWait(post.date) && (
+          {canWait(post.date, Date.now(), time) && (
             <Button variant="primary" disabled={!ai || !!wrong} onClick={() => void start(true)}>
-              Post at 7:00 · {day}
+              Post at {at} · {day}
             </Button>
           )}
           {nowButtons(() => void start(false), !ai || !!wrong)}

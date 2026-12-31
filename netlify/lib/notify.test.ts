@@ -21,10 +21,10 @@ const MON = '2026-11-30'; // reel slot, 07:00
 const titles = (...args: Parameters<typeof messagesFor>) => messagesFor(...args).map((m) => m.title);
 
 describe('slotForIstTime', () => {
-  it('maps the four scheduled runs, Sunday only at 6pm', () => {
+  it('maps the scheduled runs; 6pm is the week on Sunday and tonight’s photo on other days', () => {
     expect(slotForIstTime(6, 15, 1)).toBe('morning');
     expect(slotForIstTime(18, 0, 0)).toBe('sunday');
-    expect(slotForIstTime(18, 0, 3)).toBeNull();
+    expect(slotForIstTime(18, 0, 3)).toBe('tonight');
     expect(slotForIstTime(20, 0, 3)).toBe('evening8');
     expect(slotForIstTime(21, 0, 3)).toBe('evening9');
   });
@@ -40,6 +40,33 @@ describe('6:15am', () => {
     expect(messagesFor('morning', '2026-12-01', [], null)).toEqual([]); // Tuesday: rest
     expect(messagesFor('morning', MON, [post({ date: MON, status: 'posted' })], null)).toEqual([]);
     expect(messagesFor('morning', MON, [], { notify: { ...defaultSettings.notify, today: false } })).toEqual([]);
+  });
+});
+
+describe('a tap on a writing reminder', () => {
+  const url = (...args: Parameters<typeof messagesFor>) => messagesFor(...args)[0].url;
+  it('opens the day it speaks of, so the draft that waits is the one you see', () => {
+    expect(url('morning', MON, [post({ date: MON, status: 'idea', pkg })], null)).toBe(`/?tab=create&day=${MON}`);
+    expect(url('morning', MON, [], null)).toBe(`/?tab=create&day=${MON}`);
+    expect(url('evening9', '2026-11-29', [post({ date: MON, status: 'idea', pkg })], null)).toBe(`/?tab=create&day=${MON}`);
+    expect(url('evening9', '2026-11-29', [], null)).toBe(`/?tab=create&day=${MON}`);
+  });
+});
+
+describe('a day with a reel draft', () => {
+  const reels = [{ title: 'Good morning, 2027', day: MON }];
+  it('is reminded of the reel, on Plan, and not of the other draft', () => {
+    const posts = [post({ date: MON, status: 'idea', pkg })];
+    for (const [slot, today] of [['morning', MON], ['evening9', '2026-11-29']] as const) {
+      const [m, ...more] = messagesFor(slot, today, posts, null, { reels });
+      expect(more).toEqual([]);
+      expect(m.body).toContain('Good morning, 2027');
+      expect(m.url).toBe('/?tab=plan');
+    }
+  });
+  it('is over once a post went out, and leaves other days alone', () => {
+    expect(titles('morning', MON, [post({ date: MON, status: 'posted' })], null, { reels })).toEqual([]);
+    expect(titles('morning', '2026-12-02', [], null, { reels })[0]).toMatch(/empty/);
   });
 });
 

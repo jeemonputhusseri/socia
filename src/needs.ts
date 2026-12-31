@@ -6,7 +6,7 @@ import { recapDue, reviewDue } from './review';
 import { dueLabel, openTodos } from './todos';
 
 /**
- * The "Needs you" list on Plan: everything that isn't today's post or the week itself, one short
+ * The list behind "When you have time" on Plan: everything that isn't a post or a day, one short
  * line each. Tapping a line opens its card (components/NeedsYou.tsx). Anything new that wants the
  * owner's attention on Plan is a line here, never another card on the screen.
  */

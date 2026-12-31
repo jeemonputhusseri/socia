@@ -8,6 +8,7 @@ import { useComments } from '../comments';
 import { syncStats } from '../stats';
 import { todayIST } from '../dates';
 import { askContext } from '../askContext';
+import { useKept } from '../kept';
 
 interface Turn {
   q: string;
@@ -32,7 +33,7 @@ function saved(): Turn[] {
  */
 export function AskSheet({ posts, settings, onClose }: { posts: Post[]; settings: Settings; onClose: () => void }) {
   const [turns, setTurns] = useState<Turn[]>(saved);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useKept('ask', '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const comments = useComments().data;
