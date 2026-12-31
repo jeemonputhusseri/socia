@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { serverItems, type RemoteItem } from './items';
-import { draftFromLink, draftLink, LINK, lengthOf, lineAt, markOn, meltInto, MOVE_KEYS, neverHere, newPart, ReelDraft, timeline, wordsOf } from './reelDraft';
+import { draftFromLink, draftLink, LINK, lengthOf, lineAt, markOn, meltInto, MOVE_KEYS, neverHere, newPart, ReelDraft, timeline, wordsOf, momentAt } from './reelDraft';
 
 const draft = ReelDraft.parse({
   id: 'test-1',
@@ -116,5 +116,17 @@ describe('the drafts in docs/drafts', () => {
     const d = ReelDraft.parse(JSON.parse(readFileSync(`docs/drafts/${name}`, 'utf8')));
     expect(new Set(d.parts.map((p) => p.id)).size).toBe(d.parts.length);
     if (d.sound) expect(readFileSync(`public${d.sound.file}`).length).toBeGreaterThan(1000);
+  });
+});
+
+describe('the moment on screen', () => {
+  const d = { melt: 0.4, parts: [newPart('a'), newPart('b')].map((p) => ({ ...p, seconds: 2 })) };
+  const times = timeline(d.parts);
+  it('says which part shows, and for how long it melts in', () => {
+    expect(momentAt(d, times, 0)).toEqual({ n: 0, into: 0, melt: 0 });
+    expect(momentAt(d, times, 59)).toEqual({ n: 0, into: 59, melt: 0 });
+    expect(momentAt(d, times, 60)).toEqual({ n: 1, into: 0, melt: 12 });
+    expect(momentAt(d, times, 119)).toEqual({ n: 1, into: 59, melt: 12 });
+    expect(momentAt({ ...d, melt: 0 }, times, 60).melt).toBe(0);
   });
 });

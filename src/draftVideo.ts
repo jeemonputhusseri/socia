@@ -4,7 +4,7 @@ import { readClip, type ClipReader } from './clipReader';
 import { keptClip } from './draftStore';
 import { drawVeil, fillWith, loadReelFonts, pack, REEL, type MadeReel } from './reelVideo';
 import { atSpot, boxFor, nameFont, type NameBox } from './nameSpot';
-import { FPS, LETTERS, lineAt, markFor, markOn, meltInto, SAFE, timeline, type DraftLine, type DraftMark, type DraftPart, type ReelDraft } from './reelDraft';
+import { FPS, LETTERS, lineAt, markFor, markOn, momentAt, SAFE, timeline, type DraftLine, type DraftMark, type DraftPart, type ReelDraft } from './reelDraft';
 
 /** Draws a reel draft (reelDraft.ts) and makes the video from it, on the phone. */
 
@@ -234,9 +234,7 @@ export async function makeDraft(draft: ReelDraft, canvas: HTMLCanvasElement, hos
   };
   try {
     const made = await pack(canvas, { fps: FPS, count, cuts: times.map((t) => t.from), sound: sound ?? undefined, onStep, signal }, async (i) => {
-      const n = times.findLastIndex((t) => t.from <= i);
-      const melt = Math.round(meltInto(draft, n) * FPS);
-      const into = i - times[n].from;
+      const { n, into, melt } = momentAt(draft, times, i);
       ctx.globalAlpha = 1;
       if (into < melt) {
         await show(n - 1, i);

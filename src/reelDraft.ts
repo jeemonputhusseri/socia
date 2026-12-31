@@ -132,6 +132,12 @@ export const lengthOf = (d: Pick<ReelDraft, 'parts'>) => d.parts.reduce((n, p) =
 /** How long the change into part `i` takes. Never more than a third of either part, or a short one is all change. */
 export const meltInto = (d: Pick<ReelDraft, 'parts' | 'melt'>, i: number) => (i > 0 ? Math.min(d.melt, d.parts[i - 1].seconds / 3, d.parts[i].seconds / 3) : 0);
 
+/** What shows at picture `i` of the reel: its part, how many pictures into it, and how many of those it melts in for. */
+export function momentAt(d: Pick<ReelDraft, 'parts' | 'melt'>, times: { from: number }[], i: number): { n: number; into: number; melt: number } {
+  const n = times.findLastIndex((t) => t.from <= i);
+  return { n, into: i - times[n].from, melt: Math.round(meltInto(d, n) * FPS) };
+}
+
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 

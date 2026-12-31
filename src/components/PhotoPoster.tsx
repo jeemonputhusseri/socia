@@ -14,6 +14,7 @@ import { toast } from '../toast';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { InkChoice } from './InkChoice';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
+import { SafeRange } from './SafeRange';
 
 /** Where the page's name goes on a picture. `spot` is kept while it is at the foot or off. */
 interface NameAt {
@@ -220,15 +221,7 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
               {photo && cut(photo) && (
                 <label className="flex items-center gap-2 text-xs text-muted">
                   Move
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.02}
-                    value={photo.move}
-                    onChange={(e) => setPhotos((all) => ({ ...all, [i]: { ...photo, move: Number(e.target.value) } }))}
-                    className="flex-1 min-w-0 accent-accent"
-                  />
+                  <SafeRange min={0} max={1} step={0.02} value={photo.move} onChange={(move) => setPhotos((all) => ({ ...all, [i]: { ...photo, move } }))} />
                 </label>
               )}
               {picker(i)}

@@ -9,6 +9,7 @@ import { keepUsed, MOST_CLIPS } from '../clips';
 import { FindClips } from './FindClips';
 import { InkChoice } from './InkChoice';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
+import { SafeRange } from './SafeRange';
 import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
 import { SAFE } from '../reelDraft';
 import { useKept } from '../kept';
@@ -320,7 +321,7 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
                   {spare > 0.05 && (
                     <label className="flex items-center gap-2 pb-1.5 text-xs text-muted">
                       Starts at {Math.min(c.start, spare).toFixed(1)}s
-                      <input type="range" min={0} max={spare} step={0.1} value={Math.min(c.start, spare)} disabled={busy} onChange={(e) => setStart(c, Number(e.target.value))} className="flex-1 min-w-0 accent-accent" />
+                      <SafeRange min={0} max={spare} step={0.1} value={c.start} disabled={busy} onChange={(v) => setStart(c, v)} />
                     </label>
                   )}
                 </li>

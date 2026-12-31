@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { SafeRange } from './SafeRange';
 import { boxFor, covered, dragged, quickSpot, type NameBox, type NameSpot, type Third } from '../nameSpot';
 
 interface Size {
@@ -91,7 +92,7 @@ export function NameSpotControls({ spot, wide, size, of, safe, disabled, onSpot 
       </div>
       <label className="flex items-center gap-2 min-h-11">
         Slant
-        <input type="range" min={-180} max={180} step={5} value={spot.turn} aria-valuetext={`${spot.turn} degrees`} disabled={disabled} onChange={(e) => turnTo(Number(e.target.value))} className="flex-1 min-w-0 accent-accent" />
+        <SafeRange min={-180} max={180} step={5} value={spot.turn} shown={`${spot.turn} degrees`} disabled={disabled} onChange={turnTo} />
         <span className="w-10 text-right text-xs text-muted tabular-nums">{spot.turn}°</span>
       </label>
       {safe && covered(box, of, safe) && <p className="m-0 text-xs text-warn">Instagram's own buttons may cover the name here.</p>}

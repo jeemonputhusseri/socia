@@ -23,6 +23,8 @@ import { ChooseSheet } from './ChooseSheet';
 import { FindClips } from './FindClips';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { ReadyReel } from './ReadyReel';
+import { SafeRange } from './SafeRange';
+import { WholeReel } from './WholeReel';
 
 interface Made {
   key: string;
@@ -36,7 +38,7 @@ function Slider({ label, value, shown, min, max, step, disabled, onChange }: { l
   return (
     <label className="grid grid-cols-[96px_1fr_44px] items-center gap-2 min-h-11 text-[13px]">
       <span>{label}</span>
-      <input type="range" aria-valuetext={shown} min={min} max={max} step={step} value={Math.min(max, Math.max(min, value))} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} className="w-full min-w-0 accent-accent" />
+      <SafeRange shown={shown} min={min} max={max} step={step} value={value} disabled={disabled} onChange={onChange} />
       <span className="text-right text-xs text-muted tabular-nums">{shown}</span>
     </label>
   );
@@ -115,6 +117,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
   const [openLine, setOpenLine] = useState<string | null>(null); // the line whose letters and timing show
   const [big, setBig] = useState(false); // the picture
   const [choosing, setChoosing] = useState(false);
+  const [whole, setWhole] = useState(false); // the whole reel plays, over the screen
   const top = useRef<HTMLDivElement>(null);
   const below = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -256,7 +259,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
     let old = false;
     let close = () => {};
     setClip(null);
-    if (!part.clip || missing === null || isMissing) return;
+    if (!part.clip || missing === null || isMissing || whole) return; // the whole reel opens its own clips
     void (async () => {
       try {
         const file = await keptClip(part.clip!);
@@ -275,7 +278,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
       close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clipName stands for the clip
-  }, [part.id, clipName, isMissing, missing === null]);
+  }, [part.id, clipName, isMissing, missing === null, whole]);
 
   /* ---------- looking at a part ---------- */
 
@@ -354,6 +357,11 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
     setMessage('');
     setAt(to);
     setOpenLine(null);
+  }
+
+  function playWhole() {
+    setPlaying(false);
+    setWhole(true);
   }
 
   /* ---------- the parts ---------- */
@@ -477,10 +485,16 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
           {!big && (
             <div className="relative">
               <div className="absolute inset-0 flex flex-col gap-1.5">
-                <Button className="px-2" disabled={busy || !clip} onClick={() => setPlaying((p) => !p)}>
-                  {playing ? <Square size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-                  {playing ? 'Stop' : `Play part ${index + 1}`}
-                </Button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Button className="px-1 whitespace-nowrap" aria-label={playing ? 'Stop' : `Play part ${index + 1}`} disabled={busy || !clip} onClick={() => setPlaying((p) => !p)}>
+                    {playing ? <Square size={16} className="shrink-0" aria-hidden="true" /> : <Play size={16} className="shrink-0" aria-hidden="true" />}
+                    {playing ? 'Stop' : `Part ${index + 1}`}
+                  </Button>
+                  <Button className="px-1" aria-label="Play the whole reel" disabled={busy || missing === null} onClick={playWhole}>
+                    <Play size={16} aria-hidden="true" />
+                    All
+                  </Button>
+                </div>
                 <div role="group" aria-label="Parts of the reel" className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-line divide-y divide-line">
                   {draft.parts.map((p, i) => (
                     <button key={p.id} type="button" aria-pressed={i === index} disabled={busy} onClick={() => go(i)} className={`w-full min-h-11 px-3 text-left text-[13px] cursor-pointer border-0 border-l-3 ${i === index ? 'border-l-accent bg-card text-ink font-semibold' : 'border-l-transparent bg-transparent text-muted'}`}>
@@ -721,6 +735,12 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
             )}
             <Choice label="Words" value={bare} options={[[false, 'On the video'], [true, 'Add in Edits']]} disabled={busy} onPick={(v) => { setPlaying(false); setBare(v); }} />
             {!ready && (
+              <Button disabled={busy || missing === null} onClick={playWhole}>
+                <Play size={16} aria-hidden="true" />
+                Play the whole reel first
+              </Button>
+            )}
+            {!ready && (
               <Button variant="primary" disabled={busy || missing === null || missing.length > 0 || draft.parts.some((p) => !p.clip)} onClick={() => void make()}>
                 {done !== null ? `Making it… ${Math.round(done * 100)}%` : `${made ? 'Something changed: make it again' : 'Make the reel'} · ${seconds(lengthOf(draft))}`}
               </Button>
@@ -741,6 +761,17 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
       <p role="status" className={`sticky bottom-24 m-0 rounded-xl border border-line bg-card p-3 text-sm text-bad ${message ? '' : 'hidden'}`}>
         {message}
       </p>
+      {whole && (
+        <WholeReel
+          draft={draft}
+          handle={handle}
+          bare={bare}
+          onClose={(to) => {
+            setWhole(false);
+            if (to !== null) go(to);
+          }}
+        />
+      )}
       {choosing && planDay && crowded(planDay) && (
         <ChooseSheet
           day={planDay}
