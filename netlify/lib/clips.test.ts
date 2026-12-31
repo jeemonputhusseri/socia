@@ -14,15 +14,21 @@ afterEach(() => {
 });
 
 describe('toClips', () => {
-  it('takes the lightest copy that is still sharp in a reel, and the lightest of all to look at', () => {
+  it('takes a copy sharp enough for 2K, and the lightest of all to look at', () => {
     const [c] = toClips([hit(1, upright)]);
-    expect(c).toMatchObject({ id: 1, by: 'Asha', seconds: 12, upright: true, ai: false, file: at('m.mp4'), bytes: 12e6, preview: at('t.mp4'), picture: at('t.jpg') });
+    expect(c).toMatchObject({ id: 1, by: 'Asha', seconds: 12, upright: true, ai: false, file: at('l.mp4'), bytes: 40e6, preview: at('t.mp4'), picture: at('t.jpg') });
+  });
+
+  it('takes the lightest of the copies that are sharp enough, and the sharpest where none is', () => {
+    const files = (videos: object) => toClips([hit(1, videos)]).map((c) => c.file);
+    expect(files({ large: copy('l', 2160, 3840, 70), medium: copy('m', 1440, 2560, 30), small: copy('s', 1080, 1920, 12) })).toEqual([at('m.mp4')]);
+    expect(files({ large: copy('l', 2160, 3840, 90), medium: copy('m', 1080, 1920, 12) })).toEqual([at('m.mp4')]); // the large one is too heavy
   });
 
   it('puts upright clips first and keeps a wide one only when its middle is sharp enough', () => {
     const wideHd = { ...wide4k, large: { url: '', width: 0, height: 0, size: 0, thumbnail: '' } };
     const list = toClips([hit(1, wide4k), hit(2, wideHd), hit(3, upright)]);
-    expect(list.map((c) => [c.id, c.upright, c.file])).toEqual([[3, true, at('m.mp4')], [1, false, at('wl.mp4')]]);
+    expect(list.map((c) => [c.id, c.upright, c.file])).toEqual([[3, true, at('l.mp4')], [1, false, at('wl.mp4')]]);
   });
 
   it('leaves out clips that are too short, too heavy, odd, or kept somewhere else', () => {

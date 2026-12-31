@@ -36,6 +36,17 @@ describe('a draft as a link', () => {
   });
 });
 
+describe('the shadow behind the words', () => {
+  it('is kept part by part, and one that Socia does not know is refused', async () => {
+    const mixed = { ...draft, parts: [{ ...draft.parts[0], shadow: 'none' as const }, { ...draft.parts[1], shadow: 'strong' as const }] };
+    expect((await draftFromLink(await draftLink(mixed, '')))?.parts.map((p) => p.shadow)).toEqual(['none', 'strong']);
+    expect(ReelDraft.safeParse({ ...draft, parts: [{ ...draft.parts[0], shadow: 'huge' }] }).success).toBe(false);
+  });
+  it('adds nothing to a draft from before, so a video made from it still counts as made', () => {
+    expect(draft.parts.some((p) => 'shadow' in p)).toBe(false);
+  });
+});
+
 describe('timing', () => {
   it('adds the parts up to whole pictures with none lost', () => {
     const t = timeline([{ seconds: 3.125 }, { seconds: 3.125 }, { seconds: 1.875 }]);

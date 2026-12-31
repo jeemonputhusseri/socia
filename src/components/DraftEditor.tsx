@@ -8,13 +8,13 @@ import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { crowded, withDrafts } from '../next';
 import { openAfter } from '../reelDays';
 import { buildWeek } from '../week';
-import { INKS, veilFor, type Ink } from '../ink';
+import { INKS, SHADOW_KEYS, SHADOWS, veilFor, type Ink } from '../ink';
 import { megabytes } from '../clips';
 import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
 import { openVideo } from '../clipReader';
 import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor, type Layout } from '../draftVideo';
 import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
-import { canMakeReels, goTo, loadReelFonts, REEL } from '../reelVideo';
+import { canMakeReels, factsOf, goTo, loadReelFonts, REEL } from '../reelVideo';
 import { toast } from '../toast';
 import { madeKey, markMade } from '../made';
 import { keepFiles, keptFiles } from '../madeFiles';
@@ -375,7 +375,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
     go(index + by);
   }
   function add() {
-    change((d) => ({ ...d, parts: [...d.parts.slice(0, index + 1), newPart(newId()), ...d.parts.slice(index + 1)] }));
+    change((d) => ({ ...d, parts: [...d.parts.slice(0, index + 1), { ...newPart(newId()), shadow: part.shadow }, ...d.parts.slice(index + 1)] }));
     go(index + 1);
   }
   function drop() {
@@ -401,7 +401,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
       const file = new File([reel.blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
       url.current = URL.createObjectURL(file);
       const music = !reel.sound ? 'This browser could not put the music in: add it in Instagram.' : draft.sound && draft.soundOn ? 'The music is in it.' : 'It has no sound: add the audio in Instagram.';
-      const facts = `${(reel.pictures / reel.fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB. ${music}`;
+      const facts = `${factsOf(reel)}. ${music}`;
       setKept(await keepFiles(draft, [file], facts, bare));
       markMade(draft);
       if (stop.signal.aborted) return;
@@ -599,6 +599,12 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
               <div>
                 <Slider label="Up or down" value={part.place} shown={`${Math.round(part.place * 100)}%`} min={0.1} max={0.9} step={0.01} disabled={busy} onChange={(v) => changePart({ place: v })} />
                 <Slider label="Darken clip" value={part.shade} shown={`${Math.round(part.shade * 100)}%`} min={0} max={0.8} step={0.02} disabled={busy} onChange={(shade) => changePart({ shade })} />
+                <Choice label="Shadow" value={part.shadow ?? 'none'} options={SHADOW_KEYS.map((k) => [k, SHADOWS[k]] as const)} disabled={busy} onPick={(shadow) => changePart({ shadow })} />
+                {draft.parts.some((p) => (p.shadow ?? 'none') !== (part.shadow ?? 'none')) && (
+                  <button type="button" disabled={busy} className="min-h-11 text-[13px] font-medium quiet-link cursor-pointer" onClick={() => change((d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, shadow: part.shadow })) }))}>
+                    Use this shadow on all parts
+                  </button>
+                )}
               </div>
             )}
             {hint.outside && <p className="m-0 text-xs text-warn">Instagram's own buttons may cover these words. Move them towards the upper middle, or make them smaller.</p>}

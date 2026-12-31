@@ -3,16 +3,16 @@ import { ExternalLink, ImagePlus, LoaderCircle } from 'lucide-react';
 import type { CarouselPackage, ImagePackage } from '../contracts';
 import type { Post } from '../db';
 import { shortLabel, todayIST } from '../dates';
-import { pickInk, type Ink, type Need } from '../ink';
+import { pickInk, veilFor, type Ink, type Need, type Shadow } from '../ink';
 import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
 import { useKept } from '../kept';
-import { drawPhoto, PHOTO, toJpeg, type PhotoText, type Place } from '../photoWords';
+import { drawPhoto, PHOTO, PHOTO_SCALE, toJpeg, type PhotoText, type Place } from '../photoWords';
 import { canWait, captionProblem, isSet, jobClock, planKey, postTimeFor, type PostJob } from '../postJob';
 import { cancelPost, finishPost, loadPosting, sendPhoto, setPost, useJobs, type Posting } from '../posting';
 import { keepLook, loadReelFonts, LOOKS, savedLook, type Look } from '../reelVideo';
 import { toast } from '../toast';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
-import { InkChoice } from './InkChoice';
+import { InkChoice, ShadowChoice } from './InkChoice';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { SafeRange } from './SafeRange';
 
@@ -94,6 +94,7 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
   const [look, setLook] = useState<Look>(savedLook);
   const [place, setPlace] = useState<Place>('top');
   const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the photos
+  const [shadow, setShadow] = useKept<Shadow>('shadow', 'strong'); // also next time, and for reels
   const [needs, setNeeds] = useState<Record<number, Need>>({});
   const [plain, setPlain] = useState(false); // the photos already have their words
   const [name, setName] = useKept<NameAt>('name-photo', AT_FOOT); // the same on every picture, also next time
@@ -112,9 +113,10 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
     const each = inks.split(' ') as Ink[];
     return words.map((w, i): PhotoText => {
       const { at, spot } = ownNames?.[i] ?? name;
-      return { words: plain ? '' : w, handle: handle && at !== 'off' ? `@${handle}` : '', spot: at === 'free' ? spot : null, look, place, ink: each[i] };
+      return { words: plain ? '' : w, handle: handle && at !== 'off' ? `@${handle}` : '', spot: at === 'free' ? spot : null, look, place, ink: each[i], shadow };
     });
-  }, [words, plain, handle, look, place, inks, name, ownNames]);
+  }, [words, plain, handle, look, place, inks, name, ownNames, shadow]);
+  const hard = words.some((_, i) => photos[i] && needs[i] && veilFor(needs[i], texts[i].ink) > 0.04);
   const shownName = ownNames?.[slide] ?? name;
   /** Changes the name on one slide, or on all of them. */
   function changeName(patch: Partial<NameAt>, i = slide) {
@@ -159,7 +161,7 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
     for (const [i, text] of texts.entries()) {
       const { img, move } = photos[i];
       const canvas = document.createElement('canvas');
-      drawPhoto(canvas, img, { width: img.naturalWidth, height: img.naturalHeight }, move, text);
+      drawPhoto(canvas, img, { width: img.naturalWidth, height: img.naturalHeight }, move, text, PHOTO_SCALE);
       out.push(await toJpeg(canvas));
     }
     return out;
@@ -245,6 +247,7 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
               />
               <Choice label="Where the words go" options={PLACES} value={place} onPick={setPlace} />
               <InkChoice picked={picked.filter((_, i) => photos[i])} own={ink} what={many ? 'photos' : 'photo'} onPick={setInk} />
+              <ShadowChoice value={shadow} hard={hard} onPick={setShadow} />
               {handle && (
                 <>
                   <div className="text-[13px] font-semibold">Page name{ownNames ? ` on slide ${slide + 1}` : ''}</div>

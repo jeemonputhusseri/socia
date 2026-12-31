@@ -4,16 +4,16 @@ import type { FoundClip, ReelPackage } from '../contracts';
 import { Button, Card, CardHeader } from '../ui';
 import { splitCover } from '../greetings';
 import { todayIST } from '../dates';
-import { NO_NEED, pickInk, veilFor, type Ink } from '../ink';
+import { NO_NEED, pickInk, together, veilFor, type Ink, type Shadow } from '../ink';
 import { keepUsed, MOST_CLIPS } from '../clips';
 import { FindClips } from './FindClips';
-import { InkChoice } from './InkChoice';
+import { InkChoice, ShadowChoice } from './InkChoice';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { SafeRange } from './SafeRange';
 import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
 import { SAFE } from '../reelDraft';
 import { useKept } from '../kept';
-import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
+import { canMakeReels, drawReel, drawWords, factsOf, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
   id: number;
@@ -77,6 +77,8 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
   const [made, setMade] = useState<Made | null>(null);
   const [look, setLook] = useState(savedLook);
   const [ink, setInk] = useState<Ink | null>(null); // null: Socia picks it from the clips
+  const [shadow, setShadow] = useKept<Shadow>('shadow', 'strong'); // also next time, and for photos
+  const [hard, setHard] = useState(false); // to read, without a shadow
   const [seen, setSeen] = useState<{ of: string; ink: Ink } | null>(null); // the pick, and the clips it was made from
   const [name, setName] = useKept<{ at: 'under' | 'free' | 'off'; spot: NameSpot }>('name-reel', { at: 'under', spot: { x: 0.5, y: 0.6, turn: 0 } }); // where the page's name goes, also next time
   const [finding, setFinding] = useState(false);
@@ -93,8 +95,8 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
   const text = useMemo(() => {
     const p = splitCover(pkg) as ReelPackage; // older reels keep the greeting inside the first card
     const words = { cards: p.cards, greeting: p.greeting ?? '', handle: handle && name.at !== 'off' ? `@${handle}` : '', spot: name.at === 'free' ? name.spot : null };
-    return { ...(bare ? { cards: [], greeting: '', handle: '', spot: null } : words), look, ink: shown };
-  }, [pkg, handle, look, shown, bare, name]);
+    return { ...(bare ? { cards: [], greeting: '', handle: '', spot: null } : words), look, ink: shown, shadow };
+  }, [pkg, handle, look, shown, bare, name, shadow]);
   const seconds = shares(clips.map((c) => c.video.duration));
   const total = seconds.reduce((a, b) => a + b, 0);
   const key = JSON.stringify([text, cut]);
@@ -136,8 +138,9 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
       const ctx = full.getContext('2d', { alpha: false })!;
       for (const l of LOOK_KEYS) {
         const own = ink ?? versionInk(l, pick);
-        const end = drawWords(layer, words, text.handle, l, own, text.spot);
-        drawReel(ctx, first.video, layer, { amount: wordless(text) ? 0 : veilFor(needs[0], own), end, ink: own });
+        const end = drawWords(layer, words, text.handle, l, own, text.spot, text.shadow);
+        drawReel(ctx, first.video, layer, { amount: wordless(text) || text.shadow === 'none' ? 0 : veilFor(needs[0], own), end, ink: own });
+        if (l === text.look) setHard(veilFor(together(needs), own) > 0.04);
         for (const to of [small.current[l], l === text.look ? canvas.current : null]) to?.getContext('2d', { alpha: false })?.drawImage(full, 0, 0, to.width, to.height);
       }
     })();
@@ -180,18 +183,18 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
     const lock = await navigator.wakeLock?.request('screen').catch(() => undefined);
     try {
       const shots = clips.map((c, i) => ({ video: c.video, start: Math.min(c.start, c.video.duration - seconds[i]), seconds: seconds[i] }));
-      const { blob, fps, pictures } = await makeReel(shots, text, canvas.current, (p) => setPart(p), work.signal);
+      const reel = await makeReel(shots, text, canvas.current, (p) => setPart(p), work.signal);
       if (work.signal.aborted) return;
       if (made) {
         URL.revokeObjectURL(made.url);
         urls.current.delete(made.url);
       }
       // The time in the name keeps a second try apart from the first one on the phone.
-      const file = new File([blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
+      const file = new File([reel.blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
       const url = URL.createObjectURL(file);
       urls.current.add(url);
       keepUsed(clips.flatMap((c) => (c.from ? [c.from.id] : [])));
-      const facts = `${(pictures / fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB`;
+      const facts = factsOf(reel);
       setMade({ key, url, file, facts });
       onMade(file, facts, bare);
     } catch (e) {
@@ -277,6 +280,7 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
                 ))}
               </div>
               <InkChoice picked={[picked]} own={ink} disabled={busy} what={clips.length > 1 ? 'clips' : 'clip'} onPick={setInk} />
+              <ShadowChoice value={shadow} hard={hard} disabled={busy} onPick={setShadow} />
               {handle && (
                 <>
                   <div className="text-[13px] font-semibold">Page name</div>

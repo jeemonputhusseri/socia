@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INKS, type Ink } from './ink';
+import { INKS, SHADOW_KEYS, type Ink } from './ink';
 import type { Item } from './items';
 import { NameSpot } from './nameSpot';
 
@@ -91,6 +91,8 @@ export const DraftPart = z.object({
   place: num(0.1, 0.9).default(0.36),
   /** How much the picture is toned down behind the words. */
   shade: num(0, 0.8).default(0),
+  /** The shadow behind its words. Missing is none, as in drafts from before there was a choice. */
+  shadow: z.enum(SHADOW_KEYS).optional(),
   /** Its own page name, used while the reel sets it part by part. */
   mark: DraftMark.optional(),
 });

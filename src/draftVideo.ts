@@ -1,4 +1,4 @@
-import { INKS, lum, needOf, type Ink, type Need } from './ink';
+import { INKS, lum, needOf, shadowsOf, type Ink, type Need, type Shadow } from './ink';
 import type { Mp4Sound } from './mp4';
 import { readClip, type ClipReader } from './clipReader';
 import { keptClip } from './draftStore';
@@ -23,6 +23,7 @@ export interface Layout {
   lines: Laid[];
   /** The page's name. */
   mark: { text: string; size: number; box: NameBox; turn: number; strength: number; still: boolean } | null;
+  shadow: Shadow;
   /** Where the words start and end, the page's name included. */
   top: number;
   bottom: number;
@@ -45,7 +46,7 @@ function cut(ctx: CanvasRenderingContext2D, line: DraftLine): Laid['pieces'] {
 }
 
 /** Sets a part's lines under each other around its middle. The room between them follows the size of the letters. `each`: other parts may have the name somewhere else. */
-export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lines' | 'place'>, mark: DraftMark, handle: string, each = false): Layout {
+export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lines' | 'place' | 'shadow'>, mark: DraftMark, handle: string, each = false): Layout {
   const rows = part.lines
     .filter((l) => l.text.trim())
     .map((line) => {
@@ -62,7 +63,7 @@ export function layOut(ctx: CanvasRenderingContext2D, part: Pick<DraftPart, 'lin
   });
   const tall = rows.length ? y + rows[rows.length - 1].size * 0.26 : 0;
   const top = part.place * H - tall / 2;
-  const set = { lines: lines.map((l) => ({ ...l, y: Math.round(l.y + top) })), top, bottom: top + tall };
+  const set = { lines: lines.map((l) => ({ ...l, y: Math.round(l.y + top) })), shadow: part.shadow ?? 'none', top, bottom: top + tall };
   const text = markOn(part, mark, handle);
   if (!text) return { ...set, mark: null };
   const { size, strength } = mark;
@@ -83,6 +84,10 @@ export const outside = (l: Layout) => l.lines.length > 0 && (l.top < SAFE.top * 
 
 /** `t` is the seconds into the part, or 'all' to see every line in its place. */
 export function drawWords(ctx: CanvasRenderingContext2D, layout: Layout, ink: Ink, t: number | 'all', part: { seconds: number; first: boolean; last: boolean }) {
+  shadowsOf(ctx, ink, layout.shadow, () => writeWords(ctx, layout, ink, t, part));
+  writeWords(ctx, layout, ink, t, part);
+}
+function writeWords(ctx: CanvasRenderingContext2D, layout: Layout, ink: Ink, t: number | 'all', part: { seconds: number; first: boolean; last: boolean }) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = INKS[ink].fill;
@@ -209,8 +214,8 @@ export async function makeDraft(draft: ReelDraft, canvas: HTMLCanvasElement, hos
   const { parts, ink } = draft;
   const times = timeline(parts);
   const count = times[times.length - 1].to;
-  const ctx = canvas.getContext('2d', { alpha: false })!;
-  const layouts = parts.map((p) => layOut(ctx, bare ? { ...p, lines: [] } : p, markFor(draft, p), bare ? '' : handle, draft.markEach));
+  const ruler = document.createElement('canvas').getContext('2d')!;
+  const layouts = parts.map((p) => layOut(ruler, bare ? { ...p, lines: [] } : p, markFor(draft, p), bare ? '' : handle, draft.markEach));
   const sound = draft.sound && draft.soundOn ? await soundFor(draft.sound.file, count / FPS) : null;
   // Only the clip on screen and the one that melts into it are open: a phone cannot hold many.
   const open = new Map<number, ClipReader>();
@@ -221,7 +226,7 @@ export async function makeDraft(draft: ReelDraft, canvas: HTMLCanvasElement, hos
       open.delete(n);
     }
   };
-  const show = async (n: number, i: number) => {
+  const show = async (ctx: CanvasRenderingContext2D, n: number, i: number) => {
     const part = parts[n];
     let reader = open.get(n);
     if (!reader) {
@@ -233,15 +238,15 @@ export async function makeDraft(draft: ReelDraft, canvas: HTMLCanvasElement, hos
     drawPicture(ctx, picture, width, height, part.shade, layouts[n], ink);
   };
   try {
-    const made = await pack(canvas, { fps: FPS, count, cuts: times.map((t) => t.from), sound: sound ?? undefined, onStep, signal }, async (i) => {
+    const made = await pack(canvas, { fps: FPS, count, cuts: times.map((t) => t.from), sound: sound ?? undefined, onStep, signal, fresh: () => close(() => false) }, async (ctx, i) => {
       const { n, into, melt } = momentAt(draft, times, i);
       ctx.globalAlpha = 1;
       if (into < melt) {
-        await show(n - 1, i);
+        await show(ctx, n - 1, i);
         ctx.globalAlpha = (into + 1) / (melt + 1);
       } else close((k) => k === n);
       try {
-        await show(n, i);
+        await show(ctx, n, i);
       } finally {
         ctx.globalAlpha = 1;
       }

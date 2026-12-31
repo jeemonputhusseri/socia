@@ -1,4 +1,5 @@
-import { INKS, type Ink } from '../ink';
+import { INKS, SHADOW_KEYS, SHADOWS, type Ink, type Shadow } from '../ink';
+import { NameChoice } from './NameSpot';
 
 /** Socia picks the colour that suits each picture (`picked`). A tap on another puts that one on all; one more tap gives the picks back. */
 export function InkChoice({ picked, own, disabled, what, onPick }: { picked: Ink[]; own: Ink | null; disabled?: boolean; what: string; onPick: (ink: Ink | null) => void }) {
@@ -32,5 +33,16 @@ export function InkChoice({ picked, own, disabled, what, onPick }: { picked: Ink
         ))}
       </div>
     </div>
+  );
+}
+
+/** The shadow behind the words. `hard`: without one, these words would be hard to read here. */
+export function ShadowChoice({ value, hard, disabled, onPick }: { value: Shadow; hard: boolean; disabled?: boolean; onPick: (shadow: Shadow) => void }) {
+  return (
+    <>
+      <div className="text-[13px] font-semibold">Shadow behind the words</div>
+      <NameChoice label="Shadow behind the words" value={value} options={SHADOW_KEYS.map((k) => [k, SHADOWS[k]] as const)} disabled={disabled} onPick={onPick} />
+      {value === 'none' && hard && <p className="m-0 text-xs text-warn">The words may be hard to read here. Try Soft, or another colour.</p>}
+    </>
   );
 }

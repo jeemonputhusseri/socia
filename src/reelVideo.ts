@@ -1,5 +1,5 @@
 import type { Card } from './cards';
-import { INKS, needOf, putWords, together, veilFor, type Ink, type Need } from './ink';
+import { INKS, needOf, putWords, together, veilFor, type Ink, type Need, type Shadow } from './ink';
 import { atSpot, boxFor, NAME_SIZE, nameFont, widthOf, type NameSpot } from './nameSpot';
 import { mp4, type Mp4Picture, type Mp4Sound, type Mp4Track } from './mp4';
 
@@ -9,6 +9,16 @@ import { mp4, type Mp4Picture, type Mp4Sound, type Mp4Track } from './mp4';
  * it played kept 11 pictures of 300 on a busy computer (27 Dec 2026).
  */
 export const REEL = { width: 1080, height: 1920, longest: 10 };
+
+/**
+ * Everything is laid out on REEL's 1080 x 1920, and the video is made larger: 2K (1440 x 2560), so letters and
+ * clips stay sharp. A phone that cannot do that makes 1080 x 1920. Instagram takes reels up to 1920 wide and
+ * 25 Mbps (its API page, read 1 Jan 2027), so 24 is as little loss as it allows.
+ */
+const SIZES = [
+  { scale: 4 / 3, bitrate: 24_000_000, codecs: ['avc1.640032', 'avc1.640033', 'avc1.4D0032', 'avc1.42E032'] },
+  { scale: 1, bitrate: 20_000_000, codecs: ['avc1.640028', 'avc1.4D0028', 'avc1.42E028'] },
+];
 
 export interface ReelText {
   /** The package's on-screen cards, in seconds. */
@@ -21,6 +31,8 @@ export interface ReelText {
   spot?: NameSpot | null;
   look: Look;
   ink: Ink;
+  /** 'none' also leaves the picture behind the words as it is. */
+  shadow: Shadow;
 }
 
 /** Pure: a video with nothing on it, to finish in another app. It gets no veil either. */
@@ -205,13 +217,14 @@ export function loadReelFonts(): Promise<void> {
  * side) and inside the profile grid's 3:4 crop. The page's name signs off right under them, unless it was given
  * a place of its own. Gives back where the words end.
  */
-export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, spot?: NameSpot | null): number {
+export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, spot?: NameSpot | null, shadow: Shadow = 'strong', scale = 1): number {
   const { width: W, height: H } = REEL;
-  canvas.width = W; // also clears it
-  canvas.height = H;
+  canvas.width = W * scale; // also clears it
+  canvas.height = H * scale;
   const c = canvas.getContext('2d')!;
+  c.scale(scale, scale);
   c.textAlign = 'center';
-  const put = (text: string, y: number) => putWords(c, text, W / 2, y, ink);
+  const put = (text: string, y: number) => putWords(c, text, W / 2, y, ink, shadow);
   const { font } = LOOKS[look];
   const { size, lines } = setQuote(words.line, 860, (s, px) => {
     c.font = font.replace('{}', String(px));
@@ -241,7 +254,7 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
   }
   c.font = nameFont(NAME_SIZE);
   c.globalAlpha = 0.6; // the owner's choice (28 Dec 2026); at half strength so small a name is lost on pale or busy clips
-  if (handle && spot) atSpot(c, boxFor(spot, widthOf(handle, NAME_SIZE), NAME_SIZE, REEL), spot.turn, NAME_SIZE, (at) => putWords(c, handle, 0, at, ink));
+  if (handle && spot) atSpot(c, boxFor(spot, widthOf(handle, NAME_SIZE), NAME_SIZE, REEL), spot.turn, NAME_SIZE, (at) => putWords(c, handle, 0, at, ink, shadow));
   else if (handle) put(handle, (y += 88));
   return Math.round(y + 40);
 }
@@ -289,7 +302,7 @@ export function drawVeil(ctx: CanvasRenderingContext2D, { amount, end, ink }: Sh
 export function drawReel(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, words: HTMLCanvasElement, shade: Shade) {
   fillFrame(ctx, video, REEL.width, REEL.height);
   drawVeil(ctx, shade);
-  ctx.drawImage(words, 0, 0);
+  ctx.drawImage(words, 0, 0, REEL.width, REEL.height);
 }
 
 /** One picked clip, and the part of it that goes in the reel. */
@@ -352,21 +365,30 @@ export function goTo(video: HTMLVideoElement, time: number): Promise<void> {
   });
 }
 
-async function encoderSettings(fps: number): Promise<VideoEncoderConfig | null> {
-  if (typeof VideoEncoder === 'undefined') return null;
-  for (const codec of ['avc1.640028', 'avc1.4D0028', 'avc1.42E028']) {
-    const config: VideoEncoderConfig = { codec, width: REEL.width, height: REEL.height, bitrate: 10_000_000, framerate: fps, avc: { format: 'avc' } };
-    if ((await VideoEncoder.isConfigSupported(config).catch(() => null))?.supported) return config;
-  }
-  return null;
+/** What this phone can make, the largest first. */
+async function encoderSettings(fps: number): Promise<{ scale: number; config: VideoEncoderConfig }[]> {
+  if (typeof VideoEncoder === 'undefined') return [];
+  const out: { scale: number; config: VideoEncoderConfig }[] = [];
+  for (const { scale, bitrate, codecs } of SIZES)
+    for (const codec of codecs) {
+      const config: VideoEncoderConfig = { codec, width: REEL.width * scale, height: REEL.height * scale, bitrate, framerate: fps, avc: { format: 'avc' } };
+      if (!(await VideoEncoder.isConfigSupported(config).catch(() => null))?.supported) continue;
+      out.push({ scale, config });
+      break;
+    }
+  return out;
 }
-export const canMakeReels = async () => !!(await encoderSettings(30));
+export const canMakeReels = async () => (await encoderSettings(30)).length > 0;
 
 export interface MadeReel {
   blob: Blob;
   fps: number;
   pictures: number;
+  width: number;
+  height: number;
 }
+/** The made video in a few words: its length, size and weight. */
+export const factsOf = ({ blob, fps, pictures, width, height }: MadeReel) => `${(pictures / fps).toFixed(1)} seconds · ${width > REEL.width ? '2K, ' : ''}${width} x ${height} · ${(blob.size / 1e6).toFixed(1)} MB`;
 
 /** Joins the shots, lays the words over them, and packs the video. `signal` stops it when the screen is left. */
 export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvasElement, onStep: (part: number) => void, signal: AbortSignal): Promise<MadeReel> {
@@ -379,13 +401,13 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   const cards = fitCards(text.cards, seconds);
   const drawn = new Map<string, HTMLCanvasElement>(); // each set of words is drawn once
   let end = 0;
-  const layer = (time: number) => {
+  const layer = (time: number, scale: number) => {
     const words = wordsAt(cards, text.greeting, seconds, time, text.look);
-    const key = JSON.stringify(words);
+    const key = JSON.stringify([words, scale]);
     let made = drawn.get(key);
     if (!made) {
       made = document.createElement('canvas');
-      drawWords(made, words, text.handle, text.look, text.ink, text.spot);
+      drawWords(made, words, text.handle, text.look, text.ink, text.spot, text.shadow, scale);
       drawn.set(key, made);
     }
     return made;
@@ -394,15 +416,14 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from, text.look), text.handle, text.look, text.ink, text.spot));
   const seen: Need[] = [];
   for (const shot of shots) seen.push(await needsOf(shot, end));
-  const shades = seen.map((n): Shade => ({ amount: wordless(text) ? 0 : veilFor(n, text.ink), end, ink: text.ink }));
-  const ctx = canvas.getContext('2d', { alpha: false })!;
+  const shades = seen.map((n): Shade => ({ amount: wordless(text) || text.shadow === 'none' ? 0 : veilFor(n, text.ink), end, ink: text.ink }));
   const starts = counts.map((_, n) => counts.slice(0, n).reduce((a, b) => a + b, 0));
-  return pack(canvas, { fps, count, cuts: starts, onStep, signal }, async (i) => {
+  return pack(canvas, { fps, count, cuts: starts, onStep, signal }, async (ctx, i, scale) => {
     const n = starts.findLastIndex((s) => s <= i);
     const shot = shots[n];
     // The middle of a picture's time, so rounding never lands on its neighbour.
     await goTo(shot.video, Math.min(shot.start + (i - starts[n] + 0.5) / fps, shot.video.duration - 0.001));
-    drawReel(ctx, shot.video, layer(i / fps), shades[n]);
+    drawReel(ctx, shot.video, layer(i / fps, scale), shades[n]);
   });
 }
 
@@ -415,12 +436,37 @@ export interface PackJob {
   sound?: Mp4Sound;
   onStep: (part: number) => void;
   signal: AbortSignal;
+  /** Called before the first picture, and again when it starts over at a smaller size. */
+  fresh?: () => void;
+}
+/** Draws picture `i` as if on REEL's frame; `scale` is how much larger it really is. */
+type Draw = (ctx: CanvasRenderingContext2D, i: number, scale: number) => Promise<void>;
+
+/** The phone's video maker gave up. A smaller video may still work. */
+class TooMuch extends Error {}
+
+/** Has every picture drawn, one by one, and packs them into a video. `shown` is the picture on the screen, which follows along. */
+export async function pack(shown: HTMLCanvasElement, job: PackJob, draw: Draw): Promise<MadeReel> {
+  const sizes = await encoderSettings(job.fps);
+  if (!sizes.length) throw new Error('This browser cannot make videos. Try Chrome.');
+  for (const [n, { scale, config }] of sizes.entries()) {
+    try {
+      job.fresh?.();
+      return await packAt(shown, job, draw, scale, config);
+    } catch (e) {
+      if (!(e instanceof TooMuch) || job.signal.aborted || n === sizes.length - 1) throw e;
+    }
+  }
+  throw new Error('It did not work. Please try again.');
 }
 
-/** Has every picture drawn on the canvas, one by one, and packs them into a video. */
-export async function pack(canvas: HTMLCanvasElement, { fps, count, cuts, sound, onStep, signal }: PackJob, draw: (i: number) => Promise<void>): Promise<MadeReel> {
-  const config = await encoderSettings(fps);
-  if (!config) throw new Error('This browser cannot make videos. Try Chrome.');
+async function packAt(shown: HTMLCanvasElement, { fps, count, cuts, sound, onStep, signal }: PackJob, draw: Draw, scale: number, config: VideoEncoderConfig): Promise<MadeReel> {
+  const { width, height } = config;
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  ctx.scale(scale, scale);
+  ctx.imageSmoothingQuality = 'high';
+  const screen = shown.getContext('2d', { alpha: false });
   const whole = new Set(cuts);
   const pictures: Mp4Picture[] = [];
   let track: Mp4Track | undefined;
@@ -432,7 +478,7 @@ export async function pack(canvas: HTMLCanvasElement, { fps, count, cuts, sound,
       if (d?.description && !track) {
         const src = d.description;
         const bytes = ArrayBuffer.isView(src) ? new Uint8Array(src.buffer, src.byteOffset, src.byteLength) : new Uint8Array(src);
-        track = { width: REEL.width, height: REEL.height, fps, avcC: bytes.slice(), color: d.colorSpace };
+        track = { width, height, fps, avcC: bytes.slice(), color: d.colorSpace };
       }
       if (chunk.timestamp <= lastTime) failed ??= new Error('This phone gave the pictures out of order.');
       lastTime = chunk.timestamp;
@@ -441,7 +487,7 @@ export async function pack(canvas: HTMLCanvasElement, { fps, count, cuts, sound,
       pictures.push({ data, key: chunk.type === 'key' });
     },
     error: (e) => {
-      failed ??= e;
+      failed ??= new TooMuch(e.message || 'This phone could not make the video.');
     },
   });
   try {
@@ -449,19 +495,25 @@ export async function pack(canvas: HTMLCanvasElement, { fps, count, cuts, sound,
     for (let i = 0; i < count; i++) {
       await inView();
       signal.throwIfAborted();
-      await draw(i);
+      await draw(ctx, i, scale);
+      screen?.drawImage(canvas, 0, 0, shown.width, shown.height);
       const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
       // A full picture every 2 seconds, and at each cut.
-      encoder.encode(frame, { keyFrame: whole.has(i) || i % Math.round(fps * 2) === 0 });
-      frame.close();
+      try {
+        encoder.encode(frame, { keyFrame: whole.has(i) || i % Math.round(fps * 2) === 0 });
+      } catch (e) {
+        failed ??= new TooMuch((e as Error).message); // it has stopped by itself
+      } finally {
+        frame.close();
+      }
       while (encoder.encodeQueueSize > 4 && !failed) await new Promise((r) => setTimeout(r, 4));
       if (failed) throw failed;
       onStep((i + 1) / count);
     }
-    await encoder.flush();
+    await encoder.flush().catch((e: Error) => (failed ??= new TooMuch(e.message)));
     if (failed) throw failed;
-    if (!track || pictures.length !== count) throw new Error('The phone did not finish the video. Please try again.');
-    return { blob: new Blob([mp4(track, pictures, sound) as Uint8Array<ArrayBuffer>], { type: 'video/mp4' }), fps, pictures: count };
+    if (!track || pictures.length !== count) throw new TooMuch('The phone did not finish the video. Please try again.');
+    return { blob: new Blob([mp4(track, pictures, sound) as Uint8Array<ArrayBuffer>], { type: 'video/mp4' }), fps, pictures: count, width, height };
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }

@@ -112,12 +112,59 @@ export const footInk = (foot: Need, ink: Ink): Ink => {
   return veilFor(foot, 'plain-light') > veilFor(foot, deep) ? deep : 'plain-light';
 };
 
-/** Writes a line twice: a wide soft glow in the veil's tone, then a tight one for a firm edge. */
-export function putWords(c: CanvasRenderingContext2D, text: string, x: number, y: number, ink: Ink) {
-  const { fill, veil, light } = INKS[ink];
-  const tone = light ? [0, 0, 0] : veil;
-  Object.assign(c, { fillStyle: fill, shadowColor: `rgba(${tone},${light ? 0.4 : 0.55})`, shadowBlur: 40, shadowOffsetY: light ? 4 : 0 });
-  c.fillText(text, x, y, 880);
-  Object.assign(c, { shadowColor: `rgba(${tone},${light ? 0.6 : 0.35})`, shadowBlur: 10, shadowOffsetY: light ? 2 : 0 });
-  c.fillText(text, x, y, 880);
+/** The shadow behind the words, as the owner picks it. */
+export const SHADOWS = { none: 'None', soft: 'Soft', strong: 'Strong' } as const;
+export type Shadow = keyof typeof SHADOWS;
+export const SHADOW_KEYS = Object.keys(SHADOWS) as [Shadow, ...Shadow[]];
+
+interface Cast {
+  blur: number;
+  /** How dark it is behind light words, and how pale behind deep ones. */
+  light: number;
+  deep: number;
+  down: number;
+}
+/** Strong is a wide soft glow, then a tight one for a firm edge. */
+const CASTS: Record<Shadow, Cast[]> = {
+  none: [],
+  soft: [{ blur: 26, light: 0.45, deep: 0.45, down: 2 }],
+  strong: [
+    { blur: 40, light: 0.4, deep: 0.55, down: 4 },
+    { blur: 10, light: 0.6, deep: 0.35, down: 2 },
+  ],
+};
+/** A canvas does not scale a shadow with the rest, so a larger picture needs a larger one. */
+function setCast(c: CanvasRenderingContext2D, { blur, light: l, deep, down }: Cast, ink: Ink, aside = 0) {
+  const { veil, light } = INKS[ink];
+  const { a, b } = c.getTransform();
+  const k = Math.hypot(a, b);
+  Object.assign(c, { shadowColor: `rgba(${light ? [0, 0, 0] : veil},${light ? l : deep})`, shadowBlur: blur * k, shadowOffsetX: aside, shadowOffsetY: light ? down * k : 0 });
+}
+
+/** Writes a line with its shadow, in the veil's tone. */
+export function putWords(c: CanvasRenderingContext2D, text: string, x: number, y: number, ink: Ink, shadow: Shadow = 'strong') {
+  const casts = CASTS[shadow];
+  c.save();
+  c.fillStyle = INKS[ink].fill;
+  // The strong one writes see-through words twice, so the others write them as firmly at once.
+  if (casts.length < 2) c.globalAlpha = 1 - (1 - c.globalAlpha) ** 2;
+  if (!casts.length) c.fillText(text, x, y, 880);
+  for (const cast of casts) {
+    setCast(c, cast, ink);
+    c.fillText(text, x, y, 880);
+  }
+  c.restore();
+}
+
+/** Draws only the shadows of what `draw` writes: it writes out of sight, and the shadow falls in the picture. So no line's shadow lies on another line. */
+export function shadowsOf(c: CanvasRenderingContext2D, ink: Ink, shadow: Shadow, draw: () => void) {
+  const aside = c.canvas.width * 3;
+  for (const cast of CASTS[shadow]) {
+    c.save();
+    setCast(c, cast, ink, aside);
+    const { a, b, c: c2, d, e, f } = c.getTransform();
+    c.setTransform(a, b, c2, d, e - aside, f);
+    draw();
+    c.restore();
+  }
 }

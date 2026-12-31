@@ -7,8 +7,9 @@ import type { FoundClip } from '../../src/contracts';
  * words on the clip, with no credit. Pexels is not here: it has paused new API keys.
  */
 const HOST = 'https://cdn.pixabay.com/';
-/** A reel is 1080 wide; a little less still looks sharp. */
-const SHARP = 1000;
+/** A reel is 1440 wide (2K); a little less still looks sharp. The least is for clips that have nothing better. */
+const SHARP = 1400;
+const LEAST = 1000;
 /** Too heavy to fetch on a phone. */
 const HEAVY = 80_000_000;
 const SHORTEST = 3;
@@ -36,7 +37,9 @@ export function toClips(hits: unknown[]): FoundClip[] {
     const { id, pageURL, tags, duration, user, videos } = hit.data;
     // A size Pixabay does not have comes with an empty address.
     const copies = [videos.tiny, videos.small, videos.medium, videos.large].filter((c): c is Copy => !!c && c.url.startsWith(HOST) && c.size > 0);
-    const file = copies.filter((c) => reelWidth(c) >= SHARP && c.size <= HEAVY).sort((a, b) => a.size - b.size)[0];
+    const fit = copies.filter((c) => reelWidth(c) >= LEAST && c.size <= HEAVY);
+    const worth = (c: Copy) => Math.min(reelWidth(c), SHARP);
+    const file = fit.sort((a, b) => worth(b) - worth(a) || a.size - b.size)[0];
     if (!file || !pageURL.startsWith('https://pixabay.com/')) continue;
     out.push({
       id,
