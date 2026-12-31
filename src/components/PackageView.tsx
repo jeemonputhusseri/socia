@@ -1,19 +1,13 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CreateResponse } from '../contracts';
-import type { Post } from '../db';
-import { ArrowDown, ExternalLink, Music } from 'lucide-react';
+import { ExternalLink, Music } from 'lucide-react';
 import { stockLinks, type StockKind } from '../stock';
-import { Badge, Button, Card, CardHeader, CopyButton } from '../ui';
+import { Badge, Card, CardHeader, CopyButton } from '../ui';
 import { scoreHook } from '../hooks';
-import { coverLine, newerLine, quoteAt, sameLine, withCover } from '../cover';
+import { coverLine, sameLine, withCover } from '../cover';
 import { TEXT_STYLE } from '../scenes';
 import { toast } from '../toast';
-import { markMade } from '../made';
 import type { GreetingOption } from '../greetings';
-
-// Loaded when a reel is shown: the video maker is no use anywhere else.
-const ReelMaker = lazy(() => import('./ReelMaker'));
-const PhotoPoster = lazy(() => import('./PhotoPoster'));
 
 /** Is this hook the caption's quote line (a line of its own, anywhere)? */
 const inCaption = (caption: string, line: string) => !!line.trim() && caption.split('\n').some((l) => l.trim() === line.trim());
@@ -34,18 +28,6 @@ function T({ value, editing, onChange, label, className = '' }: { value: string;
   );
 }
 
-const MAKE: Partial<Record<CreateResponse['kind'], string>> = { reel: 'Make the reel', image: 'Make the photo', carousel: 'Make the slides' };
-/** The maker sits below the whole package, screens down on a phone: this goes straight to it. */
-export function GoToMaker({ kind }: { kind: CreateResponse['kind'] }) {
-  if (!MAKE[kind]) return null;
-  return (
-    <Button onClick={() => document.getElementById('make')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-      <ArrowDown size={16} aria-hidden="true" />
-      {MAKE[kind]}
-    </Button>
-  );
-}
-
 /** Shows a Create package with a Copy button on everything you paste somewhere else. */
 export function PackageView({
   pkg,
@@ -56,9 +38,7 @@ export function PackageView({
   editing,
   onEdit,
   greetings,
-  handle,
-  post,
-  onCover,
+  rest,
 }: {
   pkg: CreateResponse;
   caption?: string;
@@ -71,12 +51,8 @@ export function PackageView({
   onEdit?: (pkg: CreateResponse) => void;
   /** Scored cover greetings to choose from (Create); without them the chosen one is just shown. */
   greetings?: GreetingOption[];
-  /** The page's name, to make the finished reel or pictures here; left out where the post is already up. */
-  handle?: string;
-  /** The Ready post on Plan this package belongs to: a photo or carousel can then be posted from here. */
-  post?: Post;
-  /** Keeps the package after its words were brought in line with the caption. */
-  onCover?: (pkg: CreateResponse) => void;
+  /** On the post's own page: only what is not a step there. */
+  rest?: boolean;
 }) {
   // Which caption line a text is tied to, and whether the cover says the same. Kept while the line is empty, so
   // clearing it and typing a new one still changes all three.
@@ -120,7 +96,6 @@ export function PackageView({
     );
   }
 
-  const newer = newerLine(pkg, caption ?? '');
   return (
     <div className="flex flex-col gap-3">
       <Card>
@@ -190,14 +165,14 @@ export function PackageView({
               <T value={pkg.textOnImage} editing={editing} label="Text on the photo" className="flex-1 text-sm font-semibold" onChange={(v) => edit((d) => (d.textOnImage = v))} />
               {!editing && <CopyButton text={pkg.textOnImage} label="Copy text" />}
             </div>
-            <span className="text-xs text-muted">Text on the photo · {handle !== undefined ? 'Make the photo, below, puts it on' : 'you add it'} · {pkg.placement}</span>
+            <span className="text-xs text-muted">Text on the photo · {pkg.placement}</span>
           </div>
         </Card>
       )}
 
       {pkg.kind === 'carousel' && (
         <Card>
-          <CardHeader title={`Slides · ${pkg.slides.length} at 4:5${handle !== undefined ? '' : ' · you add the text'}`} />
+          <CardHeader title={`Slides · ${pkg.slides.length} at 4:5`} />
           <ol className="m-0 p-0 list-none flex flex-col gap-3">
             {pkg.slides.map((s, i) => (
               <li key={s.n} className="rounded-xl border border-line p-3 flex flex-col gap-1.5">
@@ -214,7 +189,7 @@ export function PackageView({
               </li>
             ))}
           </ol>
-          <p className="m-0 text-xs text-muted">{handle !== undefined ? 'Make the slides, below, puts the text on your photos. ' : ''}Slide 1 is the cover. Keep the photos in one light and palette so it reads as one piece.</p>
+          <p className="m-0 text-xs text-muted">Slide 1 is the cover. Keep the photos in one light and palette so it reads as one piece.</p>
         </Card>
       )}
 
@@ -222,7 +197,7 @@ export function PackageView({
       <>
       <Card>
         <CardHeader title="On-screen text" />
-        <p className="m-0 text-xs text-muted">{handle !== undefined ? 'Make the reel, below, puts this on your clip. ' : ''}If you add it yourself: {TEXT_STYLE}</p>
+        <p className="m-0 text-xs text-muted">If you add it yourself: {TEXT_STYLE}</p>
         {pkg.cards.map((c, i) => (
           <div key={i} className="flex gap-3 text-sm">
             <span className="w-14 shrink-0 text-muted">
@@ -255,7 +230,7 @@ export function PackageView({
       </>
       )}
 
-      {caption !== undefined && (
+      {caption !== undefined && !rest && (
         <Card>
           <CardHeader title="Caption" right={<CopyButton text={caption} label="Copy caption" primary />} />
           <label className="sr-only" htmlFor="caption-edit">
@@ -264,17 +239,7 @@ export function PackageView({
           <textarea
             id="caption-edit"
             value={caption}
-            onChange={(e) => {
-              onCaptionChange?.(e.target.value);
-              // The quote line changed here: the words on the video or photo change with it.
-              const was = caption.split('\n');
-              const now = e.target.value.split('\n');
-              const last = tie.current;
-              const at = last.field === 'caption' && !sameLine(was[last.at] ?? '', was[last.at] ?? '') ? last.at : quoteAt(pkg, caption);
-              const { cover } = tieOf('caption', was[at] ?? '', at);
-              const line = now[at]?.trim();
-              if (cover && line && now.length === was.length && line !== coverLine(pkg)) onEdit?.(withCover(pkg, line));
-            }}
+            readOnly
             rows={12}
             className="w-full rounded-xl border border-line bg-ground p-3 text-[13px] leading-relaxed"
           />
@@ -284,25 +249,7 @@ export function PackageView({
 
       <VisualCard pkg={pkg} editing={editing} edit={edit} />
 
-      {handle !== undefined && (
-        <div id="make" className="scroll-mt-20 flex flex-col gap-3">
-          {newer && onCover && (
-            <Card tone="warn">
-              <p className="m-0 text-sm">
-                Your caption now says “{newer}”, but {pkg.kind === 'reel' ? 'the video' : pkg.kind === 'image' ? 'the photo' : 'slide 1'} still says “{coverLine(pkg)}”.
-              </p>
-              <Button variant="primary" onClick={() => onCover(withCover(pkg, newer, true))}>
-                Use the caption’s line
-              </Button>
-            </Card>
-          )}
-          <Suspense fallback={null}>
-            {pkg.kind === 'reel' ? <ReelMaker pkg={pkg} caption={caption} handle={handle} onTaken={post && (() => markMade(post))} /> : <PhotoPoster pkg={pkg} caption={caption} handle={handle} post={post} />}
-          </Suspense>
-        </div>
-      )}
-
-      <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />
+      {!rest && <BeforePosting kind={pkg.kind} audio={pkg.kind === 'reel' ? pkg.shotPlan.audio : undefined} remake={!!remake} />}
     </div>
   );
 }
@@ -520,7 +467,7 @@ function StockList({ terms, kind }: { terms: string[]; kind: StockKind }) {
 }
 
 /** The steps in Instagram itself, ticked on this screen as you go (not saved). */
-function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; remake: boolean }) {
+export function BeforePosting({ kind, audio, remake }: { kind: string; audio?: string; remake: boolean }) {
   const steps = [
     'AI label, every time the video or photo is AI-made: in the last step in Instagram, open Advanced settings and turn on "Add AI label". Since 2 December 2026 Instagram limits the reach of realistic AI posts it finds without one; the label itself costs no reach. Real footage needs none.',
     `No logo or garbled letters in the ${kind === 'reel' ? 'clip' : 'photo'}: watch it once at full size. If a tool's logo or watermark shows, or there are letters that look like gibberish (on a mug, a sign, a book), don't use it: make a new one, or film it yourself. Don't crop or blur a logo out. Instagram shows these to fewer people.`,

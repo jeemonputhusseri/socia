@@ -12,7 +12,6 @@ import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
 import { SAFE } from '../reelDraft';
 import { useKept } from '../kept';
-import { ReadyReel } from './ReadyReel';
 import { canMakeReels, drawReel, drawWords, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
@@ -70,7 +69,7 @@ function Behind({ video }: { video: HTMLVideoElement }) {
  * The finished reel, made on the phone: find free clips or pick your own (or the film day's shots), and the
  * package's words go on them with their timings. Or no words, to finish it in Instagram's Edits app. Nothing is uploaded, and the video is not kept in Socia.
  */
-export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: ReelPackage; caption?: string; handle: string; onTaken?: () => void }) {
+export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPackage; handle: string; /** The post's page keeps the video. */ onMade: (file: File, facts: string, bare: boolean) => void; /** To posting. */ onNext: () => void }) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [part, setPart] = useState<number | null>(null); // how much is made; null when not making
   const [message, setMessage] = useState('');
@@ -95,10 +94,6 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
     const words = { cards: p.cards, greeting: p.greeting ?? '', handle: handle && name.at !== 'off' ? `@${handle}` : '', spot: name.at === 'free' ? name.spot : null };
     return { ...(bare ? { cards: [], greeting: '', handle: '', spot: null } : words), look, ink: shown };
   }, [pkg, handle, look, shown, bare, name]);
-  const toCopy = useMemo(() => {
-    const p = splitCover(pkg) as ReelPackage;
-    return [...p.cards.map((c) => c.text.trim()), p.greeting?.trim()].filter(Boolean).join('\n\n');
-  }, [pkg]);
   const seconds = shares(clips.map((c) => c.video.duration));
   const total = seconds.reduce((a, b) => a + b, 0);
   const key = JSON.stringify([text, cut]);
@@ -195,7 +190,9 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
       const url = URL.createObjectURL(file);
       urls.current.add(url);
       keepUsed(clips.flatMap((c) => (c.from ? [c.from.id] : [])));
-      setMade({ key, url, file, facts: `${(pictures / fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB` });
+      const facts = `${(pictures / fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB`;
+      setMade({ key, url, file, facts });
+      onMade(file, facts, bare);
     } catch (e) {
       if (!work.signal.aborted) setMessage((e as Error).message || 'It did not work. Please try again.');
     } finally {
@@ -363,9 +360,13 @@ export default function ReelMaker({ pkg, caption, handle, onTaken }: { pkg: Reel
       </p>
 
       {ready && !busy && (
-        <ReadyReel url={ready.url} file={ready.file} bare={bare} words={toCopy} caption={caption} onProblem={setMessage} onTaken={onTaken}>
-          {ready.facts}. It has no sound: add the audio in {bare ? 'Edits' : 'Instagram'} ({pkg.shotPlan.audio.split('·')[0].trim()}).
-        </ReadyReel>
+        <div className="flex flex-col gap-2 rounded-xl border border-good-line bg-good-ground p-3">
+          <div className="text-sm font-semibold">Your video is ready</div>
+          <video src={ready.url} controls playsInline loop className="mx-auto w-full max-w-[240px] aspect-[9/16] rounded-xl bg-black" />
+          <Button variant="primary" onClick={onNext}>
+            Good, go to posting
+          </Button>
+        </div>
       )}
     </Card>
   );

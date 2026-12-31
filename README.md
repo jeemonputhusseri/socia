@@ -39,6 +39,12 @@ The card on top is the first step of one ordered list, `src/next.ts` (pure, test
 days. The rest is behind "When you have time" and "Week by week". Anything new that wants the owner's attention goes in one of these, never
 in another card on Plan.
 
+Create is one box, one line for what it becomes and when, and one button. What it writes is saved as a draft in its place on Plan and opens
+on that post's page; Create itself shows and changes no written post.
+
+A post opens on its own page (`src/components/PostPage.tsx`) in three steps: Words, Video (or Pictures), Post. Every change is saved as it
+is made. What the phone makes stays in its Cache API (`src/madeFiles.ts`, the newest five); it is never uploaded.
+
 ## Reel drafts
 
 Claude writes a reel as a draft, the owner changes it on the phone, and the phone makes the video. Nothing is uploaded.

@@ -40,6 +40,8 @@ export interface Post {
   ask?: 'send' | 'save' | 'other';
   hashtags?: string[];
   pkg?: CreateResponse;
+  /** The words on the video or picture when it was made (made.ts). Other words since: it has to be made again. */
+  made?: string;
   storyTier?: StoryTier;
   storyDone?: boolean;
   note?: string;

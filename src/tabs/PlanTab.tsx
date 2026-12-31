@@ -13,7 +13,9 @@ import { madeOnes } from '../made';
 import { useKept } from '../kept';
 import { nextAsk, nextRemakes } from '../brief';
 import { batchJobs, clearBatch, jobLabel, runBatch, useBatch } from '../batch';
-import { GoToMaker, PackageView } from '../components/PackageView';
+import { PackageView } from '../components/PackageView';
+import { PostPage } from '../components/PostPage';
+import { leftInCreate, readWorks } from '../createWork';
 import { NeedsYou } from '../components/NeedsYou';
 import { NextCard } from '../components/NextCard';
 import { NumberStrip } from '../components/NumberStrip';
@@ -38,7 +40,7 @@ import { lineOf } from '../screenText';
 import { useBack } from '../back';
 
 const statusTone = { empty: 'neutral', idea: 'info', ready: 'good', posted: 'good' } as const;
-const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Ready', posted: 'Posted' } as const;
+const statusLabel = { empty: 'Empty', idea: 'Idea', ready: 'Words done', posted: 'Posted' } as const;
 const stickerLabel = { poll: 'Poll', addyours: 'Add Yours', question: 'Question box' } as const;
 /** A post written by Plan my week (or saved before Check passed): it has a package but isn't Ready yet. */
 const isDraft = (p: Post | undefined) => p?.status === 'idea' && !!p.pkg;
@@ -47,10 +49,30 @@ type OnCreate = (date: string, what?: 'story' | 'photo') => void;
 /** Which of a day's posts Create opens. */
 const partOf = (d: DayPlan) => (d.second ? ('photo' as const) : undefined);
 
-export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDraft }: { settings: Settings; posts: Post[]; onCreate: OnCreate; onComments: () => void; onNumbers: () => void; onDraft: (id: string) => void }) {
+interface Props {
+  settings: Settings;
+  posts: Post[];
+  /** The post to open at once (a tapped reminder). */
+  first?: string;
+  onCreate: OnCreate;
+  onComments: () => void;
+  onNumbers: () => void;
+  onDraft: (id: string) => void;
+  /** A post is open: its day goes in the header, with the way back. */
+  onHead: (head: { title: string; back: () => void } | null) => void;
+}
+
+export function PlanTab({ settings, posts, first, onCreate, onComments, onNumbers, onDraft, onHead }: Props) {
   const today = todayIST();
   const [monday, setMonday] = useState(mondayOf(today));
-  const [open, setOpen] = useState<Post | null>(null);
+  const [opened, setOpen] = useState<Post | null>(() => posts.find((p) => p.id === first) ?? null);
+  // As it is now, but at the time of its place in the week (week.ts).
+  const saved = opened && posts.find((p) => p.id === opened.id && !p.deleted_at);
+  const open = saved ? { ...saved, time: saved.status === 'posted' ? saved.time : opened.time } : opened;
+  // A post that was saved this moment may reach the list a blink later.
+  useEffect(() => {
+    if (first && !opened) setOpen(posts.find((p) => p.id === first) ?? null);
+  }, [first, opened, posts]);
   const [sheet, setSheet] = useState<string | null>(null); // the day (its key) whose sheet is open
   const [view, setView] = useState<'next' | 'later' | 'weeks'>('next');
   useBack(view !== 'next', () => setView('next'));
@@ -70,6 +92,8 @@ export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDr
   const show = (p: Post) => {
     leave();
     setSheet(null);
+    // Changes left in Create and never saved: they come first.
+    if (p.pkg && p.status !== 'posted' && p.format !== 'story' && leftInCreate(posts, readWorks(today), p)) return onCreate(p.date, p.format === 'reel' ? undefined : 'photo');
     setOpen(p);
   };
   const go = (to: 'later' | 'weeks') => {
@@ -110,13 +134,19 @@ export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDr
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit to Plan
   }, [today]);
 
+  const heading = open ? shortLabel(open.date) : null;
+  useEffect(() => {
+    onHead(heading ? { title: heading, back: () => setOpen(null) } : null);
+    return () => onHead(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another post opens
+  }, [heading]);
+
+  if (open?.pkg && open.format !== 'story' && open.status !== 'posted')
+    return <PostPage key={open.id} post={open} posts={live} settings={settings} onChangeIdea={() => onCreate(open.date, open.format === 'reel' ? undefined : 'photo')} />;
   if (open) {
     return (
       <div className="flex flex-col gap-3">
-        <Button variant="quiet" className="self-start px-0" onClick={() => setOpen(null)}>
-          ← {view === 'weeks' ? 'Back to the weeks' : 'Back to Plan'}
-        </Button>
-        <h2 className="m-0 font-display text-lg">{shortLabel(open.date)} · {open.theme}</h2>
+        <h2 className="m-0 font-display text-lg">{open.format === 'story' ? 'Story frames' : open.theme}</h2>
         {open.status === 'posted' && open.igId ? (
           // Posted: what actually went out comes first; the plan it came from stays below, folded.
           <>
@@ -129,7 +159,7 @@ export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDr
             )}
             {open.pkg && (
               <details className="rounded-2xl border border-line bg-card px-4 py-3">
-                <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">Socia’s package for this post</summary>
+                <summary className="cursor-pointer text-sm font-medium min-h-8 flex items-center">What Socia wrote for this post</summary>
                 <div className="pt-3">
                   <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} />
                 </div>
@@ -137,15 +167,7 @@ export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDr
             )}
           </>
         ) : open.pkg ? (
-          <>
-            <GoToMaker kind={open.pkg.kind} />
-            <PackageView pkg={open.pkg} caption={open.caption} remake={!!open.remakeOf} handle={(settings.pageName ?? '').replace(/^@/, '')} post={open.status === 'ready' ? open : undefined}
-              onCover={(pkg) => {
-                setOpen({ ...open, pkg });
-                void upsertPost({ ...open, pkg });
-              }}
-            />
-          </>
+          <StoryFrames post={open} onAgain={() => onCreate(open.date, 'story')} />
         ) : (
           <Card>
             <p className="m-0 text-sm text-ink-soft">{lineOf(open) ?? 'No package saved for this post.'}</p>
@@ -214,7 +236,7 @@ export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDr
 
   /** Opens the screen where a day's next step is done. */
   const openStage = (day: PlanDay, stage: Stage) => {
-    if (stage === 'write' || stage === 'read') return onCreate(day.date, partOf(day));
+    if (stage === 'write') return onCreate(day.date, partOf(day));
     if (day.draft && (stage === 'make' || stage === 'post')) return onDraft(day.draft.id);
     if (day.post) show(day.post);
   };
@@ -248,7 +270,7 @@ export function PlanTab({ settings, posts, onCreate, onComments, onNumbers, onDr
         clock={clock}
         story={todayPlan?.slot ? storyLine(todayPlan) : ''}
         onDo={doStep}
-        onOther={(p) => (p.status === 'ready' ? show(p) : onCreate(p.date, p.format === 'reel' ? undefined : 'photo'))}
+        onOther={show}
         onSkip={(what) => setSkips((s) => ({ day: today, what: [...(s.day === today ? s.what : []), what] }))}
         onStory={() => setSheet(today)}
       />
@@ -500,15 +522,15 @@ function DayAction({ day, isToday, onCreate, onOpen, onDraft, compact }: { day: 
   if ((missed || unseen) && day.post?.pkg && !(compact && unseen))
     return (
       <Button variant={compact ? 'ghost' : 'primary'} className={size} onClick={() => onOpen(day.post!)}>
-        {missed ? 'Open draft' : 'Open package'}
+        Open it
       </Button>
     );
   if (missed) return <Badge>Not posted</Badge>;
   if (unseen) return <Badge tone="warn">{compact ? 'Not seen' : 'Not seen on Instagram'}</Badge>;
   if (isDraft(day.post))
     return (
-      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onCreate(day.date, partOf(day))}>
-        Review draft
+      <Button variant={isToday || !compact ? 'primary' : 'ghost'} className={size} onClick={() => onOpen(day.post!)}>
+        Read it
       </Button>
     );
   if (status === 'empty' || status === 'idea')
@@ -525,16 +547,9 @@ function DayAction({ day, isToday, onCreate, onOpen, onDraft, compact }: { day: 
     );
   if (!compact && day.post?.pkg)
     return (
-      <>
-        <Button className={size} onClick={() => onOpen(day.post!)}>
-          Open package
-        </Button>
-        {status === 'ready' && (
-          <Button className={size} onClick={() => onCreate(day.date, day.post!.format === 'story' ? 'story' : partOf(day))}>
-            Edit
-          </Button>
-        )}
-      </>
+      <Button variant="primary" className={size} onClick={() => onOpen(day.post!)}>
+        Open it
+      </Button>
     );
   return <Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>;
 }
@@ -622,7 +637,7 @@ function DaySheet({ day, onClose, onCreate, onOpen, onDraft }: { day: PlanDay; o
       {other && (
         <div className="flex items-center justify-between gap-2 text-sm">
           <span className="min-w-0">There is another draft for this day.</span>
-          <Button variant="quiet" className="shrink-0 px-2" onClick={() => (other.status === 'ready' ? onOpen(other) : onCreate(day.date, other.format === 'reel' ? undefined : 'photo'))}>
+          <Button variant="quiet" className="shrink-0 px-2" onClick={() => onOpen(other)}>
             See it
           </Button>
         </div>
@@ -641,6 +656,21 @@ const TIERS: { value: StoryTier; label: string }[] = [
   { value: 'normal', label: 'Reshare + sticker' },
   { value: 'bonus', label: 'Reshare + sticker + extra frame' },
 ];
+
+/** Story frames, to read, change and copy. */
+function StoryFrames({ post, onAgain }: { post: Post; onAgain: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [pkg, setPkg] = useState(post.pkg!);
+  return (
+    <>
+      <PackageView pkg={pkg} editing={editing} onEdit={(next) => { setPkg(next); void upsertPost({ ...post, pkg: next }); }} />
+      <div className="flex gap-2">
+        <Button className="flex-1" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Change the texts'}</Button>
+        <Button className="flex-1" onClick={onAgain}>Write them again</Button>
+      </div>
+    </>
+  );
+}
 
 /** The day's story in plain words: what to put up at 7:05, a size to pick, and a tick when it's done. */
 function StoryStrip({ day, onCreate, onOpen }: { day: DayPlan; onCreate: OnCreate; onOpen: (p: Post) => void }) {

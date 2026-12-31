@@ -3,6 +3,7 @@ import { defaultSettings, withDefaults, type Settings } from '../../src/settings
 import { addDays, mondayOf, weekdayOf } from '../../src/dates';
 import { buildWeek, daysSinceLastPost, type DayPlan } from '../../src/week';
 import { recapDue, reviewDue } from '../../src/review';
+import { madeKey } from '../../src/made';
 import type { PushMessage } from './push';
 
 /**
@@ -70,6 +71,8 @@ function waitingMessage(n: number, slot: Slot): PushMessage {
 }
 
 /** Create on that day: it opens the draft that is there, or an empty post for it. */
+/** The video or pictures are made, with the words the post has now. */
+const isMade = (post: Post) => !!post.made && post.made === madeKey(post)[1];
 const writeUrl = (day: string, second = false) => `/?tab=create&day=${day}${second ? '&post=photo' : ''}`;
 const THING = { reel: 'reel', image: 'photo', carousel: 'carousel' } as const;
 
@@ -105,7 +108,15 @@ export function messagesFor(
     } else if (d.slot && d.post?.status !== 'posted') {
       const at = d.slot.time;
       if (d.post?.status === 'ready') {
-        out.push({ title: `Today's ${d.slot.format} is Ready · ${at}`, body: d.post.firstLine ?? d.slot.theme, url: '/?tab=plan', tag: 'today' });
+        const what = d.post.format === 'reel' ? 'video' : d.post.format === 'carousel' ? 'pictures' : 'picture';
+        const made = isMade(d.post);
+        const line = d.post.firstLine ?? d.slot.theme;
+        out.push({
+          title: made ? `Today's ${d.slot.format} is Ready · ${at}` : `Today's words are done · ${at}`,
+          body: made ? line : `Make the ${what} if you have not yet: ${line}`,
+          url: writeUrl(today),
+          tag: 'today',
+        });
       } else if (isDraft(d.post)) {
         out.push({ title: `Today's draft is waiting · ${at}`, body: `Review "${d.post!.firstLine ?? d.slot.theme}" and save it as Ready.`, url: writeUrl(today), tag: 'today' });
       } else {
@@ -191,7 +202,8 @@ export function messagesFor(
     if (d?.slot && d.post?.status !== 'posted') {
       const what = THING[d.slot.format];
       const line = d.post?.firstLine ?? d.slot.theme;
-      if (d.post?.status === 'ready') out.push({ title: `Tonight's ${what} · 7:00 pm`, body: `"${line}" is Ready. If you set it to go out by itself, there is nothing to do.`, url: '/?tab=plan', tag: 'tonight' });
+      if (d.post?.status === 'ready' && !isMade(d.post)) out.push({ title: `Tonight's ${what} · 7:00 pm`, body: `The words are done: "${line}". If it is not made yet, tap to make it.`, url: writeUrl(today, true), tag: 'tonight' });
+      else if (d.post?.status === 'ready') out.push({ title: `Tonight's ${what} · 7:00 pm`, body: `"${line}" is Ready. If you set it to go out by itself, there is nothing to do.`, url: '/?tab=plan', tag: 'tonight' });
       else if (isDraft(d.post)) out.push({ title: `Tonight's ${what} is still a draft · 7:00 pm`, body: `Review "${line}" and save it as Ready.`, url: writeUrl(today, true), tag: 'tonight' });
       else out.push({ title: `Tonight's ${what} is not written yet · 7:00 pm`, body: 'Tap to write it. If tonight is too much, skip it: the reel matters more.', url: writeUrl(today, true), tag: 'tonight' });
     }

@@ -27,7 +27,7 @@ export type Stage =
 
 export interface Known {
   jobs: PostJob[];
-  made: (of: Pick<Post, 'id' | 'pkg'> | ReelDraft) => boolean;
+  made: (of: Pick<Post, 'id' | 'pkg' | 'made'> | ReelDraft) => boolean;
 }
 
 /** From this time today is over: the next day comes first (the evening reminder comes at the same time). */

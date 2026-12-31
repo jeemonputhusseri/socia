@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { commentPing, messagesFor, slotForIstTime } from './notify';
 import { defaultSettings } from '../../src/settings';
+import { madeKey } from '../../src/made';
+import { sampleReel } from './sample';
 import type { Post } from '../../src/db';
 import type { CreateResponse } from '../../src/contracts';
 
@@ -31,8 +33,12 @@ describe('slotForIstTime', () => {
 });
 
 describe('6:15am', () => {
-  it('says Ready with the first line, or that a draft waits, or that the slot is empty', () => {
-    expect(messagesFor('morning', MON, [post({ date: MON, firstLine: 'Hello world line' })], null)[0]).toMatchObject({ title: "Today's reel is Ready · 07:00", body: 'Hello world line' });
+  it('says Ready only once the video is made, or that a draft waits, or that the slot is empty', () => {
+    const ready = post({ date: MON, firstLine: 'Hello world line', pkg: sampleReel });
+    const [, words] = madeKey(ready);
+    const say = (made?: string) => messagesFor('morning', MON, [{ ...ready, made }], null)[0];
+    expect(say(words)).toMatchObject({ title: "Today's reel is Ready · 07:00", body: 'Hello world line', url: `/?tab=create&day=${MON}` });
+    for (const made of [undefined, 'older words']) expect(say(made)).toMatchObject({ title: "Today's words are done · 07:00", body: 'Make the video if you have not yet: Hello world line' });
     expect(titles('morning', MON, [post({ date: MON, status: 'idea', pkg })], null)).toEqual(["Today's draft is waiting · 07:00"]);
     expect(titles('morning', MON, [], null)).toEqual(["Today's slot is empty · 07:00"]);
   });

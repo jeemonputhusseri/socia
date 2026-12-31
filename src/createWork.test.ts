@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { baseOf, dropWork, keepWork, readWorks, workFor, type Work } from './createWork';
+import { baseOf, dropWork, keepWork, postToOpen, readWorks, workFor, type Work } from './createWork';
+import { tooMany } from './madeFiles';
+import { defaultSettings } from './settings';
+import { sampleReel } from '../netlify/lib/sample';
 import { readKept, writeKept } from './kept';
 import type { Post } from './db';
 
@@ -52,5 +55,33 @@ describe('typed text', () => {
     writeKept('todo', '', '', s);
     expect(s.size()).toBe(0);
     expect(readKept('todo', '', s)).toBe('');
+  });
+});
+
+describe('the post a reminder opens', () => {
+  const draft = post({ pkg: sampleReel });
+  it('is the one written for that day, the Ready one first', () => {
+    expect(postToOpen([draft], [], defaultSettings, draft.date)?.id).toBe('sun');
+    expect(postToOpen([draft, post({ id: 'ready', status: 'ready', pkg: sampleReel })], [], defaultSettings, draft.date)?.id).toBe('ready');
+    for (const p of [post({}), post({ pkg: sampleReel, status: 'posted' }), post({ pkg: sampleReel, format: 'story' }), post({ pkg: sampleReel, deleted_at: 'x' })]) expect(postToOpen([p], [], defaultSettings, p.date)).toBeUndefined();
+  });
+  it('is the reel or the photo on a day with both, as the reminder asked', () => {
+    const tue = '2027-01-05';
+    const both = [post({ date: tue, pkg: sampleReel }), post({ id: 'photo', date: tue, time: '19:00', format: 'image', status: 'ready', pkg: sampleReel })];
+    expect(postToOpen(both, [], defaultSettings, tue)?.id).toBe('sun');
+    expect(postToOpen(both, [], defaultSettings, tue, 'image')?.id).toBe('photo');
+    expect(postToOpen(both.slice(0, 1), [], defaultSettings, tue, 'image')).toBeUndefined();
+  });
+  it('gives way to changes that were left in Create', () => {
+    expect(postToOpen([draft], [work({ pkg: sampleReel, openedId: 'sun', base: baseOf(draft) })], defaultSettings, draft.date)).toBeUndefined();
+    expect(postToOpen([draft], [work({ pkg: sampleReel })], defaultSettings, draft.date)?.id).toBe('sun');
+    // Another idea typed for it, and not written: the post still opens.
+    expect(postToOpen([draft], [work({ idea: 'tea', openedId: 'sun', base: baseOf(draft) })], defaultSettings, draft.date)?.id).toBe('sun');
+  });
+});
+
+describe('finished videos on this phone', () => {
+  it('lets the oldest go when there are too many', () => {
+    expect(tooMany([{ url: 'a', at: 1 }, { url: 'c', at: 3 }, { url: 'b', at: 2 }], 2)).toEqual(['a']);
   });
 });

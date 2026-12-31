@@ -5,7 +5,7 @@ import { startSync } from './sync';
 import { watchSystemTheme } from './theme';
 import { onSession, supabase, useAuth } from './supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CalendarDays, ChartColumn, ListOrdered, MessageCircle, PenLine, Settings as Gear, Sparkles } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChartColumn, ListOrdered, MessageCircle, PenLine, Settings as Gear, Sparkles } from 'lucide-react';
 import { db, getSettings } from './db';
 import { PlanTab } from './tabs/PlanTab';
 import { CreateTab } from './tabs/CreateTab';
@@ -24,6 +24,8 @@ import { SETTINGS_VERSION, updateOldSettings } from './oldSettings';
 import { loadDrafts, takeDraft } from './draftStore';
 import { draftFromLink, LINK } from './reelDraft';
 import { useBack } from './back';
+import { postToOpen, readWorks } from './createWork';
+import { todayIST } from './dates';
 
 const DraftEditor = lazy(() => import('./components/DraftEditor'));
 
@@ -71,6 +73,9 @@ const openedWith = draftInUrl();
 export default function App() {
   const [tab, setTab] = useState<Tab>(startAt.tab);
   const [target, setTarget] = useState<{ date?: string; remakeOf?: string; format?: 'story' | 'photo' } | null>(startAt.day ? { date: startAt.day, format: startAt.format } : null);
+  const [day, setDay] = useState(startAt.day); // from a tapped reminder: looked up once the posts are read
+  const [firstPost, setFirstPost] = useState<string | undefined>();
+  const [head, setHead] = useState<{ title: string; back: () => void } | null>(null);
   const [cameFrom, setCameFrom] = useState<Tab | null>(null); // Remake this opens Create from Numbers or Log
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -151,6 +156,7 @@ export default function App() {
   function goTo(next: Tab, open: typeof target = null, from: Tab | null = null) {
     setTarget(open);
     setCameFrom(from);
+    setFirstPost(undefined);
     setTab(next);
   }
   // The phone's Back button: what is on top closes first, then the tab, and only on Plan it leaves Socia.
@@ -171,6 +177,16 @@ export default function App() {
       toast(how === 'new' ? 'Draft added to Socia' : 'You have this draft already, with your changes');
     })();
   }, [link, signedIn]);
+
+  // A reminder about a day whose post is written opens that post, on Plan.
+  if (day && posts && settings && signedIn) {
+    setDay(undefined);
+    const post = postToOpen(posts, readWorks(todayIST()), settings, day, startAt.format === 'photo' ? 'image' : 'reel');
+    if (post) {
+      setFirstPost(post.id);
+      setTab('plan');
+    }
+  }
 
   // Signed out: only the sign-in screen. Your plan, voice notes and numbers stay hidden.
   if (supabase && !auth.session) {
@@ -203,13 +219,20 @@ export default function App() {
     );
   }
 
-  const title = settingsOpen ? 'Settings' : draftId ? 'Reel draft' : TABS.find((t) => t.id === tab)!.label;
+  const back = !settingsOpen && !draftId && tab === 'plan' ? head : null;
+  const title = back ? back.title : settingsOpen ? 'Settings' : draftId ? 'Reel draft' : TABS.find((t) => t.id === tab)!.label;
 
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-10 bg-ground/95 backdrop-blur border-b border-line">
         <div className="mx-auto max-w-xl flex items-center gap-3 px-4 py-3">
-          <Logo size={32} />
+          {back ? (
+            <button type="button" aria-label="Back" onClick={back.back} className="w-11 h-11 -ml-2 -my-1.5 rounded-xl flex items-center justify-center text-ink cursor-pointer">
+              <ArrowLeft size={22} aria-hidden="true" />
+            </button>
+          ) : (
+            <Logo size={32} />
+          )}
           <h1 className="m-0 flex-1 min-w-0 truncate font-display text-xl font-semibold leading-tight">{title}</h1>
           <button
             type="button"
@@ -248,6 +271,11 @@ export default function App() {
         ) : tab === 'plan' ? (
           <PlanTab
             onDraft={setDraftId}
+            onHead={(h) => {
+              setHead(h);
+              if (h) setFirstPost(undefined); // open now: it does not open a second time
+            }}
+            first={firstPost}
             settings={settings}
             posts={posts}
             onCreate={(date, format) => goTo('create', { date, format })}
@@ -255,7 +283,10 @@ export default function App() {
             onNumbers={() => goTo('numbers')}
           />
         ) : tab === 'create' ? (
-          <CreateTab settings={settings} posts={posts} target={target} onSaved={() => goTo('plan')} />
+          <CreateTab settings={settings} posts={posts} target={target} onSaved={(id) => {
+              goTo('plan');
+              setFirstPost(id);
+            }} />
         ) : tab === 'comments' ? (
           <CommentsTab settings={settings} />
         ) : tab === 'numbers' ? (
@@ -288,6 +319,7 @@ export default function App() {
                   setSettingsOpen(false);
                   setDraftId(null);
                   if (id !== tab) goTo(id);
+                  else back?.back(); // the tab you are on: back to its start
                 }}
                 className={`flex flex-col items-center justify-center gap-1 min-h-13 text-[11px] ${active ? 'text-socia font-semibold' : 'text-muted'}`}
               >

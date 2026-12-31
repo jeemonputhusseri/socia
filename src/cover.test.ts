@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CreateResponse } from './contracts';
 import { sampleReel } from '../netlify/lib/sample';
-import { coverFollows, coverLine, newerLine, withCover } from './cover';
+import { coverFollows, coverLine, newerLine, tiedAt, typeCaption, typeCover, withCover } from './cover';
 import { lockQuote } from './quoteMode';
 
 const reel = sampleReel as CreateResponse & { kind: 'reel' };
@@ -41,5 +41,30 @@ describe('the words on the video follow the caption', () => {
     const photo = { ...reel, kind: 'image', textOnImage: 'Keep going' } as unknown as CreateResponse;
     expect(newerLine(photo, `${one}\n\nMore.`)).toBeNull();
     expect(newerLine(withCover(photo, one), `${two}\n\nMore.`)).toBe(two);
+  });
+});
+
+describe('typing on the post page', () => {
+  const caption = `A small thing for today.\n${one}\n\nMore.`;
+  const at = tiedAt(synced, caption);
+  it('changes the caption line with the words on the video, also after it was empty', () => {
+    expect(at).toBe(1);
+    const empty = typeCover(synced, caption, at, '');
+    const again = typeCover(empty.pkg, empty.caption, at, 'Two short\nlines.');
+    expect(coverLine(again.pkg)).toBe('Two short\nlines.');
+    expect(again.caption).toBe('A small thing for today.\nTwo short lines.\n\nMore.');
+  });
+  it('changes the words on the video with the caption line, and only with that one', () => {
+    expect(coverLine(typeCaption(synced, caption, at, caption.replace(one, 'My own line.')).pkg)).toBe('My own line.');
+    expect(typeCaption(synced, caption, at, caption.replace('More.', 'Less.')).pkg).toBe(synced);
+  });
+  it('leaves the caption alone when the video has its own words', () => {
+    const own = withCover(reel, 'Only on the video.');
+    expect(typeCover(own, caption, tiedAt(own, caption), 'Still only there.').caption).toBe(caption);
+  });
+  it('lets another first line be picked after your own words', () => {
+    const mine = typeCover(synced, caption, at, 'My own line.');
+    expect(mine.pkg.hooks[0].line).toBe('My own line.');
+    expect(synced.hooks[0].line).toBe(one);
   });
 });

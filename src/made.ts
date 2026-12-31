@@ -3,8 +3,8 @@ import type { ReelDraft } from './reelDraft';
 import { readKept, writeKept } from './kept';
 
 /**
- * Which videos and pictures were made and shared or saved on this phone, so Plan knows that only posting is
- * left. It goes by the words on them: change those, and it has to be made again.
+ * Which videos and pictures are made, so Plan knows that only posting is left. A post carries it along to your
+ * other devices (Post.made); a reel draft is noted on this phone. It goes by the words on them: change those, and it has to be made again.
  */
 const NAME = 'made';
 const MOST = 60;
@@ -30,10 +30,10 @@ export function markMade(of: Parameters<typeof madeKey>[0]): void {
 }
 
 /** Reads the list once; the answer is a check for one post or draft. */
-export function madeOnes(): (of: Parameters<typeof madeKey>[0]) => boolean {
+export function madeOnes(): (of: Pick<Post, 'id' | 'pkg' | 'made'> | ReelDraft) => boolean {
   const all = new Map(readKept<Made>(NAME, []));
   return (of) => {
     const [id, words] = madeKey(of);
-    return all.get(id) === words;
+    return all.get(id) === words || ('made' in of && of.made === words);
   };
 }

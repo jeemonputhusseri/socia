@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Check, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { Button } from '../ui';
 import { cardTones } from '../ui/Card';
 import type { Post } from '../db';
 import { afterOf, buttonOf, detailOf, otherOn, stageOf, timeOf, titleOf, trackOf, whenOf, type Known, type Step } from '../next';
 import { checkInstagram } from '../stats';
 import { toast } from '../toast';
+import { Track } from './Track';
 
 interface Props {
   steps: Step[];
@@ -44,20 +45,7 @@ export function NextCard({ steps, known, today, clock, story, onDo, onOther, onS
         <h2 className="m-0 font-display text-xl font-semibold leading-snug line-clamp-3 break-words">{title}</h2>
         <p className="m-0 text-[15px] text-muted">{detail}</p>
       </div>
-      {track && (
-        <ol className="m-0 p-0 list-none flex items-center gap-2 text-sm">
-          {track.map((t, i) => (
-            <li key={t.label} aria-current={t.state === 'now' ? 'step' : undefined} className={`flex items-center gap-2 ${i ? 'flex-1' : ''} ${t.state === 'done' ? 'text-good' : t.state === 'now' ? 'text-accent font-semibold' : 'text-muted'}`}>
-              {i > 0 && <span className="flex-1 h-0.5 rounded bg-line" aria-hidden="true" />}
-              <span className={`w-[18px] h-[18px] shrink-0 rounded-full border-2 border-current flex items-center justify-center ${t.state === 'now' ? 'bg-current' : ''}`} aria-hidden="true">
-                {t.state === 'done' ? <Check size={11} strokeWidth={3} /> : t.state === 'now' ? <span className="w-1.5 h-1.5 rounded-full bg-card" /> : null}
-              </span>
-              {t.label}
-              {t.state === 'done' && <span className="sr-only">, done</span>}
-            </li>
-          ))}
-        </ol>
-      )}
+      {track && <Track steps={track} />}
       <Button variant="primary" className="min-h-13 text-base font-semibold" onClick={() => onDo(step)}>
         {buttonOf(step)}
       </Button>
@@ -99,7 +87,7 @@ function Line({ text, button, onClick, disabled, icon }: { text: string; button:
 }
 
 /** Asks Instagram now. Nothing is ticked by hand: Instagram is the record. */
-function CheckLine({ text }: { text: string }) {
+export function CheckLine({ text }: { text: string }) {
   const [checking, setChecking] = useState(false);
   const check = () => {
     setChecking(true);

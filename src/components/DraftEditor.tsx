@@ -11,7 +11,8 @@ import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFo
 import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
 import { canMakeReels, goTo, loadReelFonts, REEL } from '../reelVideo';
 import { toast } from '../toast';
-import { markMade } from '../made';
+import { madeKey, markMade } from '../made';
+import { keepFiles, keptFiles } from '../madeFiles';
 import { widthOf } from '../nameSpot';
 import { FindClips } from './FindClips';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
@@ -100,7 +101,8 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   const index = Math.min(at, draft.parts.length - 1);
   const part = draft.parts[index];
   const busy = done !== null || got !== null;
-  const key = JSON.stringify([draft.parts, draft.ink, draft.melt, draft.mark, draft.markEach, draft.soundOn && draft.sound, bare]);
+  const keyOf = (noWords: boolean) => JSON.stringify([draft.parts, draft.ink, draft.melt, draft.mark, draft.markEach, draft.soundOn && draft.sound, noWords]);
+  const key = keyOf(bare);
   const ready = made?.key === key ? made : null;
   const clipName = part.clip ? `${part.clip.from}/${part.clip.id}` : '';
   const isMissing = !!part.clip && !!missing?.some((c) => `${c.from}/${c.id}` === clipName);
@@ -160,6 +162,23 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
       save();
       work.current?.abort();
       if (url.current) URL.revokeObjectURL(url.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
+
+  // The video you made before is still here, as long as nothing on it changed.
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    let old = false;
+    void keptFiles(first).then((k) => {
+      if (old || k?.words !== madeKey(first)[1] || url.current) return;
+      url.current = URL.createObjectURL(k.files[0]);
+      setBare(k.bare);
+      setKept(true);
+      setMade({ key: keyOf(k.bare), url: url.current, file: k.files[0], bare: k.bare, facts: k.facts });
+    });
+    return () => {
+      old = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, []);
@@ -350,7 +369,11 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
       const file = new File([reel.blob], `reel-${todayIST()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.mp4`, { type: 'video/mp4' });
       url.current = URL.createObjectURL(file);
       const music = !reel.sound ? 'This browser could not put the music in: add it in Instagram.' : draft.sound && draft.soundOn ? 'The music is in it.' : 'It has no sound: add the audio in Instagram.';
-      setMade({ key, url: url.current, file, bare, facts: `${(reel.pictures / reel.fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB. ${music}` });
+      const facts = `${(reel.pictures / reel.fps).toFixed(1)} seconds · ${REEL.width} x ${REEL.height} · ${(file.size / 1e6).toFixed(1)} MB. ${music}`;
+      setKept(await keepFiles(draft, [file], facts, bare));
+      markMade(draft);
+      if (stop.signal.aborted) return;
+      setMade({ key, url: url.current, file, bare, facts });
     } catch (e) {
       if (!stop.signal.aborted) setMessage((e as Error).message || 'It did not work. Please try again.');
     } finally {
@@ -630,7 +653,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
         )}
         {done !== null && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
         {ready && !busy && (
-          <ReadyReel url={ready.url} file={ready.file} bare={ready.bare} words={wordsOf(draft)} caption={draft.caption} onProblem={setMessage} onTaken={() => markMade(draft)}>
+          <ReadyReel url={ready.url} file={ready.file} bare={ready.bare} words={wordsOf(draft)} caption={draft.caption} kept={kept} onProblem={setMessage}>
             {ready.facts}
           </ReadyReel>
         )}

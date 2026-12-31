@@ -2,6 +2,8 @@ import type { AskKey, Format } from './brief';
 import type { CreateResponse } from './contracts';
 import type { LineType } from './creative';
 import type { Post } from './db';
+import type { Settings } from './settings';
+import { bestOf, samePlace } from './week';
 
 /** What is open in Create and not saved to Plan yet, kept on this device (the phone may close Socia any time). */
 export interface Work {
@@ -17,6 +19,7 @@ export interface Work {
   lineType: LineType | null;
   fromIdea: string | null;
   remakeOf: string;
+  /** Only in work from before Create saved what it wrote by itself: a post that is on no day yet. */
   pkg: CreateResponse | null;
   caption: string;
   draftAsk: AskKey | null;
@@ -59,6 +62,17 @@ export function keepWork(work: Work, today: string, store: Store = localStorage)
 export function dropWork(id: string, today: string, store: Store = localStorage): void {
   write(readWorks(today, store).filter((w) => w.id !== id), store);
 }
+
+/**
+ * Pure: the saved post that opens as its own page on a day: its draft, or the Ready one. On a day with a reel and
+ * a photo, the one asked for. Not while Create still holds changes to it that were never saved: those open there.
+ */
+export function postToOpen(posts: Post[], works: Work[], settings: Settings, date: string, kind: Format = 'reel'): Post | undefined {
+  const list = posts.filter((p) => !p.deleted_at && p.date === date && samePlace(date, settings, p.format, kind) && (p.status === 'idea' || p.status === 'ready') && p.pkg);
+  const post = bestOf(list);
+  return post && !leftInCreate(posts, works, post) ? post : undefined;
+}
+export const leftInCreate = (posts: Post[], works: Work[], post: Post): boolean => !!workFor(works, posts, { date: post.date, story: false, opens: post })?.pkg;
 
 /**
  * Pure: the work to bring back. For a day (and its saved post, if one opens) only what belongs to it (`fits`:

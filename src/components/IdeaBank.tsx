@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ExternalLink, ImagePlus, Lightbulb, Pencil, Trash2 } from 'lucide-react';
 import type { Settings } from '../settings';
-import { Button, Card, CardHeader } from '../ui';
+import { Button } from '../ui';
 import { apiFetch } from '../api';
 import { serverError } from '../api';
 import { toast } from '../toast';
@@ -77,7 +77,6 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
   const [text, setText] = useKept('idea', '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [open, setOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const all = liveIdeas(settings.ideas);
   const unused = unusedIdeas(settings.ideas);
@@ -88,7 +87,6 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
     if (!t) return;
     const link = /^https?:\/\/\S+$/i.test(t) ? t : undefined;
     setText('');
-    setOpen(true);
     if (!link) {
       await addIdea({ text: t, source: 'text' });
       toast('Saved to your idea bank');
@@ -115,8 +113,7 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
       await addImageIdea(f, text.trim());
       toast('Image read and saved');
       setText('');
-      setOpen(true);
-    } catch (e) {
+      } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -125,17 +122,7 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
   }
 
   return (
-    <Card>
-      <CardHeader
-        title={`Idea bank · ${unused.length} unused`}
-        right={
-          all.length > 0 && (
-            <Button variant="quiet" className="px-2 text-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? 'Hide' : 'Show'}
-            </Button>
-          )
-        }
-      />
+    <div className="flex flex-col gap-3">
       <div className="flex gap-2">
         <label className="sr-only" htmlFor="idea-add">
           Add an idea
@@ -160,19 +147,17 @@ export function IdeaBank({ settings, onUse }: { settings: Settings; onUse: (idea
       {busy && <p className="m-0 text-xs text-muted">Socia is reading it…</p>}
       {error && <p className="m-0 text-xs text-warn">{error}</p>}
       <p className="m-0 text-[11px] text-muted">
-        Images: a screenshot works best (the AI reads the quote and the mood). From other apps, use Share → Socia.
+        Save a line, a link or a screenshot (the AI reads the words and the mood). From other apps, use Share, then Socia.
       </p>
 
-      {open && (
-        <ul className="m-0 p-0 list-none flex flex-col gap-2">
-          {unused.map((i) => (
-            <IdeaRow key={i.id} idea={i} onUse={onUse} />
-          ))}
-          {!unused.length && <li className="text-xs text-muted">🌸 Your idea bank is empty. Save a line, a link or a screenshot whenever something moves you.</li>}
-          {used > 0 && <li className="text-[11px] text-muted">{used} used already</li>}
-        </ul>
-      )}
-    </Card>
+      <ul className="m-0 p-0 list-none flex flex-col gap-2">
+        {unused.map((i) => (
+          <IdeaRow key={i.id} idea={i} onUse={onUse} />
+        ))}
+        {!unused.length && <li className="text-xs text-muted">🌸 Your idea bank is empty. Save a line, a link or a screenshot whenever something moves you.</li>}
+        {used > 0 && <li className="text-[11px] text-muted">{used} used already</li>}
+      </ul>
+    </div>
   );
 }
 

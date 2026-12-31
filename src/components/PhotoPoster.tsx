@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, ExternalLink, ImagePlus, LoaderCircle, Send } from 'lucide-react';
+import { ExternalLink, ImagePlus, LoaderCircle } from 'lucide-react';
 import type { CarouselPackage, ImagePackage } from '../contracts';
 import type { Post } from '../db';
 import { shortLabel, todayIST } from '../dates';
@@ -11,7 +11,6 @@ import { canWait, captionProblem, isSet, jobClock, planKey, postTimeFor, type Po
 import { cancelPost, finishPost, loadPosting, sendPhoto, setPost, useJobs, type Posting } from '../posting';
 import { keepLook, loadReelFonts, LOOKS, savedLook, type Look } from '../reelVideo';
 import { toast } from '../toast';
-import { markMade } from '../made';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
 import { InkChoice } from './InkChoice';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
@@ -76,11 +75,19 @@ function Picture({ photo, text, label, onNeed }: { photo: Photo; text: PhotoText
   return <canvas ref={canvas} width={PHOTO.width} height={PHOTO.height} role="img" aria-label={label} className="w-full aspect-[4/5] rounded-xl bg-raised" />;
 }
 
-/**
- * The finished photo or slides, made on the phone: pick the photos and the package's words go on them. From
- * a Ready post on Plan they can then go straight to Instagram, now or at 7:00 on their day, only when you tap.
- */
-export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: ImagePackage | CarouselPackage; caption?: string; handle: string; post?: Post }) {
+interface Props {
+  pkg: ImagePackage | CarouselPackage;
+  handle: string;
+  /** Its day, for the names of the files. */
+  day: string;
+  /** The photo you added in Create goes on the first picture. */
+  first: File | null;
+  /** The post's page keeps them, and posting is its next step. */
+  onMade: (files: File[]) => void;
+}
+
+/** The finished photo or slides, made on the phone: pick the photos and the package's words go on them. */
+export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) {
   const words = useMemo(() => (pkg.kind === 'image' ? [pkg.textOnImage] : pkg.slides.map((s) => s.text)), [pkg]);
   const [photos, setPhotos] = useState<Record<number, Photo>>({});
   const [look, setLook] = useState<Look>(savedLook);
@@ -93,6 +100,7 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
   const [slide, setSlide] = useState(0); // the slide whose name is being set
   const [message, setMessage] = useState('');
   const list = useRef<HTMLOListElement>(null);
+  const [making, setMaking] = useState(false);
   const urls = useRef(new Set<string>());
   const many = words.length > 1;
   const missing = words.map((_, i) => i).filter((i) => !photos[i]);
@@ -138,6 +146,11 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
     if (files.length > spots.length) setMessage(`Only ${spots.length} of the ${files.length} photos fit.`);
   }
 
+  useEffect(() => {
+    if (first && !photos[0]) void add(0, [first]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once it is there
+  }, [first]);
+
   /** The pictures as they will be posted. */
   async function finished(): Promise<Blob[]> {
     await loadReelFonts();
@@ -151,27 +164,7 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
     return out;
   }
 
-  async function keepPictures(share: boolean) {
-    setMessage('');
-    try {
-      const files = (await finished()).map((b, i) => new File([b], `${many ? `slide-${i + 1}` : 'photo'}-${post?.date ?? todayIST()}.jpg`, { type: 'image/jpeg' }));
-      if (share && navigator.canShare?.({ files })) {
-        await navigator.share({ files });
-        if (post) markMade(post);
-        return;
-      }
-      for (const f of files) {
-        const url = URL.createObjectURL(f);
-        Object.assign(document.createElement('a'), { href: url, download: f.name }).click();
-        setTimeout(() => URL.revokeObjectURL(url), 30_000);
-        await new Promise((r) => setTimeout(r, 250)); // one at a time, or a browser drops some
-      }
-      if (post) markMade(post);
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setMessage((e as Error).message);
-    }
-  }
-
+  const asFiles = async () => (await finished()).map((b, i) => new File([b], `${many ? `slide-${i + 1}` : 'photo'}-${day}.jpg`, { type: 'image/jpeg' }));
   const picker = (i: number) => (
     <label className="relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium cursor-pointer border border-line-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
       <ImagePlus size={16} aria-hidden="true" />
@@ -304,24 +297,19 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
       </p>
 
       {!missing.length && (
-        <div className="flex gap-2">
-          {'canShare' in navigator && (
-            <Button className="flex-1" onClick={() => void keepPictures(true)}>
-              <Send size={16} aria-hidden="true" />
-              Share
-            </Button>
-          )}
-          <Button className="flex-1" onClick={() => void keepPictures(false)}>
-            <Download size={16} aria-hidden="true" />
-            Save
-          </Button>
-        </div>
-      )}
-
-      {post && caption !== undefined ? (
-        <PostIt kind={pkg.kind} post={{ ...post, caption, pkg }} handle={handle} pictures={missing.length ? null : finished} left={missing.length} />
-      ) : (
-        !missing.length && <p className="m-0 text-xs text-muted">Save this post to Plan as Ready, then open it there to post it from Socia.</p>
+        <Button
+          variant="primary"
+          disabled={making}
+          onClick={() => {
+            setMessage('');
+            setMaking(true);
+            void asFiles()
+              .then(onMade, (e: Error) => setMessage(e.message))
+              .finally(() => setMaking(false));
+          }}
+        >
+          {making ? `Making the ${many ? 'pictures' : 'picture'}…` : 'Good, go to posting'}
+        </Button>
       )}
     </Card>
   );
@@ -330,7 +318,7 @@ export default function PhotoPoster({ pkg, caption, handle, post }: { pkg: Image
 const STEP: Partial<Record<PostJob['state'], string>> = { waiting: 'Handing it to Instagram…', preparing: 'Instagram is reading the pictures…', prepared: 'Posting…', publishing: 'Making sure it went out…' };
 
 /** The last step: to Instagram, now or at 7:00 on its day (in the evening for an evening post). */
-function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carousel'; post: Post; handle: string; pictures: (() => Promise<Blob[]>) | null; left: number }) {
+export function PostIt({ kind, post, handle, pictures, left }: { kind: 'image' | 'carousel'; post: Post; handle: string; pictures: (() => Promise<Blob[]>) | null; left: number }) {
   const [info, setInfo] = useState<Posting | null>(null);
   const [problem, setProblem] = useState('');
   const [ai, setAi] = useState<'ai' | 'real' | null>(null);

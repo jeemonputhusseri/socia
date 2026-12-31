@@ -47,6 +47,29 @@ export function coverFollows<T extends CreateResponse>(pkg: T, caption: string, 
   return linked ? withCover(pkg, line) : pkg;
 }
 
+/**
+ * The cover's words and the caption's quote line, changed together while you type. `at` is the caption line that
+ * says the same, worked out when you start (tiedAt), so an emptied line does not come loose.
+ */
+export const tiedAt = (pkg: CreateResponse, caption: string) => caption.split('\n').findIndex((l) => sameLine(l, coverLine(pkg)));
+
+/** Pure: new words on the cover, and in the caption line and the first line (hook) that said the same. */
+export function typeCover<T extends CreateResponse>(pkg: T, caption: string, at: number, text: string): { pkg: T; caption: string } {
+  const was = coverLine(pkg);
+  const line = text.replace(/\s*\n\s*/g, ' ');
+  const next = withCover(pkg, text);
+  if ('hooks' in next) for (const h of next.hooks) if (sameLine(h.line, was)) h.line = line;
+  return { pkg: next, caption: at < 0 ? caption : caption.split('\n').map((l, i) => (i === at ? line : l)).join('\n') };
+}
+
+/** Pure: a new caption. When its quote line changed, the cover says the new one. */
+export function typeCaption<T extends CreateResponse>(pkg: T, caption: string, at: number, text: string): { pkg: T; caption: string } {
+  const lines = text.split('\n');
+  const was = caption.split('\n');
+  if (at < 0 || lines.length !== was.length || lines[at] === was[at]) return { pkg, caption: text };
+  return { pkg: typeCover(pkg, text, -1, lines[at]).pkg, caption: text };
+}
+
 /** Pure: the caption's quote, when the cover still says something else; null when they agree. */
 export function newerLine(pkg: CreateResponse, caption: string): string | null {
   if (!('hooks' in pkg) || !caption.trim()) return null;

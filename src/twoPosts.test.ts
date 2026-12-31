@@ -7,6 +7,7 @@ import { buildRequest, hashtagsFor, isRemakeDay, planSlot } from './brief';
 import { workFor, type Work } from './createWork';
 import type { Post } from './db';
 import { keyNumbers } from './keyNumbers';
+import { madeKey } from './made';
 import { nextSteps, planDays, todayLine, type Now } from './next';
 import { canWait, jobClock, planKey, postTimeFor, sevenOn, type PostJob } from './postJob';
 import { ReelDraft } from './reelDraft';
@@ -120,7 +121,9 @@ describe('going out at 7 in the evening', () => {
   it('is reminded of at six, only on days that have one, and opens the photo', () => {
     const six = (posts: Post[], day = TUE) => messagesFor('tonight', day, posts, null);
     expect(six([reel])[0]).toMatchObject({ title: "Tonight's photo is not written yet · 7:00 pm", url: `/?tab=create&day=${TUE}&post=photo` });
-    expect(six([reel, photo])[0].title).toBe("Tonight's photo · 7:00 pm");
+    // The words alone do not make a photo: it asks for it, and opens it, until it is made.
+    expect(six([reel, photo])[0]).toMatchObject({ title: "Tonight's photo · 7:00 pm", url: `/?tab=create&day=${TUE}&post=photo` });
+    expect(six([reel, { ...photo, made: madeKey(photo)[1] }])[0]).toMatchObject({ title: "Tonight's photo · 7:00 pm", url: '/?tab=plan' });
     expect(six([{ ...photo, status: 'posted' }])).toEqual([]);
     expect(six([], '2027-01-20')).toEqual([]);
   });
