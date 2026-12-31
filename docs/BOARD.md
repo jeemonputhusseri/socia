@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 20:38 UTC. 37 open, 20 done, 0 discarded.
+Copied 2026-12-31 20:40 UTC. 37 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -106,10 +106,10 @@ Copied 2026-12-31 20:38 UTC. 37 open, 20 done, 0 discarded.
    - Waiting for: you to look at it on your phone, also in daylight, and tick it. It is live
 - **Choose the shadow behind the words: none, soft or strong** (Claude builds, simple, soon) `shadow-choice`
    - You asked for this on 1 January. In reel drafts, quick reels and photos you now pick None, Soft or Strong. In a draft each part can have its own.
-   - Waiting for: your yes to put it live
+   - Waiting for: you to try it on your phone and tick it
 - **Make videos in 2K, with as little quality loss as possible** (Claude builds, simple, soon) `two-k`
    - You asked for this on 1 January. Videos are now 1440 x 2560 and keep much more detail. A phone that cannot do that makes the normal size. Photos are 1440 wide. New free clips are taken in a sharper copy, so they are larger to download.
-   - Waiting for: your yes to put it live
+   - Waiting for: you to make one reel on your phone and tick it
 
 ## Done
 
