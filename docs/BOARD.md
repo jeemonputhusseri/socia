@@ -5,7 +5,15 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 19:28 UTC. 30 open, 20 done, 0 discarded.
+Copied 2026-12-31 19:39 UTC. 30 open, 20 done, 0 discarded.
+
+## Going on now
+
+1. **Step 4: reel drafts sit on their own day, and the picture stays in view** (Claude builds, build, soon) `ux-reel-editor`
+   - Reel drafts from Claude stand on their own day. When another post waits for the same day, Plan says so and you choose which one goes out. The other keeps everything and moves to its next open day. Create no longer offers a day that has a draft. In the draft, the picture and the list of parts stay on top while you change things, and there are four groups: Words, Clip, Look, Finish. Tap the picture to see it larger.
+   - Waiting for: Built and tested on the laptop, not live yet. Look at the two pictures in the chat, then say when it may go live
+2. **Step 5: Numbers, Comments and Log give the answer first** (Claude builds, simple, soon) `ux-reading`
+   - Seen with your real data: Numbers and Comments are 7 to 8 phone screens long, and Log is 72 with no search. Numbers starts with three lines: followers gained or lost, your best post, and what to do more of. Comments shows new ones first, then today's pages, and folds the optional replies. Log gets a search. Larger small text on every screen.
 
 ## What comes next, in this order
 
@@ -84,10 +92,6 @@ Copied 2026-12-31 19:28 UTC. 30 open, 20 done, 0 discarded.
 
 - **Make the older Make the reel faster too** (Claude builds, build, soon) `faster-maker`
    - Reel drafts read the clips in a new, quicker way: a 25 second reel took under 15 seconds on the laptop. The Make the reel on your posts still uses the old way and took over a minute for 10 seconds. It can use the new way as well.
-- **Step 4: reel drafts sit on their own day, and the picture stays in view** (Claude builds, build, soon) `ux-reel-editor`
-   - A reel draft from Claude has no day, so it floats above the week, and the week can show another post for that day. Give each draft its day. If that day has a post already, you choose which one goes out and the other moves to another day. In the editor, keep a small picture on top at all times and show one group of choices at a time: words, clip, look, finish.
-- **Step 5: Numbers, Comments and Log give the answer first** (Claude builds, simple, soon) `ux-reading`
-   - Seen with your real data: Numbers and Comments are 7 to 8 phone screens long, and Log is 72 with no search. Numbers starts with three lines: followers gained or lost, your best post, and what to do more of. Comments shows new ones first, then today's pages, and folds the optional replies. Log gets a search. Larger small text on every screen.
 - **Step 6: after a month, decide if Socia needs five tabs** (the owner decides, decide, later) `fewer-tabs`
    - One review would make it four: Today, Posts, Comments and Numbers, with Create as a button and Log inside Posts. It is a big change to your morning habit, so first use the simpler screens for a month. Then you say what you did not miss.
 

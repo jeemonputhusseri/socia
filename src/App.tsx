@@ -21,11 +21,11 @@ import { Welcome } from './components/Welcome';
 import { Logo } from './components/Logo';
 import { AskSheet } from './components/AskSheet';
 import { SETTINGS_VERSION, updateOldSettings } from './oldSettings';
-import { loadDrafts, takeDraft } from './draftStore';
+import { allDrafts, loadDrafts, takeDraft } from './draftStore';
 import { draftFromLink, LINK } from './reelDraft';
 import { useBack } from './back';
 import { postToOpen, readWorks } from './createWork';
-import { todayIST } from './dates';
+import { shortLabel, todayIST } from './dates';
 
 const DraftEditor = lazy(() => import('./components/DraftEditor'));
 
@@ -84,6 +84,7 @@ export default function App() {
   const storedSettings = useLiveQuery(async () => !!(await db.settings.get('main')), [], undefined);
   const waiting = useComments().data?.totals.waiting ?? 0;
   const posts = useLiveQuery(() => db.posts.toArray(), []);
+  const drafts = useLiveQuery(allDrafts, []);
 
   // Background sync between devices once signed in (does nothing until login is set up).
   useEffect(() => startSync(), []);
@@ -144,6 +145,11 @@ export default function App() {
 
   // A reel draft: opened from Plan, or from a link. The link waits until you are signed in.
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftDay, setDraftDay] = useState<string | null>(null);
+  const closeDraft = () => {
+    setDraftId(null);
+    setDraftDay(null);
+  };
   const [link, setLink] = useState(openedWith);
   useEffect(() => {
     const look = () => setLink((l) => draftInUrl() ?? l);
@@ -162,7 +168,7 @@ export default function App() {
   // The phone's Back button: what is on top closes first, then the tab, and only on Plan it leaves Socia.
   useBack(signedIn && tab !== 'plan', () => goTo('plan'));
   useBack(!!cameFrom, () => goTo(cameFrom!));
-  useBack(!!draftId, () => setDraftId(null));
+  useBack(!!draftId, closeDraft);
   useBack(settingsOpen, () => setSettingsOpen(false));
   useBack(askOpen, () => setAskOpen(false));
   useEffect(() => {
@@ -219,8 +225,8 @@ export default function App() {
     );
   }
 
-  const back = !settingsOpen && !draftId && tab === 'plan' ? head : null;
-  const title = back ? back.title : settingsOpen ? 'Settings' : draftId ? 'Reel draft' : TABS.find((t) => t.id === tab)!.label;
+  const back = settingsOpen ? null : draftId ? { title: draftDay ? shortLabel(draftDay) : 'Reel draft', back: closeDraft } : tab === 'plan' ? head : null;
+  const title = back ? back.title : settingsOpen ? 'Settings' : TABS.find((t) => t.id === tab)!.label;
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -266,7 +272,7 @@ export default function App() {
           <SettingsSheet settings={settings} onClose={() => setSettingsOpen(false)} />
         ) : draftId ? (
           <Suspense fallback={<p className="m-0 text-sm text-muted">Opening the draft…</p>}>
-            <DraftEditor key={draftId} id={draftId} handle={(settings.pageName ?? '').replace(/^@/, '')} onClose={() => setDraftId(null)} />
+            <DraftEditor key={draftId} id={draftId} handle={(settings.pageName ?? '').replace(/^@/, '')} posts={posts} settings={settings} onDay={setDraftDay} onClose={closeDraft} />
           </Suspense>
         ) : tab === 'plan' ? (
           <PlanTab
@@ -283,7 +289,7 @@ export default function App() {
             onNumbers={() => goTo('numbers')}
           />
         ) : tab === 'create' ? (
-          <CreateTab settings={settings} posts={posts} target={target} onSaved={(id) => {
+          drafts && <CreateTab settings={settings} posts={posts} drafts={drafts} target={target} onSaved={(id) => {
               goTo('plan');
               setFirstPost(id);
             }} />
@@ -317,7 +323,7 @@ export default function App() {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   setSettingsOpen(false);
-                  setDraftId(null);
+                  if (draftId) closeDraft();
                   if (id !== tab) goTo(id);
                   else back?.back(); // the tab you are on: back to its start
                 }}

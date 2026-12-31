@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '../ui';
 import { cardTones } from '../ui/Card';
-import type { Post } from '../db';
-import { afterOf, buttonOf, detailOf, otherOn, stageOf, timeOf, titleOf, trackOf, whenOf, type Known, type Step } from '../next';
+import { afterOf, buttonOf, crowded, detailOf, stageOf, timeOf, titleOf, trackOf, whenOf, type Known, type PlanDay, type Step } from '../next';
 import { checkInstagram } from '../stats';
 import { toast } from '../toast';
 import { Track } from './Track';
@@ -16,13 +15,14 @@ interface Props {
   /** What to put up as today's story, in one line. */
   story: string;
   onDo: (step: Step) => void;
-  onOther: (post: Post) => void;
+  /** Two posts wait for this day: pick one. */
+  onChoose: (day: PlanDay) => void;
   onSkip: (what: 'story' | 'comments') => void;
   onStory: () => void;
 }
 
 /** The top of Plan: one thing to do, one button. */
-export function NextCard({ steps, known, today, clock, story, onDo, onOther, onSkip, onStory }: Props) {
+export function NextCard({ steps, known, today, clock, story, onDo, onChoose, onSkip, onStory }: Props) {
   const [step, second] = steps;
   if (!step)
     return (
@@ -33,7 +33,7 @@ export function NextCard({ steps, known, today, clock, story, onDo, onOther, onS
     );
   const after = afterOf(second, today);
   const track = trackOf(step);
-  const other = step.kind === 'comments' || step.kind === 'story' ? null : otherOn(step.day);
+  const two = step.kind !== 'comments' && step.kind !== 'story' && crowded(step.day) ? step.day : null;
   // Posted by hand a moment ago: Instagram has to be asked before Socia knows.
   const maybePosted = (step.kind === 'post' || step.kind === 'make') && step.date === today && clock >= timeOf(step.day);
   const title = step.kind === 'comments' ? `Answer ${step.waiting === 1 ? 'a comment' : `${step.waiting} comments`}` : step.kind === 'story' ? 'Share it to your story' : titleOf(step.day);
@@ -49,12 +49,10 @@ export function NextCard({ steps, known, today, clock, story, onDo, onOther, onS
       <Button variant="primary" className="min-h-13 text-base font-semibold" onClick={() => onDo(step)}>
         {buttonOf(step)}
       </Button>
-      {(other || after || maybePosted || step.kind === 'story' || step.kind === 'comments') && (
+      {(two || after || maybePosted || step.kind === 'story' || step.kind === 'comments') && (
         <div className="border-t border-line pt-2 -mb-2 flex flex-col text-sm text-ink-soft">
           {after && <span className="py-2">After this: {after}</span>}
-          {other && (
-            <Line text="There is another draft for this day." button="See it" onClick={() => onOther(other)} />
-          )}
+          {two && <Line text="Another post waits for this day too." button="Choose" onClick={() => onChoose(two)} />}
           {(maybePosted || step.kind === 'story') && <CheckLine text={step.kind === 'story' ? 'Shared it already?' : 'Posted it already?'} />}
           {(step.kind === 'story' || step.kind === 'comments') && (
             <div className="flex items-center justify-between gap-2">

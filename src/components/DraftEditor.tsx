@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Clapperboard, Play, Plus, Search, Square, Undo2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { ArrowDown, ArrowUp, ChevronRight, Clapperboard, Maximize2, Minimize2, Play, Plus, Search, Square, Undo2, X } from 'lucide-react';
 import { Button, Card, CardHeader } from '../ui';
-import { newId } from '../db';
-import { todayIST } from '../dates';
+import { newId, type Post } from '../db';
+import type { Settings } from '../settings';
+import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
+import { crowded, withDrafts } from '../next';
+import { openAfter } from '../reelDays';
+import { buildWeek } from '../week';
 import { INKS, veilFor, type Ink } from '../ink';
 import { megabytes } from '../clips';
 import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
@@ -14,6 +19,7 @@ import { toast } from '../toast';
 import { madeKey, markMade } from '../made';
 import { keepFiles, keptFiles } from '../madeFiles';
 import { widthOf } from '../nameSpot';
+import { ChooseSheet } from './ChooseSheet';
 import { FindClips } from './FindClips';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { ReadyReel } from './ReadyReel';
@@ -54,8 +60,22 @@ function Choice<T extends string | number | boolean>({ label, value, options, di
 
 const seconds = (n: number) => `${n.toFixed(1)}s`;
 
+/** What you change, one group at a time, under the picture. */
+const GROUPS = { words: 'Words', clip: 'Clip', look: 'Look', finish: 'Finish' } as const;
+type Group = keyof typeof GROUPS;
+
+interface Props {
+  id: string;
+  handle: string;
+  posts: Post[];
+  settings: Settings;
+  /** The day it is for, for the top of the screen. */
+  onDay: (day: string | null) => void;
+  onClose: () => void;
+}
+
 /** Opens a draft by its name, and shows the editor once it is read. */
-export default function DraftEditor({ id, handle, onClose }: { id: string; handle: string; onClose: () => void }) {
+export default function DraftEditor({ id, handle, onClose, ...rest }: Props) {
   const [draft, setDraft] = useState<ReelDraft | null | undefined>();
   useEffect(() => {
     void allDrafts().then((all) => setDraft(all.find((d) => d.id === id) ?? null));
@@ -68,14 +88,14 @@ export default function DraftEditor({ id, handle, onClose }: { id: string; handl
         <Button onClick={onClose}>Back to Plan</Button>
       </Card>
     );
-  return <Editor first={draft} handle={handle ? `@${handle}` : ''} onClose={onClose} />;
+  return <Editor {...rest} first={draft} handle={handle ? `@${handle}` : ''} />;
 }
 
 /**
- * Changes a reel draft on the phone, one part at a time: its clip, words, letters, place and timing. Then the
- * phone makes the video. Every change is saved and synced; nothing else is uploaded.
+ * Changes a reel draft on the phone, one part at a time: its clip, words, letters, place and timing. The picture
+ * stays on top while you do. Then the phone makes the video. Every change is saved and synced; nothing else is uploaded.
  */
-function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; onClose: () => void }) {
+function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'onClose'> & { first: ReelDraft }) {
   const [draft, setDraft] = useState(first);
   const [past, setPast] = useState<ReelDraft[]>([]);
   const [at, setAt] = useState(0);
@@ -91,12 +111,16 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
   const [made, setMade] = useState<Made | null>(null);
   const [message, setMessage] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
-  const small = useRef<HTMLCanvasElement>(null); // the same picture again, next to the page name's settings
+  const [group, setGroup] = useState<Group>('words');
+  const [openLine, setOpenLine] = useState<string | null>(null); // the line whose letters and timing show
+  const [big, setBig] = useState(false); // the picture
+  const [choosing, setChoosing] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const below = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const work = useRef<AbortController | null>(null);
   const lastChange = useRef(0);
   const url = useRef('');
-  const chips = useRef<HTMLDivElement>(null);
 
   const index = Math.min(at, draft.parts.length - 1);
   const part = draft.parts[index];
@@ -175,6 +199,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
       url.current = URL.createObjectURL(k.files[0]);
       setBare(k.bare);
       setKept(true);
+      setGroup('finish');
       setMade({ key: keyOf(k.bare), url: url.current, file: k.files[0], bare: k.bare, facts: k.facts });
     });
     return () => {
@@ -282,7 +307,6 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
       picture(part.shade);
       const enough = !clip || !layout.lines.length || veilFor(needBehind(canvas.current!, layout), draft.ink) < 0.04;
       drawWords(ctx, layout, draft.ink, 'all', place);
-      small.current?.getContext('2d', { alpha: false })?.drawImage(canvas.current!, 0, 0, small.current.width, small.current.height);
       setName(layout.mark);
       setHint({ outside: outside(layout), shade: enough ? null : shadeFor(need, draft.ink) });
     })();
@@ -329,7 +353,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
     setFinding(false);
     setMessage('');
     setAt(to);
-    chips.current?.children[to]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    setOpenLine(null);
   }
 
   /* ---------- the parts ---------- */
@@ -393,6 +417,29 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
 
   const spare = clip ? clip.duration - part.seconds * part.speed : 0;
   const nameHandle = mark.spot && mark.place !== 'off' && name && !bare && !playing && done === null && <NameHandle box={name.box} turn={mark.spot.turn} of={REEL} disabled={busy} onMove={(spot) => changeMark({ spot })} />;
+
+  /* ---------- its day ---------- */
+
+  const today = todayIST();
+  const kin = useLiveQuery(allDrafts, []);
+  const all = [draft, ...(kin ?? []).filter((d) => d.id !== draft.id)];
+  const day = draft.day ?? null;
+  const planDay = kin && day && day >= today ? withDrafts(buildWeek(mondayOf(day), settings, posts), all).find((d) => d.date === day && !d.second) : undefined;
+  const nextDay = kin && !day ? openAfter(addDays(today, -1), 'reel', settings, posts, all) : null;
+  const setDay = (to: string | null) => change((d) => ({ ...d, day: to }));
+  useEffect(() => {
+    onDay(day);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the day changes
+  }, [day]);
+
+  /* ---------- what shows ---------- */
+
+  const finished = group === 'finish' && !!ready && !busy; // the video itself shows now
+  // Another group starts at its top, right under the picture.
+  useLayoutEffect(() => {
+    const gap = (below.current?.getBoundingClientRect().top ?? 0) - (top.current?.getBoundingClientRect().bottom ?? 0);
+    if (gap < 0) window.scrollBy(0, gap - 12);
+  }, [group]);
   const heading = (text: string, right?: ReactNode) => (
     <div className="flex items-center justify-between gap-2 min-h-8 text-[13px] font-semibold">
       {text}
@@ -402,20 +449,7 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <Button variant="quiet" className="px-0" onClick={onClose}>
-          ← Back to Plan
-        </Button>
-        <Button variant="quiet" className="px-2" disabled={busy || !past.length} onClick={undo}>
-          <Undo2 size={16} aria-hidden="true" />
-          Undo
-        </Button>
-      </div>
       <h2 className="m-0 font-display text-lg">{draft.title}</h2>
-      <label className="flex items-center justify-between gap-3 min-h-11 text-sm">
-        The day it is for
-        <input type="date" value={draft.day ?? ''} disabled={busy} onChange={(e) => change((d) => ({ ...d, day: e.target.value || null }))} className="min-h-11 rounded-xl border border-line bg-card px-3 text-sm text-ink" />
-      </label>
 
       {free.length > 0 && (
         <Card tone="hero">
@@ -428,243 +462,299 @@ function Editor({ first, handle, onClose }: { first: ReelDraft; handle: string; 
         </Card>
       )}
 
-      <Card>
-        <div className="relative mx-auto w-full max-w-[260px] aspect-[9/16] overflow-hidden rounded-xl bg-black">
-          <div ref={host} aria-hidden="true" className="absolute inset-0" />
-          <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label={`Part ${index + 1}: ${part.lines.map((l) => l.text).join(' ')}`} className="absolute inset-0 w-full h-full" />
-          {!clip && !busy && <p className="absolute inset-x-3 bottom-4 m-0 text-center text-xs text-white/80">{!part.clip ? 'No clip yet' : isMissing ? 'The clip is not on this phone yet' : 'Opening…'}</p>}
-          {nameHandle}
-        </div>
-
-        <div ref={chips} role="group" aria-label="Parts of the reel" className="flex gap-2 overflow-x-auto pb-1">
-          {draft.parts.map((p, i) => (
-            <button
-              key={p.id}
-              type="button"
-              aria-pressed={i === index}
-              disabled={busy}
-              onClick={() => go(i)}
-              className={`shrink-0 max-w-32 min-h-11 rounded-xl border px-3 text-left text-[13px] bg-transparent ${i === index ? 'border-accent outline-1 outline-accent text-ink font-semibold' : 'border-line text-muted'}`}
-            >
-              <span className="block truncate">
-                {i + 1}. {p.lines.map((l) => l.text.trim()).find(Boolean) ?? 'No words'}
-              </span>
+      <div ref={top} className="sticky top-[68px] z-[5] -mx-4 px-4 py-2 flex flex-col gap-2 bg-ground border-b border-line">
+        {/* The picture stays in the page while the finished video shows: the next one is made on it. */}
+        <div className={finished ? 'hidden' : big ? 'flex justify-center' : 'grid grid-cols-[auto_minmax(0,1fr)] gap-3'}>
+          <div className={`relative ${big ? 'w-[min(260px,30dvh)]' : 'w-[min(150px,18dvh)]'} aspect-[9/16] overflow-hidden rounded-xl bg-black`}>
+            <div ref={host} aria-hidden="true" className="absolute inset-0" />
+            <canvas ref={canvas} width={REEL.width} height={REEL.height} role="img" aria-label={`Part ${index + 1}: ${part.lines.map((l) => l.text).join(' ')}`} className="absolute inset-0 w-full h-full" />
+            {!clip && !busy && <p className="absolute inset-x-2 bottom-3 m-0 text-center text-xs text-white/80">{!part.clip ? 'No clip yet' : isMissing ? 'The clip is not on this phone yet' : 'Opening…'}</p>}
+            <button type="button" aria-label={big ? 'Show the picture smaller' : 'Show the picture larger'} onClick={() => setBig(!big)} className="absolute inset-0 flex justify-end items-start p-1.5 bg-transparent border-0 cursor-pointer">
+              <span className="grid place-items-center w-7 h-7 rounded-full bg-black/45 text-white">{big ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}</span>
             </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-5 gap-1">
-          <Button className="px-0" disabled={busy || !clip} aria-label={playing ? 'Stop' : 'Play this part'} onClick={() => setPlaying((p) => !p)}>
-            {playing ? <Square size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-          </Button>
-          <Button variant="quiet" className="px-0" disabled={busy || index === 0} aria-label="Move this part earlier" onClick={() => move(-1)}>
-            <ArrowLeft size={16} aria-hidden="true" />
-          </Button>
-          <Button variant="quiet" className="px-0" disabled={busy || index === draft.parts.length - 1} aria-label="Move this part later" onClick={() => move(1)}>
-            <ArrowRight size={16} aria-hidden="true" />
-          </Button>
-          <Button variant="quiet" className="px-0" disabled={busy || draft.parts.length >= MOST_PARTS} aria-label="Add a part after this one" onClick={add}>
-            <Plus size={16} aria-hidden="true" />
-          </Button>
-          <Button variant="quiet" className="px-0" disabled={busy || draft.parts.length === 1} aria-label="Remove this part" onClick={drop}>
-            <X size={16} aria-hidden="true" />
-          </Button>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader title={`Words of part ${index + 1}`} />
-        {part.lines.map((l, n) => (
-          <div key={n} className="flex flex-col rounded-xl border border-line px-3 py-2">
-            <div className="flex items-center gap-1">
-              <input
-                type="text"
-                value={l.text}
-                maxLength={200}
-                disabled={busy}
-                aria-label={`Line ${n + 1}`}
-                onChange={(e) => changeLine(n, { text: e.target.value })}
-                className="flex-1 min-w-0 min-h-11 rounded-lg border border-line-strong bg-ground px-3 text-base text-ink"
-              />
-              <Button variant="quiet" className="px-2" disabled={busy} aria-label={`Remove line ${n + 1}`} onClick={() => changePart({ lines: part.lines.filter((_, i) => i !== n) })}>
-                <X size={16} aria-hidden="true" />
-              </Button>
+            {nameHandle}
+          </div>
+          {!big && (
+            <div className="relative">
+              <div className="absolute inset-0 flex flex-col gap-1.5">
+                <Button className="px-2" disabled={busy || !clip} onClick={() => setPlaying((p) => !p)}>
+                  {playing ? <Square size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                  {playing ? 'Stop' : `Play part ${index + 1}`}
+                </Button>
+                <div role="group" aria-label="Parts of the reel" className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-line divide-y divide-line">
+                  {draft.parts.map((p, i) => (
+                    <button key={p.id} type="button" aria-pressed={i === index} disabled={busy} onClick={() => go(i)} className={`w-full min-h-11 px-3 text-left text-[13px] cursor-pointer border-0 border-l-3 ${i === index ? 'border-l-accent bg-card text-ink font-semibold' : 'border-l-transparent bg-transparent text-muted'}`}>
+                      <span className="block truncate">
+                        {i + 1}. {p.lines.map((l) => l.text.trim()).find(Boolean) ?? 'No words'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-4">
+                  <Button variant="quiet" className="px-0" disabled={busy || index === 0} aria-label="Move this part earlier" onClick={() => move(-1)}>
+                    <ArrowUp size={16} aria-hidden="true" />
+                  </Button>
+                  <Button variant="quiet" className="px-0" disabled={busy || index === draft.parts.length - 1} aria-label="Move this part later" onClick={() => move(1)}>
+                    <ArrowDown size={16} aria-hidden="true" />
+                  </Button>
+                  <Button variant="quiet" className="px-0" disabled={busy || draft.parts.length >= MOST_PARTS} aria-label="Add a part after this one" onClick={add}>
+                    <Plus size={16} aria-hidden="true" />
+                  </Button>
+                  <Button variant="quiet" className="px-0" disabled={busy || draft.parts.length === 1} aria-label="Remove this part" onClick={drop}>
+                    <X size={16} aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
             </div>
-            <label className="grid grid-cols-[96px_1fr] items-center gap-2 min-h-11 pt-1 text-[13px]">
-              Letters
-              <select value={l.letters} disabled={busy} onChange={(e) => changeLine(n, { letters: e.target.value as Letters })} className="min-h-9 min-w-0 rounded-lg border border-line-strong bg-ground px-2 text-[13px] text-ink">
-                {LETTER_KEYS.map((k) => (
-                  <option key={k} value={k}>
-                    {LETTERS[k].label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid grid-cols-[96px_1fr] items-center gap-2 min-h-11 text-[13px]">
-              Animation
-              <select value={l.move} disabled={busy} onChange={(e) => pickMove(n, e.target.value as Move)} className="min-h-9 min-w-0 rounded-lg border border-line-strong bg-ground px-2 text-[13px] text-ink">
-                {MOVE_KEYS.map((k) => (
-                  <option key={k} value={k}>
-                    {MOVES[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {l.move !== 'rise' && l.move !== 'none' && onCover(l, index === 0) && <p className="m-0 pb-1 text-xs text-warn">This line is there from the start, because the reel's first picture is its cover. To see it move, set "Comes in at" above 0.</p>}
-            <Slider label="Size" value={l.size} shown={String(Math.round(l.size))} min={SIZE.least} max={SIZE.most} step={2} disabled={busy} onChange={(size) => changeLine(n, { size })} />
-            <Slider label="Comes in at" value={l.at} shown={seconds(l.at)} min={0} max={Math.max(0.1, part.seconds - 0.6)} step={0.1} disabled={busy} onChange={(v) => changeLine(n, { at: v })} />
-          </div>
-        ))}
-        <Button disabled={busy || part.lines.length >= 8} onClick={() => changePart({ lines: [...part.lines, { text: '', letters: 'serif', size: 110, at: 0, move: 'rise' }] })}>
-          <Plus size={16} aria-hidden="true" />
-          Add a line
-        </Button>
-        {part.lines.length > 0 && (
-          <div>
-            <Slider label="Up or down" value={part.place} shown={`${Math.round(part.place * 100)}%`} min={0.1} max={0.9} step={0.01} disabled={busy} onChange={(v) => changePart({ place: v })} />
-            <Slider label="Darken clip" value={part.shade} shown={`${Math.round(part.shade * 100)}%`} min={0} max={0.8} step={0.02} disabled={busy} onChange={(shade) => changePart({ shade })} />
-          </div>
-        )}
-        {hint.outside && <p className="m-0 text-xs text-warn">Instagram's own buttons may cover these words. Move them towards the upper middle, or make them smaller.</p>}
-        {hint.shade !== null && (
-          <div className="flex items-center justify-between gap-2 text-xs text-warn">
-            <span>The words may be hard to read on this clip.</span>
-            <Button className="shrink-0 px-3 text-xs" disabled={busy} onClick={() => changePart({ shade: hint.shade! })}>
-              {INKS[draft.ink].light ? 'Darken it' : 'Lighten it'}
-            </Button>
-          </div>
-        )}
-      </Card>
-
-      <Card>
-        <CardHeader title={`Clip of part ${index + 1}`} />
-        <div>
-          <Slider label="On screen" value={part.seconds} shown={seconds(part.seconds)} min={PART.shortest} max={Math.min(PART.longest, 10)} step={0.1} disabled={busy} onChange={(v) => changePart({ seconds: v })} />
-          {spare > 0.1 && <Slider label="Starts at" value={part.start} shown={seconds(part.start)} min={0} max={spare} step={0.1} disabled={busy} onChange={(start) => changePart({ start })} />}
-          <Choice label="Speed" value={part.speed} options={[[1, 'Normal'], [0.6, 'Slow'], [0.4, 'Slower']]} disabled={busy} onPick={(speed) => changePart({ speed })} />
+          )}
         </div>
-        {clip && part.start + part.seconds * part.speed > clip.duration + 0.1 && <p className="m-0 text-xs text-warn">The clip ends before this part does, so its last picture stands still.</p>}
-        {part.clip?.from === 'phone' && isMissing && <p className="m-0 text-xs text-warn">This clip is on your other phone. Pick it again here, or use another one.</p>}
-        {part.clip?.from === 'pixabay' && (
-          <p className="m-0 text-xs text-muted">
-            <a href={part.clip.page} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-6 text-accent">
-              From Pixabay{part.clip.by && `, by ${part.clip.by}`}
-            </a>
-            {part.clip.ai && '. Made with AI, so turn on Instagram’s AI label.'}
-          </p>
-        )}
-        {finding ? (
-          <FindClips
-            terms={[]}
-            room={1}
-            onAdd={async ([one]) => {
-              if (one) await useClip({ from: 'pixabay', id: one.from.id, page: one.from.page, by: one.from.by, ai: one.from.ai, file: one.from.file, bytes: one.from.bytes }, one.file);
-            }}
-          />
-        ) : (
-          <Button disabled={busy} onClick={() => setFinding(true)}>
-            <Search size={16} aria-hidden="true" />
-            Find another free clip
+        <div className="flex items-center gap-1">
+          <div role="group" aria-label="What to change" className="flex-1 grid grid-cols-4 gap-1 rounded-xl border border-line bg-raised p-1">
+            {(Object.keys(GROUPS) as Group[]).map((g) => (
+              <button key={g} type="button" aria-pressed={group === g} disabled={busy} onClick={() => { setPlaying(false); setGroup(g); }} className={`min-h-10 rounded-lg border-0 px-1 text-[13px] cursor-pointer ${group === g ? 'bg-card text-ink font-semibold shadow-sm' : 'bg-transparent text-muted'}`}>
+                {GROUPS[g]}
+              </button>
+            ))}
+          </div>
+          <Button variant="quiet" className="px-3" aria-label="Undo" disabled={busy || !past.length} onClick={undo}>
+            <Undo2 size={18} aria-hidden="true" />
           </Button>
-        )}
-        <label className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
-          <Clapperboard size={16} aria-hidden="true" />
-          Use one from this phone
-          <input
-            type="file"
-            accept="video/*"
-            disabled={busy}
-            className="absolute opacity-0 w-px h-px"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) void useClip({ from: 'phone', id: newId(), name: file.name.slice(0, 200) }, file);
-            }}
-          />
-        </label>
-      </Card>
+        </div>
+      </div>
 
-      {handle && !bare && (
-        <Card>
-          <CardHeader title={draft.markEach ? `Page name on part ${index + 1}` : 'Page name'} />
-          {draft.parts.length > 1 && <NameChoice label="Set the page name for" value={draft.markEach ? 'each' : 'all'} options={[['all', 'Whole reel'], ['each', 'Each part']]} disabled={busy} onPick={(k) => change((d) => ({ ...d, markEach: k === 'each' }))} />}
-          {draft.markEach && draft.parts.length > 1 && (
-            <div role="group" aria-label="Part to set the page name for" className="flex flex-wrap gap-1">
-              {draft.parts.map((p, i) => (
-                <button key={p.id} type="button" aria-label={`Part ${i + 1}`} aria-pressed={i === index} disabled={busy} onClick={() => go(i)} className={`min-h-10 min-w-10 flex-1 rounded-lg border bg-transparent text-[13px] ${i === index ? 'border-accent text-ink font-semibold' : 'border-line text-muted'}`}>
-                  {i + 1}
+      <div ref={below} className="flex flex-col gap-3">
+        {group === 'words' && (
+          <Card>
+            <CardHeader title={`Words of part ${index + 1}`} />
+            {part.lines.map((l, n) => (
+              <div key={n} className="flex flex-col rounded-xl border border-line px-3 py-2">
+                <div className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={l.text}
+                    maxLength={200}
+                    disabled={busy}
+                    aria-label={`Line ${n + 1}`}
+                    onChange={(e) => changeLine(n, { text: e.target.value })}
+                    className="flex-1 min-w-0 min-h-11 rounded-lg border border-line-strong bg-ground px-3 text-base text-ink scroll-mt-96"
+                  />
+                  <Button variant="quiet" className="px-2" disabled={busy} aria-label={`Remove line ${n + 1}`} onClick={() => changePart({ lines: part.lines.filter((_, i) => i !== n) })}>
+                    <X size={16} aria-hidden="true" />
+                  </Button>
+                </div>
+                <button type="button" aria-expanded={openLine === `${part.id} ${n}`} onClick={() => setOpenLine((o) => (o === `${part.id} ${n}` ? null : `${part.id} ${n}`))} className="min-h-11 flex items-center gap-1 text-left text-[13px] text-muted cursor-pointer">
+                  <span className="flex-1 min-w-0 truncate">
+                    {LETTERS[l.letters].label} · {MOVES[l.move]}
+                  </span>
+                  <ChevronRight size={16} className={`shrink-0 transition-transform ${openLine === `${part.id} ${n}` ? 'rotate-90' : ''}`} aria-hidden="true" />
                 </button>
+                {openLine === `${part.id} ${n}` && (
+                  <>
+                    <label className="grid grid-cols-[96px_1fr] items-center gap-2 min-h-11 text-[13px]">
+                      Letters
+                      <select value={l.letters} disabled={busy} onChange={(e) => changeLine(n, { letters: e.target.value as Letters })} className="min-h-9 min-w-0 rounded-lg border border-line-strong bg-ground px-2 text-[13px] text-ink">
+                        {LETTER_KEYS.map((k) => (
+                          <option key={k} value={k}>
+                            {LETTERS[k].label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="grid grid-cols-[96px_1fr] items-center gap-2 min-h-11 text-[13px]">
+                      Animation
+                      <select value={l.move} disabled={busy} onChange={(e) => pickMove(n, e.target.value as Move)} className="min-h-9 min-w-0 rounded-lg border border-line-strong bg-ground px-2 text-[13px] text-ink">
+                        {MOVE_KEYS.map((k) => (
+                          <option key={k} value={k}>
+                            {MOVES[k]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {l.move !== 'rise' && l.move !== 'none' && onCover(l, index === 0) && <p className="m-0 pb-1 text-xs text-warn">This line is there from the start, because the reel's first picture is its cover. To see it move, set "Comes in at" above 0.</p>}
+                    <Slider label="Size" value={l.size} shown={String(Math.round(l.size))} min={SIZE.least} max={SIZE.most} step={2} disabled={busy} onChange={(size) => changeLine(n, { size })} />
+                    <Slider label="Comes in at" value={l.at} shown={seconds(l.at)} min={0} max={Math.max(0.1, part.seconds - 0.6)} step={0.1} disabled={busy} onChange={(v) => changeLine(n, { at: v })} />
+                  </>
+                )}
+              </div>
+            ))}
+            <Button disabled={busy || part.lines.length >= 8} onClick={() => changePart({ lines: [...part.lines, { text: '', letters: 'serif', size: 110, at: 0, move: 'rise' }] })}>
+              <Plus size={16} aria-hidden="true" />
+              Add a line
+            </Button>
+            {part.lines.length > 0 && (
+              <div>
+                <Slider label="Up or down" value={part.place} shown={`${Math.round(part.place * 100)}%`} min={0.1} max={0.9} step={0.01} disabled={busy} onChange={(v) => changePart({ place: v })} />
+                <Slider label="Darken clip" value={part.shade} shown={`${Math.round(part.shade * 100)}%`} min={0} max={0.8} step={0.02} disabled={busy} onChange={(shade) => changePart({ shade })} />
+              </div>
+            )}
+            {hint.outside && <p className="m-0 text-xs text-warn">Instagram's own buttons may cover these words. Move them towards the upper middle, or make them smaller.</p>}
+            {hint.shade !== null && (
+              <div className="flex items-center justify-between gap-2 text-xs text-warn">
+                <span>The words may be hard to read on this clip.</span>
+                <Button className="shrink-0 px-3 text-xs" disabled={busy} onClick={() => changePart({ shade: hint.shade! })}>
+                  {INKS[draft.ink].light ? 'Darken it' : 'Lighten it'}
+                </Button>
+              </div>
+            )}
+          </Card>
+        )}
+
+        {group === 'clip' && (
+          <Card>
+            <CardHeader title={`Clip of part ${index + 1}`} />
+            <div>
+              <Slider label="On screen" value={part.seconds} shown={seconds(part.seconds)} min={PART.shortest} max={Math.min(PART.longest, 10)} step={0.1} disabled={busy} onChange={(v) => changePart({ seconds: v })} />
+              {spare > 0.1 && <Slider label="Starts at" value={part.start} shown={seconds(part.start)} min={0} max={spare} step={0.1} disabled={busy} onChange={(start) => changePart({ start })} />}
+              <Choice label="Speed" value={part.speed} options={[[1, 'Normal'], [0.6, 'Slow'], [0.4, 'Slower']]} disabled={busy} onPick={(speed) => changePart({ speed })} />
+            </div>
+            {clip && part.start + part.seconds * part.speed > clip.duration + 0.1 && <p className="m-0 text-xs text-warn">The clip ends before this part does, so its last picture stands still.</p>}
+            {part.clip?.from === 'phone' && isMissing && <p className="m-0 text-xs text-warn">This clip is on your other phone. Pick it again here, or use another one.</p>}
+            {part.clip?.from === 'pixabay' && (
+              <p className="m-0 text-xs text-muted">
+                <a href={part.clip.page} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-6 text-accent">
+                  From Pixabay{part.clip.by && `, by ${part.clip.by}`}
+                </a>
+                {part.clip.ai && '. Made with AI, so turn on Instagram’s AI label.'}
+              </p>
+            )}
+            {finding ? (
+              <FindClips
+                terms={[]}
+                room={1}
+                onAdd={async ([one]) => {
+                  if (one) await useClip({ from: 'pixabay', id: one.from.id, page: one.from.page, by: one.from.by, ai: one.from.ai, file: one.from.file, bytes: one.from.bytes }, one.file);
+                }}
+              />
+            ) : (
+              <Button disabled={busy} onClick={() => setFinding(true)}>
+                <Search size={16} aria-hidden="true" />
+                Find another free clip
+              </Button>
+            )}
+            <label className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
+              <Clapperboard size={16} aria-hidden="true" />
+              Use one from this phone
+              <input
+                type="file"
+                accept="video/*"
+                disabled={busy}
+                className="absolute opacity-0 w-px h-px"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void useClip({ from: 'phone', id: newId(), name: file.name.slice(0, 200) }, file);
+                }}
+              />
+            </label>
+          </Card>
+        )}
+
+        {group === 'look' && (
+          <Card>
+            {heading('Colour of the words', <span className="font-normal text-muted">{INKS[draft.ink].label}</span>)}
+            <div role="group" aria-label="Colour of the words" className="grid grid-cols-5 gap-2">
+              {(Object.keys(INKS) as Ink[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-label={INKS[k].label}
+                  aria-pressed={draft.ink === k}
+                  disabled={busy}
+                  onClick={() => change((d) => ({ ...d, ink: k }))}
+                  className={`min-h-10 rounded-lg border border-line-strong ${draft.ink === k ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
+                  style={{ background: INKS[k].fill }}
+                />
               ))}
             </div>
-          )}
-          <NameChoice
-            label="Page name"
-            value={mark.place === 'off' ? 'off' : mark.spot ? 'free' : mark.place}
-            options={[['under', 'Higher'], ['low', 'Lower'], ['free', 'Any place'], ['off', 'Off']]}
-            disabled={busy}
-            // "Any place" starts where the name is now.
-            onPick={(k) => changeMark(k === 'free' ? { place: mark.place === 'off' ? 'under' : mark.place, spot: mark.spot ?? { x: 0.5, y: name ? name.box.y / REEL.height : 0.6, turn: 0 } } : { place: k, spot: null })}
-          />
-          {mark.place !== 'off' && (
-            <>
-              {!name && done === null && !playing && <p className="m-0 text-xs text-muted">The words of this part already say your page name, so it is not put on again.</p>}
-              <div className={mark.spot ? 'grid grid-cols-[132px_minmax(0,1fr)] items-start gap-3' : ''}>
-                <div className="relative mx-auto w-[132px] aspect-[9/16] overflow-hidden rounded-lg bg-black">
-                  <canvas ref={small} width={264} height={469} aria-hidden="true" className="absolute inset-0 w-full h-full" />
-                  {nameHandle}
-                </div>
-                {mark.spot && name && <NameSpotControls spot={mark.spot} wide={widthOf(handle, mark.size)} size={mark.size} of={REEL} safe={SAFE} disabled={busy} onSpot={(spot) => changeMark({ spot })} />}
-              </div>
-              {mark.spot && <p className="m-0 text-xs text-muted">Drag the name on the picture, or tap a place.</p>}
-              <div>
-                <Slider label="Size" value={mark.size} shown={String(mark.size)} min={MARK_SIZE.least} max={MARK_SIZE.most} step={2} disabled={busy} onChange={(size) => changeMark({ size })} />
-                <Slider label="Strength" value={mark.strength} shown={`${Math.round(mark.strength * 100)}%`} min={0.2} max={1} step={0.05} disabled={busy} onChange={(strength) => changeMark({ strength })} />
-              </div>
-            </>
-          )}
-        </Card>
-      )}
+            <div>
+              <Choice label="Clips change" value={draft.melt > 0} options={[[true, 'Softly'], [false, 'At once']]} disabled={busy} onPick={(soft) => change((d) => ({ ...d, melt: soft ? 0.4 : 0 }))} />
+              {draft.sound && <Choice label="Music" value={draft.soundOn} options={[[true, draft.sound.name], [false, 'None']]} disabled={busy} onPick={(soundOn) => change((d) => ({ ...d, soundOn }))} />}
+            </div>
+          </Card>
+        )}
 
-      <Card>
-        <CardHeader title="The whole reel" />
-        {heading('Colour of the words', <span className="font-normal text-muted">{INKS[draft.ink].label}</span>)}
-        <div role="group" aria-label="Colour of the words" className="grid grid-cols-5 gap-2">
-          {(Object.keys(INKS) as Ink[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-label={INKS[k].label}
-              aria-pressed={draft.ink === k}
+        {group === 'look' && handle && !bare && (
+          <Card>
+            <CardHeader title={draft.markEach ? `Page name on part ${index + 1}` : 'Page name'} />
+            {draft.parts.length > 1 && <NameChoice label="Set the page name for" value={draft.markEach ? 'each' : 'all'} options={[['all', 'Whole reel'], ['each', 'Each part']]} disabled={busy} onPick={(k) => change((d) => ({ ...d, markEach: k === 'each' }))} />}
+            {draft.markEach && draft.parts.length > 1 && <p className="m-0 text-xs text-muted">Pick the part next to the picture.</p>}
+            <NameChoice
+              label="Page name"
+              value={mark.place === 'off' ? 'off' : mark.spot ? 'free' : mark.place}
+              options={[['under', 'Higher'], ['low', 'Lower'], ['free', 'Any place'], ['off', 'Off']]}
               disabled={busy}
-              onClick={() => change((d) => ({ ...d, ink: k }))}
-              className={`min-h-10 rounded-lg border border-line-strong ${draft.ink === k ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
-              style={{ background: INKS[k].fill }}
+              // "Any place" starts where the name is now.
+              onPick={(k) => changeMark(k === 'free' ? { place: mark.place === 'off' ? 'under' : mark.place, spot: mark.spot ?? { x: 0.5, y: name ? name.box.y / REEL.height : 0.6, turn: 0 } } : { place: k, spot: null })}
             />
-          ))}
-        </div>
-        <div>
-          <Choice label="Clips change" value={draft.melt > 0} options={[[true, 'Softly'], [false, 'At once']]} disabled={busy} onPick={(soft) => change((d) => ({ ...d, melt: soft ? 0.4 : 0 }))} />
-          {draft.sound && <Choice label="Music" value={draft.soundOn} options={[[true, draft.sound.name], [false, 'None']]} disabled={busy} onPick={(soundOn) => change((d) => ({ ...d, soundOn }))} />}
-          <Choice label="Words" value={bare} options={[[false, 'On the video'], [true, 'Add in Edits']]} disabled={busy} onPick={(v) => { setPlaying(false); setBare(v); }} />
-        </div>
-        {!ready && (
-          <Button variant="primary" disabled={busy || missing === null || missing.length > 0 || draft.parts.some((p) => !p.clip)} onClick={() => void make()}>
-            {done !== null ? `Making it… ${Math.round(done * 100)}%` : `${made ? 'Something changed: make it again' : 'Make the reel'} · ${seconds(lengthOf(draft))}`}
-          </Button>
+            {mark.place !== 'off' && (
+              <>
+                {!name && done === null && !playing && <p className="m-0 text-xs text-muted">The words of this part already say your page name, so it is not put on again.</p>}
+                {mark.spot && <p className="m-0 text-xs text-muted">Drag the name on the picture, or tap a place.</p>}
+                {mark.spot && name && <NameSpotControls spot={mark.spot} wide={widthOf(handle, mark.size)} size={mark.size} of={REEL} safe={SAFE} disabled={busy} onSpot={(spot) => changeMark({ spot })} />}
+                <div>
+                  <Slider label="Size" value={mark.size} shown={String(mark.size)} min={MARK_SIZE.least} max={MARK_SIZE.most} step={2} disabled={busy} onChange={(size) => changeMark({ size })} />
+                  <Slider label="Strength" value={mark.strength} shown={`${Math.round(mark.strength * 100)}%`} min={0.2} max={1} step={0.05} disabled={busy} onChange={(strength) => changeMark({ strength })} />
+                </div>
+              </>
+            )}
+          </Card>
         )}
-        {done !== null && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
-        {ready && !busy && (
-          <ReadyReel url={ready.url} file={ready.file} bare={ready.bare} words={wordsOf(draft)} caption={draft.caption} kept={kept} onProblem={setMessage}>
-            {ready.facts}
-          </ReadyReel>
+
+        {group === 'finish' && (
+          <Card>
+            <label className="flex items-center justify-between gap-3 min-h-11 text-sm">
+              The day it is for
+              <input type="date" value={day ?? ''} disabled={busy} onChange={(e) => setDay(e.target.value || null)} className="min-h-11 rounded-xl border border-line-strong bg-ground px-3 text-sm text-ink" />
+            </label>
+            {nextDay && (
+              <Button disabled={busy} onClick={() => setDay(nextDay)}>
+                Put it on {shortLabel(nextDay)}, your next open day
+              </Button>
+            )}
+            {planDay && crowded(planDay) && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-warn-line bg-warn-ground pl-3 text-sm">
+                <span className="min-w-0">Another post waits for this day too.</span>
+                <button type="button" className="shrink-0 min-h-11 px-3 font-semibold text-accent cursor-pointer" disabled={busy} onClick={() => setChoosing(true)}>
+                  Choose
+                </button>
+              </div>
+            )}
+            <Choice label="Words" value={bare} options={[[false, 'On the video'], [true, 'Add in Edits']]} disabled={busy} onPick={(v) => { setPlaying(false); setBare(v); }} />
+            {!ready && (
+              <Button variant="primary" disabled={busy || missing === null || missing.length > 0 || draft.parts.some((p) => !p.clip)} onClick={() => void make()}>
+                {done !== null ? `Making it… ${Math.round(done * 100)}%` : `${made ? 'Something changed: make it again' : 'Make the reel'} · ${seconds(lengthOf(draft))}`}
+              </Button>
+            )}
+            {done !== null && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
+            {ready && !busy && (
+              <ReadyReel url={ready.url} file={ready.file} bare={ready.bare} words={wordsOf(draft)} caption={draft.caption} kept={kept} onProblem={setMessage}>
+                {ready.facts}
+              </ReadyReel>
+            )}
+            <Button variant="quiet" disabled={busy} onClick={() => void copyLink()}>
+              Copy this draft for Claude
+            </Button>
+          </Card>
         )}
-        <Button variant="quiet" disabled={busy} onClick={() => void copyLink()}>
-          Copy this draft for Claude
-        </Button>
-      </Card>
+      </div>
 
       <p role="status" className={`sticky bottom-24 m-0 rounded-xl border border-line bg-card p-3 text-sm text-bad ${message ? '' : 'hidden'}`}>
         {message}
       </p>
+      {choosing && planDay && crowded(planDay) && (
+        <ChooseSheet
+          day={planDay}
+          drafts={all}
+          posts={posts}
+          settings={settings}
+          onClose={() => setChoosing(false)}
+          onMove={({ what, to }) => {
+            if (what.draft?.id !== draft.id) return false;
+            setDay(to);
+            return true;
+          }}
+        />
+      )}
     </div>
   );
 }

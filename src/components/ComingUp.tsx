@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { cardTones } from '../ui/Card';
 import { shortLabel } from '../dates';
-import { clockOf, detailOf, stageOf, timeOf, titleOf, type Known, type PlanDay, type Stage } from '../next';
+import { clockOf, crowded, detailOf, stageOf, timeOf, titleOf, type Known, type PlanDay, type Stage } from '../next';
 
 const SHOWN = 3;
 const ACTION: Record<Stage, string> = { write: 'Write', read: 'Read it', make: 'Open', post: 'Open', set: 'Open', trouble: 'Open', done: 'See it' };
@@ -31,7 +31,7 @@ export function ComingUp({ days, known, onDo, onDetails }: { days: PlanDay[]; kn
                 <span className="block text-[13px] text-muted">
                   {stage === 'write' ? detailOf(day, null) : detailOf(day, stage)}
                   {day.second ? ` · ${clockOf(timeOf(day))}` : ''}
-                  {STATE[stage] ? ` · ${STATE[stage]}` : ''}
+                  {crowded(day) ? ' · two for this day' : STATE[stage] ? ` · ${STATE[stage]}` : ''}
                 </span>
               </span>
             </button>

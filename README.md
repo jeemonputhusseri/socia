@@ -54,6 +54,9 @@ Claude writes a reel as a draft, the owner changes it on the phone, and the phon
 - Once it is pushed, it shows on Plan by itself (`/api/drafts`, signed in only) and syncs to the owner's devices. One that
   is there already, or was removed, is never touched, so a new version needs a new `id`. Set `createdAt` to the real time (UTC).
 - Without a push: `node scratchpad/draft_link.mjs docs/drafts/<name>.json` prints a link that adds the draft when it is opened.
+- A draft stands on its day (`day`). When another post or draft waits for the same day, the owner picks the one that goes out and
+  the other moves to its next open day (`src/reelDays.ts`). Create passes over days that have a draft.
+- In the editor the picture stays on top; the choices are in four groups: Words, Clip, Look, Finish.
 - "Copy this draft for Claude" gives the changed draft back as such a link. Save it in a file and read it with `--read`.
 - Each line has its own animation (`move`: rise, fade, grow, words, typed or none).
 - Music goes in `public/sounds/` as `.m4a`. Only sound we may share: `good-morning-2027.m4a` is our own, made from scratch for this page.

@@ -20,11 +20,14 @@ import { CheckTab } from './CheckTab';
 import { newId, upsertPost, type Post } from '../db';
 import { addDays, shortLabel, todayIST } from '../dates';
 import type { Settings } from '../settings';
+import type { ReelDraft } from '../reelDraft';
 
 type Target = { date?: string; remakeOf?: string; format?: 'story' | 'photo' } | null;
 interface Props {
   settings: Settings;
   posts: Post[];
+  /** The reel drafts from Claude: a day that has one is not open. */
+  drafts: ReelDraft[];
   target: Target;
   /** Written and saved as a draft: it opens on its own page. */
   onSaved: (id: string) => void;
@@ -48,7 +51,7 @@ interface WriterProps extends Props {
   onFresh: () => void;
 }
 
-function Writer({ settings, posts, target, onSaved, fresh, onFresh }: WriterProps) {
+function Writer({ settings, posts, drafts, target, onSaved, fresh, onFresh }: WriterProps) {
   const today = todayIST();
   const live = posts.filter((p) => !p.deleted_at);
 
@@ -69,9 +72,12 @@ function Writer({ settings, posts, target, onSaved, fresh, onFresh }: WriterProp
   const defaultRemake = (d: string, f: Format) => (f === 'reel' && isRemakeDay(d, settings) ? nextRemakes(live, settings, 1)[0]?.line ?? '' : '');
   const feedPost = (d: string, f: Format) => bestOf(live.filter((x) => x.date === d && x.format !== 'story' && samePlace(d, settings, x.format, f)));
   /** The next day with nothing written, for any post or for one kind (a reel, or a photo or carousel). */
+  /** A reel draft from Claude that has this place. */
+  const draftAt = (d: string, f: Format) => (f !== 'story' && samePlace(d, settings, 'reel', f) ? drafts.find((x) => x.day === d) : undefined);
   const nextOpen = (kind?: Format) =>
     upcoming.find((u) => {
       if (kind && (kind === 'reel') !== (u.format === 'reel')) return false;
+      if (draftAt(u.date, u.format)) return false;
       const p = feedPost(u.date, u.format);
       return !p || p.status === 'empty' || (p.status === 'idea' && !p.pkg);
     });
@@ -200,6 +206,7 @@ function Writer({ settings, posts, target, onSaved, fresh, onFresh }: WriterProp
   // Another draft (or Ready post) is on that day already. Not the one open here: that one is meant to change.
   const other = existing && (existing.pkg || existing.firstLine || existing.idea) ? existing : undefined;
   const moved = !!opened && opened.date !== date;
+  const claudes = draftAt(date, format);
   const isNext = !!slot && nextOpen(format) === slot;
   // Alternate the ask: whichever was used less in the last 14 days (a saved post keeps its own)
   const askKey: AskKey = draftAsk ?? nextAsk(live, today, settings.askMode, format);
@@ -383,7 +390,7 @@ function Writer({ settings, posts, target, onSaved, fresh, onFresh }: WriterProp
               <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1">
                 {upcoming.slice(0, 12).map((u) => {
                   const p = feedPost(u.date, u.format);
-                  const taken = !!p && (p.status === 'ready' || p.status === 'posted' || !!p.pkg);
+                  const taken = !!draftAt(u.date, u.format) || (!!p && (p.status === 'ready' || p.status === 'posted' || !!p.pkg));
                   return (
                     <button
                       key={`${u.date}-${u.format}`}
@@ -425,6 +432,11 @@ function Writer({ settings, posts, target, onSaved, fresh, onFresh }: WriterProp
 
       {wentOut && !openedId && <p className="m-0 px-1 text-sm text-warn">A post already went out on this day. Pick another day for this one.</p>}
       {format === 'carousel' && <CarouselNote date={date} posts={live} />}
+      {claudes && !other && !wentOut && (
+        <p className="m-0 rounded-2xl border border-warn-line bg-warn-ground px-4 py-3 text-sm">
+          This day has the reel draft “{claudes.title}” already. If you write this one too, you choose on Plan which one goes out.
+        </p>
+      )}
       {other && (
         <div className="flex items-center gap-3 rounded-2xl border border-warn-line bg-warn-ground px-4 py-2">
           <p className="m-0 flex-1 min-w-0 text-sm">

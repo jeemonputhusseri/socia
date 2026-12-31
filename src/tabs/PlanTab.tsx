@@ -8,7 +8,7 @@ import type { Settings } from '../settings';
 import { addDays, mondayOf, shortLabel, todayIST } from '../dates';
 import { buildWeek, weekWarnings, type DayPlan } from '../week';
 import { needsYou } from '../needs';
-import { clockOf, draftOn, nextSteps, otherOn, planDays, stageOf, todayLine, withDrafts, type PlanDay, type Stage, type Step } from '../next';
+import { clockOf, crowded, draftOn, nextSteps, planDays, stageOf, todayLine, withDrafts, type PlanDay, type Stage, type Step } from '../next';
 import { madeOnes } from '../made';
 import { useKept } from '../kept';
 import { nextAsk, nextRemakes } from '../brief';
@@ -21,6 +21,7 @@ import { NextCard } from '../components/NextCard';
 import { NumberStrip } from '../components/NumberStrip';
 import { ComingUp } from '../components/ComingUp';
 import { ReelDrafts } from '../components/ReelDrafts';
+import { ChooseSheet } from '../components/ChooseSheet';
 import { Sheet } from '../components/Sheet';
 import { Thumb } from '../components/Thumb';
 import { AsPosted } from '../components/AsPosted';
@@ -74,6 +75,7 @@ export function PlanTab({ settings, posts, first, onCreate, onComments, onNumber
     if (first && !opened) setOpen(posts.find((p) => p.id === first) ?? null);
   }, [first, opened, posts]);
   const [sheet, setSheet] = useState<string | null>(null); // the day (its key) whose sheet is open
+  const [choosing, setChoosing] = useState<string | null>(null); // the day that two posts want
   const [view, setView] = useState<'next' | 'later' | 'weeks'>('next');
   useBack(view !== 'next', () => setView('next'));
   useBack(!!open, () => setOpen(null));
@@ -179,7 +181,13 @@ export function PlanTab({ settings, posts, first, onCreate, onComments, onNumber
 
   const daySheet = (days: PlanDay[]) => {
     const day = days.find((d) => d.key === sheet);
-    return day && <DaySheet day={day} onClose={() => setSheet(null)} onCreate={onCreate} onOpen={show} onDraft={onDraft} />;
+    const two = days.find((d) => d.key === choosing);
+    return (
+      <>
+        {day && <DaySheet day={day} onClose={() => setSheet(null)} onCreate={onCreate} onOpen={show} onDraft={onDraft} onChoose={() => { setSheet(null); setChoosing(day.key); }} />}
+        {two && crowded(two) && <ChooseSheet day={two} drafts={drafts ?? []} posts={live} settings={settings} onClose={() => setChoosing(null)} />}
+      </>
+    );
   };
 
   if (view === 'weeks') {
@@ -270,7 +278,7 @@ export function PlanTab({ settings, posts, first, onCreate, onComments, onNumber
         clock={clock}
         story={todayPlan?.slot ? storyLine(todayPlan) : ''}
         onDo={doStep}
-        onOther={show}
+        onChoose={(d) => setChoosing(d.key)}
         onSkip={(what) => setSkips((s) => ({ day: today, what: [...(s.day === today ? s.what : []), what] }))}
         onStory={() => setSheet(today)}
       />
@@ -591,7 +599,7 @@ function DayRow({ day, isToday, onCreate, onOpen, onDraft, onDetails }: { day: P
           <div className="text-[11px] text-muted truncate">
             {isToday ? 'Today · ' : ''}
             {job && isSet(job) ? `Goes out at ${jobClock(job)}` : time} · {format === 'reel' && !reel && day.post?.remakeOf ? 'Reel · remake' : (FORMAT[format]?.label ?? format)}
-            {day.slot ? (storyDone && !day.second ? ' · story ✓' : '') : ' · extra'}
+            {crowded(day) && !past ? ' · two for this day' : day.slot ? (storyDone && !day.second ? ' · story ✓' : '') : ' · extra'}
           </div>
         </div>
       </button>
@@ -601,11 +609,10 @@ function DayRow({ day, isToday, onCreate, onOpen, onDraft, onDetails }: { day: P
 }
 
 /** A day's details, in a sheet from the bottom: the line, notes, the story steps and its actions. */
-function DaySheet({ day, onClose, onCreate, onOpen, onDraft }: { day: PlanDay; onClose: () => void; onCreate: OnCreate; onOpen: (p: Post) => void; onDraft: (id: string) => void }) {
+function DaySheet({ day, onClose, onCreate, onOpen, onDraft, onChoose }: { day: PlanDay; onChoose: () => void; onClose: () => void; onCreate: OnCreate; onOpen: (p: Post) => void; onDraft: (id: string) => void }) {
   const { unseen } = dayState(day);
   const isToday = day.date === todayIST();
   const reel = draftOn(day);
-  const other = otherOn(day);
   const format = reel ? 'reel' : (day.post?.format ?? day.slot?.format ?? 'reel');
   return (
     <Sheet label={shortLabel(day.date)} onClose={onClose}>
@@ -634,11 +641,11 @@ function DaySheet({ day, onClose, onCreate, onOpen, onDraft }: { day: PlanDay; o
       <div className="flex gap-2">
         <DayAction day={day} isToday={isToday} onCreate={onCreate} onOpen={onOpen} onDraft={onDraft} />
       </div>
-      {other && (
+      {crowded(day) && !dayState(day).past && (
         <div className="flex items-center justify-between gap-2 text-sm">
-          <span className="min-w-0">There is another draft for this day.</span>
-          <Button variant="quiet" className="shrink-0 px-2" onClick={() => onOpen(other)}>
-            See it
+          <span className="min-w-0">Another post waits for this day too.</span>
+          <Button variant="quiet" className="shrink-0 px-2" onClick={onChoose}>
+            Choose
           </Button>
         </div>
       )}

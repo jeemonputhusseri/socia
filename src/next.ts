@@ -13,7 +13,7 @@ import { buildWeek, type DayPlan } from './week';
  */
 
 /** A post of the plan, with the reel draft that has its day here. A day with a reel and a photo is two of these. */
-export type PlanDay = DayPlan & { draft?: ReelDraft };
+export type PlanDay = DayPlan & { draft?: ReelDraft; /** Other drafts that ask for the same day. */ more?: ReelDraft[] };
 
 /** How far a day is. null: a rest day. */
 export type Stage =
@@ -35,7 +35,11 @@ export const EVENING = '21:00';
 export const AHEAD = 7;
 
 /** Puts each reel draft on its day (on the reel of it, not on the photo after). */
-export const withDrafts = (days: DayPlan[], drafts: ReelDraft[]): PlanDay[] => days.map((d) => ({ ...d, draft: d.second ? undefined : drafts.find((x) => x.day === d.date) }));
+export const withDrafts = (days: DayPlan[], drafts: ReelDraft[]): PlanDay[] => 
+  days.map((d) => {
+    const [draft, ...more] = d.second ? [] : drafts.filter((x) => x.day === d.date);
+    return { ...d, draft, more };
+  });
 /** The draft that is the post of this day: once something went out, that is the post. */
 export const draftOn = (d: PlanDay) => (d.post?.status === 'posted' ? undefined : d.draft);
 
@@ -160,8 +164,8 @@ export function detailOf(d: PlanDay, stage: Stage | null): string {
 }
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`);
-/** The other posts this day has, when a reel draft from Claude is in its place. */
-export const otherOn = (d: PlanDay): Post | null => (draftOn(d) && d.post?.pkg ? d.post : null);
+/** A reel draft from Claude and something else wait for the same place: the owner chooses (reelDays.ts). */
+export const crowded = (d: PlanDay): boolean => !!draftOn(d) && (!!d.post?.pkg || !!d.more?.length);
 
 export function buttonOf(step: Step): string {
   switch (step.kind) {

@@ -3,7 +3,7 @@ import type { Post } from './db';
 import { sampleReel } from '../netlify/lib/sample';
 import { defaultSettings } from './settings';
 import { madeKey } from './made';
-import { afterOf, buttonOf, detailOf, kindOf, nextSteps, otherOn, planDays, stageOf, titleOf, todayLine, trackOf, whenOf, type Now } from './next';
+import { afterOf, buttonOf, crowded, detailOf, kindOf, nextSteps, planDays, stageOf, titleOf, todayLine, trackOf, whenOf, type Now } from './next';
 import { planKey, sevenOn, type PostJob } from './postJob';
 import { ReelDraft } from './reelDraft';
 
@@ -59,10 +59,12 @@ describe('the one next thing', () => {
 });
 
 describe('a reel draft on its day', () => {
-  it('is the post of that day, and the other draft is still there to see', () => {
+  it('is the post of that day, and says that another post waits', () => {
     const n = now([post(TODAY)], {}, [draft]);
     expect(says(n)[0]).toBe('make 01');
-    expect(otherOn(n.days[0])?.id).toBe(TODAY);
+    expect(crowded(n.days[0])).toBe(true);
+    expect(crowded(now([], {}, [draft]).days[0])).toBe(false);
+    expect(crowded(now([], {}, [draft, { ...draft, id: 'two' }]).days[0])).toBe(true);
     expect(stageOf(n.days[0], { jobs: [], made: () => true })).toBe('post');
   });
   it('shows the reel in every list of that day', () => {
@@ -72,7 +74,7 @@ describe('a reel draft on its day', () => {
   it('is over once that day has a post on Instagram', () => {
     const n = now([posted], { storySeen: true }, [draft]);
     expect(stageOf(n.days[0], n)).toBe('done');
-    expect(otherOn(n.days[0])).toBeNull();
+    expect(crowded(n.days[0])).toBe(false);
   });
   it('also fills a rest day, and one without a day is on none', () => {
     const settings = { ...defaultSettings, slots: defaultSettings.slots.filter((s) => s.weekday !== 6) };
