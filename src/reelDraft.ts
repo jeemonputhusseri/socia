@@ -117,6 +117,8 @@ export const ReelDraft = z.object({
   createdAt: z.iso.datetime(),
   /** The day it is for. null: the owner took it off its day. Missing on drafts from before this. */
   day: z.iso.date().nullable().optional(),
+  /** The owner asked Claude to set it right again, then. It takes the place of any copy that was last changed before this. */
+  resetAt: z.iso.datetime().optional(),
 });
 export type ReelDraft = z.infer<typeof ReelDraft>;
 
@@ -213,6 +215,22 @@ export const neverHere = (drafts: ReelDraft[], have: Set<string>): Item[] =>
   drafts
     .map((d): Item => ({ id: `reel:${d.id}`, kind: 'reel', data: d, updated_at: d.createdAt, deleted_at: null, dirty: 1 }))
     .filter((i) => !have.has(i.id));
+
+/**
+ * Drafts that Claude set right again because the owner asked (`resetAt`), for copies here that are older than that.
+ * The day stays where the owner put it. A copy the owner had changed is kept next to it, without a day.
+ */
+export const setRight = (drafts: ReelDraft[], here: Map<string, Item>): Item[] =>
+  drafts.flatMap((d): Item[] => {
+    const old = here.get(`reel:${d.id}`);
+    if (!d.resetAt || !old || old.deleted_at || Date.parse(old.updated_at) >= Date.parse(d.resetAt)) return [];
+    const was = ReelDraft.safeParse(old.data).data;
+    const row = (data: ReelDraft): Item => ({ id: `reel:${data.id}`, kind: 'reel', data, updated_at: d.resetAt!, deleted_at: null, dirty: 1 });
+    const out = [row({ ...d, day: was?.day === undefined ? d.day : was.day })];
+    const id = `${d.id.slice(0, 73)}-before`;
+    if (was && Date.parse(old.updated_at) !== Date.parse(d.createdAt) && !here.has(`reel:${id}`)) out.push(row({ ...was, id, title: `${was.title.slice(0, 91)} (before)`, day: null }));
+    return out;
+  });
 
 /* ---------- a draft as a link ---------- */
 

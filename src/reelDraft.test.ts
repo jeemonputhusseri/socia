@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { serverItems, type RemoteItem } from './items';
-import { draftFromLink, draftLink, LINK, lengthOf, lineAt, markOn, meltInto, MOVE_KEYS, neverHere, newPart, ReelDraft, timeline, wordsOf, momentAt } from './reelDraft';
+import { serverItems, type Item, type RemoteItem } from './items';
+import { draftFromLink, draftLink, LINK, lengthOf, lineAt, markOn, meltInto, MOVE_KEYS, neverHere, setRight, newPart, ReelDraft, timeline, wordsOf, momentAt } from './reelDraft';
 
 const draft = ReelDraft.parse({
   id: 'test-1',
@@ -36,6 +36,25 @@ describe('a draft as a link', () => {
   });
 });
 
+describe('a draft that was set right again', () => {
+  const again: ReelDraft = { ...draft, title: 'Better', day: '2027-01-01', resetAt: '2027-01-01T10:00:00.000Z' };
+  const here = (updated_at: string, more: Partial<ReelDraft> = {}, deleted_at: string | null = null) => new Map<string, Item>([['reel:test-1', { id: 'reel:test-1', kind: 'reel', data: { ...draft, ...more }, updated_at, deleted_at, dirty: 0 }]]);
+  it('takes the place of an untouched copy', () => {
+    expect(setRight([again], here(draft.createdAt)).map((i) => [i.id, i.data, i.updated_at, i.dirty])).toEqual([['reel:test-1', again, again.resetAt, 1]]);
+  });
+  it('keeps the day the owner chose, and the copy they had changed', () => {
+    const [now, before] = setRight([again], here('2027-01-01T09:00:00.000Z', { title: 'Mine', day: '2027-01-05' }));
+    expect(now.data).toMatchObject({ title: 'Better', day: '2027-01-05' });
+    expect(before).toMatchObject({ id: 'reel:test-1-before', data: { id: 'test-1-before', title: 'Mine (before)', day: null } });
+  });
+  it('leaves alone what was changed later, removed, never here, or not reset', () => {
+    expect(setRight([again], here('2027-01-01T10:00:01.000Z'))).toEqual([]);
+    expect(setRight([again], here(again.resetAt!))).toEqual([]); // not a second time
+    expect(setRight([again], here(draft.createdAt, {}, draft.createdAt))).toEqual([]);
+    expect(setRight([again], new Map())).toEqual([]);
+    expect(setRight([draft], here(draft.createdAt))).toEqual([]);
+  });
+});
 describe('the shadow behind the words', () => {
   it('is kept part by part, and one that Socia does not know is refused', async () => {
     const mixed = { ...draft, parts: [{ ...draft.parts[0], shadow: 'none' as const }, { ...draft.parts[1], shadow: 'strong' as const }] };

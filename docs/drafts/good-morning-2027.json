@@ -20,8 +20,8 @@
     "page": "https://pixabay.com/videos/sunrise-sea-ocean-wave-shore-86548/",
     "by": "",
     "ai": false,
-    "file": "https://cdn.pixabay.com/video/2021/08/27/86548-593924591_medium.mp4",
-    "bytes": 15482924
+    "file": "https://cdn.pixabay.com/video/2021/08/27/86548-593924591_large.mp4",
+    "bytes": 28094880
    },
    "start": 1,
    "seconds": 3.125,
@@ -41,7 +41,8 @@
     }
    ],
    "place": 0.3,
-   "shade": 0.32
+   "shade": 0.32,
+   "shadow": "none"
   },
   {
    "id": "p2",
@@ -72,7 +73,8 @@
     }
    ],
    "place": 0.271,
-   "shade": 0.32
+   "shade": 0.34,
+   "shadow": "soft"
   },
   {
    "id": "p3",
@@ -82,8 +84,8 @@
     "page": "https://pixabay.com/videos/california-poppy-poppy-wildflower-151707/",
     "by": "",
     "ai": false,
-    "file": "https://cdn.pixabay.com/video/2023/02/22/151707-801443656_medium.mp4",
-    "bytes": 15903242
+    "file": "https://cdn.pixabay.com/video/2023/02/22/151707-801443656_large.mp4",
+    "bytes": 29134635
    },
    "start": 4.4,
    "seconds": 1.875,
@@ -103,7 +105,8 @@
     }
    ],
    "place": 0.26,
-   "shade": 0.38
+   "shade": 0.4,
+   "shadow": "soft"
   },
   {
    "id": "p4",
@@ -134,7 +137,8 @@
     }
    ],
    "place": 0.26,
-   "shade": 0.42
+   "shade": 0.42,
+   "shadow": "strong"
   },
   {
    "id": "p5",
@@ -144,8 +148,8 @@
     "page": "https://pixabay.com/videos/candle-christmas-flame-advent-312401/",
     "by": "",
     "ai": true,
-    "file": "https://cdn.pixabay.com/video/2025/10/28/312401_medium.mp4",
-    "bytes": 7099653
+    "file": "https://cdn.pixabay.com/video/2025/10/28/312401_large.mp4",
+    "bytes": 16464998
    },
    "start": 0.3,
    "seconds": 1.875,
@@ -165,7 +169,8 @@
     }
    ],
    "place": 0.26,
-   "shade": 0.4
+   "shade": 0.4,
+   "shadow": "soft"
   },
   {
    "id": "p6",
@@ -202,7 +207,8 @@
     }
    ],
    "place": 0.312,
-   "shade": 0.32
+   "shade": 0.32,
+   "shadow": "soft"
   },
   {
    "id": "p7",
@@ -233,7 +239,8 @@
     }
    ],
    "place": 0.323,
-   "shade": 0.22
+   "shade": 0.22,
+   "shadow": "soft"
   },
   {
    "id": "p8",
@@ -288,7 +295,9 @@
     }
    ],
    "place": 0.388,
-   "shade": 0.46
+   "shade": 0.46,
+   "shadow": "soft"
   }
- ]
+ ],
+ "resetAt": "2026-12-31T20:53:39.000Z"
 }

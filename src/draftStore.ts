@@ -3,7 +3,7 @@ import { fetchClip } from './clips';
 import { db } from './db';
 import { editItem } from './itemStore';
 import { readKept, writeKept } from './kept';
-import { neverHere, ReelDraft, type DraftClip } from './reelDraft';
+import { neverHere, ReelDraft, setRight, type DraftClip } from './reelDraft';
 
 /** Keeps reel drafts (synced, items.ts) and the clips they use (on this device only). */
 
@@ -60,8 +60,8 @@ export async function loadDrafts(force = false): Promise<void> {
     });
     writeKept(DAYS, Object.fromEntries(read.flatMap((d) => (d.day ? [[d.id, d.day]] : []))), {});
     await db.transaction('rw', db.items, async () => {
-      const have = new Set((await db.items.where('kind').equals('reel').primaryKeys()) as string[]);
-      const add = neverHere(read, have);
+      const here = new Map((await db.items.where('kind').equals('reel').toArray()).map((i) => [i.id, i]));
+      const add = [...neverHere(read, new Set(here.keys())), ...setRight(read, here)];
       if (add.length) await db.items.bulkPut(add);
     });
   } catch {
@@ -72,6 +72,8 @@ export async function loadDrafts(force = false): Promise<void> {
 /* ---------- the clips ---------- */
 
 const CACHE = 'socia-reel-clips';
+/** Which copy of a free clip was kept: Pixabay has it in several sizes. */
+const FROM = 'x-clip-file';
 export const clipKey = (clip: DraftClip) => `/reel-clip/${clip.from}/${clip.id}`;
 
 export async function keptClip(clip: DraftClip): Promise<Blob | null> {
@@ -82,10 +84,15 @@ export async function keptClip(clip: DraftClip): Promise<Blob | null> {
 /** Keeps a clip on this device. */
 export async function keepClip(clip: DraftClip, file: Blob): Promise<void> {
   try {
-    await (await caches.open(CACHE)).put(clipKey(clip), new Response(file, { headers: { 'content-type': file.type || 'video/mp4' } }));
+    await (await caches.open(CACHE)).put(clipKey(clip), new Response(file, { headers: { 'content-type': file.type || 'video/mp4', ...(clip.from === 'pixabay' && { [FROM]: clip.file }) } }));
   } catch {
     throw new Error('This phone has no room for the clip. Free some space and try again.');
   }
+}
+
+/** A much smaller copy of the clip than the draft asks for: the draft was given a sharper one since. */
+async function tooSmall(kept: Response, clip: DraftClip): Promise<boolean> {
+  return clip.from === 'pixabay' && kept.headers.get(FROM) !== clip.file && (await kept.blob()).size < clip.bytes * 0.7;
 }
 
 /** Clips in the drafts that this device does not have yet: each once, though two parts may share one. */
@@ -93,7 +100,10 @@ export async function missingClips(draft: ReelDraft): Promise<DraftClip[]> {
   const all = new Map(draft.parts.flatMap((p) => (p.clip ? [[clipKey(p.clip), p.clip] as const] : [])));
   const cache = await caches.open(CACHE);
   const out: DraftClip[] = [];
-  for (const [key, clip] of all) if (!(await cache.match(key))) out.push(clip);
+  for (const [key, clip] of all) {
+    const kept = await cache.match(key);
+    if (!kept || (await tooSmall(kept, clip))) out.push(clip);
+  }
   return out;
 }
 

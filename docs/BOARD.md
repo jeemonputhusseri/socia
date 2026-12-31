@@ -5,7 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 20:46 UTC. 38 open, 20 done, 0 discarded.
+Copied 2026-12-31 20:54 UTC. 39 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -112,7 +112,9 @@ Copied 2026-12-31 20:46 UTC. 38 open, 20 done, 0 discarded.
    - Waiting for: you to make one reel on your phone and tick it
 - **Reel drafts pick the best look by themselves** (Claude builds, simple, soon) `draft-look`
    - You asked for this on 1 January. A new draft from Claude picks its colour, darkness and shadow from its clips. A part you give another clip sets its darkness again. Any draft has a button for it, under Look.
-   - Waiting for: your yes to put it live
+   - Waiting for: you to try it on your phone and tick it
+- **Reset the Good morning, 2027 draft and make it as good as it can be** (Claude builds, simple, now) `good-morning-reset`
+   - You asked for this on 1 January. Sharper clips where they exist, and the right colour, darkness and shadow for each part.
 
 ## Done
 
