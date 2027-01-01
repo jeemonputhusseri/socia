@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { partsFor } from './postDraft';
-import { DraftPart } from './reelDraft';
+import { draftIdOf, DraftPart, termsFor } from './reelDraft';
 
 const set = (text: string) => ({ size: 90, lines: text.split(' | ').filter(Boolean) });
 const clip = { from: 'phone', id: 'a', name: '' } as const;
@@ -18,6 +18,12 @@ describe('a post’s reel in the full editor', () => {
     const cards = [card('One', 0, 3), card('Two', 3, 6)];
     expect(partsFor({ cards }, [], set).map((p) => [p.clip, p.lines.length])).toEqual([[null, 1], [null, 1]]);
     expect(partsFor({ cards: [cards[0]] }, [{ clip, start: 0, seconds: 9 }, { clip, start: 0, seconds: 9 }], set).map((p) => p.lines.length)).toEqual([1, 0]);
+  });
+  it('keeps the search words of its post, and a draft of its own has none', () => {
+    const posts = [{ id: 'other' }, { id: 'p1', pkg: { pexels: ['window light', 'tea'] } }];
+    expect(termsFor(draftIdOf('p1'), posts)).toEqual(['window light', 'tea']);
+    expect(termsFor(draftIdOf('other'), posts)).toEqual([]);
+    expect(termsFor('new-year', posts)).toEqual([]);
   });
   it('loses no words of a very long text', () => {
     const long = Array.from({ length: 11 }, (_, i) => `l${i}`).join(' | ');

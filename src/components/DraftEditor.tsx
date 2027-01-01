@@ -14,7 +14,7 @@ import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from
 import { openVideo } from '../clipReader';
 import { findLook, inLook, needOfPart, shadeOn } from '../draftLook';
 import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor, type Layout } from '../draftVideo';
-import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
+import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, termsFor, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
 import { canMakeReels, factsOf, goTo, loadReelFonts, REEL } from '../reelVideo';
 import { toast } from '../toast';
 import { madeKey, markMade } from '../made';
@@ -108,13 +108,14 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
   const [hint, setHint] = useState<{ outside: boolean; shade: number | null }>({ outside: false, shade: null });
   const [name, setName] = useState<Layout['mark']>(null); // the page name as it lies on this part
   const [playing, setPlaying] = useState(false);
-  const [finding, setFinding] = useState(false);
+  const terms = termsFor(draft.id, posts);
+  const [finding, setFinding] = useState(() => !first.parts[0].clip && terms.length > 0); // a post's reel without a clip starts there
   const [bare, setBare] = useState(false);
   const [done, setDone] = useState<number | null>(null); // how much is made; null when not making
   const [made, setMade] = useState<Made | null>(null);
   const [message, setMessage] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [group, setGroup] = useState<Group>('words');
+  const [group, setGroup] = useState<Group>(finding ? 'clip' : 'words');
   const [openLine, setOpenLine] = useState<string | null>(null); // the line whose letters and timing show
   const [big, setBig] = useState(false); // the picture
   const [choosing, setChoosing] = useState(false);
@@ -682,7 +683,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
             )}
             {finding ? (
               <FindClips
-                terms={[]}
+                terms={terms}
                 room={1}
                 onAdd={async ([one]) => {
                   if (one) await useClip({ from: 'pixabay', id: one.from.id, page: one.from.page, by: one.from.by, ai: one.from.ai, file: one.from.file, bytes: one.from.bytes }, one.file);
@@ -691,7 +692,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
             ) : (
               <Button disabled={busy} onClick={() => setFinding(true)}>
                 <Search size={16} aria-hidden="true" />
-                Find another free clip
+                {part.clip ? 'Find another free clip' : 'Find a free clip'}
               </Button>
             )}
             <label className={`relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium border border-line-strong cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${busy ? 'opacity-50 pointer-events-none' : ''}`}>

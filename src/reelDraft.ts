@@ -198,6 +198,12 @@ export const markFor = (d: Pick<ReelDraft, 'mark' | 'markEach'>, part: Pick<Draf
 /** The draft a post's own reel has in the editor (postDraft.ts). It is that post, not a second one for its day. */
 export const draftIdOf = (postId: string) => `post-${postId.replace(/[^\w-]/g, '_')}`.slice(0, 80);
 
+/** Pure: the search words that were written for the post this reel belongs to. None for a draft of its own. */
+export function termsFor(draftId: string, posts: { id: string; pkg?: unknown }[]): string[] {
+  const { pexels } = (posts.find((p) => draftIdOf(p.id) === draftId)?.pkg ?? {}) as { pexels?: string[] };
+  return pexels ?? [];
+}
+
 export const newPart = (id: string): DraftPart => ({ id, clip: null, start: 0, seconds: 3, speed: 1, lines: [{ text: 'Your words', letters: 'serif', size: 120, at: 0, move: 'rise' }], place: 0.36, shade: 0.3 });
 
 /** The words in reading order, to copy into another app. */
