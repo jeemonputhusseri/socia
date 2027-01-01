@@ -6,6 +6,7 @@ import { loadToken } from '../lib/pull';
 import { Ig, isPermissionError } from '../lib/instagram';
 import { loadComments, loadSkips, waitingFrom } from '../lib/comments';
 import { realInsta } from '../lib/postingReal';
+import { findPhotos, getPhoto } from '../lib/photos';
 
 /** Can the token read comments? Tries the newest post; reports only ok / the fix, never the comments. */
 async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Promise<string> {
@@ -31,6 +32,18 @@ async function commentAccess(db: NonNullable<ReturnType<typeof serverDb>>): Prom
   } catch (e) {
     const msg = (e as Error).message;
     return isPermissionError(msg) ? 'needs the comments permission on the token' : `error · ${msg.slice(0, 160)}`;
+  }
+}
+
+/** Do photos come from Pixabay? One search and one photo; the photo is not kept. */
+async function photoAccess(key: string): Promise<string> {
+  try {
+    const found = await findPhotos(key, 'flowers window');
+    if (!found.length) return 'the search works, but found nothing';
+    const { bytes, type } = await getPhoto(found[0].file);
+    return `ok · ${found.length} found, one came through (${type}, ${Math.round(bytes.byteLength / 1000)} KB)`;
+  } catch (e) {
+    return `error · ${(e as Error).message}`;
   }
 }
 
@@ -88,6 +101,9 @@ export default async (req?: Request): Promise<Response> => {
     }
   }
 
+  const pixabay = process.env.PIXABAY_API_KEY?.trim();
+  if (pixabay && deepComments) out.photos = await photoAccess(pixabay);
+
   const db = serverDb();
   if (!db) {
     out.supabase = 'not configured';
@@ -136,7 +152,7 @@ export default async (req?: Request): Promise<Response> => {
   if (cached) {
     Object.assign(out, cached.fields, { deepChecks: `saved ${Math.round((Date.now() - Date.parse(cached.at)) / 60_000)} min ago (they run at most every 10 min)` });
   } else if (cacheDb && (probe || deepComments)) {
-    const fields = Object.fromEntries(['claudeModel', 'geminiModel', 'comments', 'posting', 'draftErrors', 'readingPages'].filter((k) => out[k]).map((k) => [k, out[k]]));
+    const fields = Object.fromEntries(['claudeModel', 'geminiModel', 'comments', 'posting', 'draftErrors', 'readingPages', 'photos'].filter((k) => out[k]).map((k) => [k, out[k]]));
     await cacheDb.from('secrets').upsert({ name: 'state:health_deep', value: JSON.stringify({ at: new Date().toISOString(), fields }), expires_at: null, updated_at: new Date().toISOString() });
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import clips from '../functions/clips';
-import { findClips, searchWords, toClips } from './clips';
+import { findClips, toClips } from './clips';
+import { searchWords } from './pixabay';
 
 const at = (name: string) => `https://cdn.pixabay.com/video/2025/01/01/${name}`;
 const copy = (name: string, width: number, height: number, mb: number) => ({ url: at(`${name}.mp4`), width, height, size: mb * 1e6, thumbnail: at(`${name}.jpg`) });

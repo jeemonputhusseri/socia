@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { FoundClip } from '../../src/contracts';
+import { askPixabay } from './pixabay';
 
 /**
  * Free clips from Pixabay, for a reel. Its rules (pixabay.com/api/docs, read 31 Dec 2026): a search is kept
@@ -57,22 +58,5 @@ export function toClips(hits: unknown[]): FoundClip[] {
   return [...out.filter((c) => c.upright), ...out.filter((c) => !c.upright)];
 }
 
-/** Pure: the words as they are searched and kept. Pixabay takes at most 100 characters. */
-export const searchWords = (q: string) => q.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 100).trim();
-
-/** Asks Pixabay. Its errors never carry the address, which holds the key. */
-export async function findClips(key: string, words: string): Promise<FoundClip[]> {
-  // Pixabay cannot ask for upright videos only, so it gives as many as it can and the best are kept.
-  const params = new URLSearchParams({ key, q: words, video_type: 'film', safesearch: 'true', per_page: '200' });
-  const res = await fetch(`https://pixabay.com/api/videos/?${params}`, { signal: AbortSignal.timeout(9000) }).catch(() => {
-    throw new Error('Pixabay did not answer. Try again in a minute.');
-  });
-  if (res.status === 429) throw new Error('Pixabay needs a short break. Try again in a minute.');
-  if (!res.ok) {
-    const why = await res.text().catch(() => '');
-    throw new Error(/api key/i.test(why) ? 'Pixabay did not accept the key. Check PIXABAY_API_KEY in Netlify.' : `Pixabay could not search (${res.status}). Try other words.`);
-  }
-  const body = z.object({ hits: z.array(z.unknown()) }).safeParse(await res.json().catch(() => null));
-  if (!body.success) throw new Error('Pixabay gave an odd answer. Try again in a minute.');
-  return toClips(body.data.hits);
-}
+// Pixabay cannot ask for upright videos only, so it gives as many as it can and the best are kept.
+export const findClips = async (key: string, words: string): Promise<FoundClip[]> => toClips(await askPixabay('/api/videos/', key, words, { video_type: 'film', per_page: '200' }));

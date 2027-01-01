@@ -212,3 +212,23 @@ export type FoundClip = z.infer<typeof FoundClip>;
 
 export const FoundClips = z.object({ clips: z.array(FoundClip) });
 export type FoundClips = z.infer<typeof FoundClips>;
+
+/* ---------- Socia: free photos for a carousel or a single picture, found on Pixabay ---------- */
+
+export const FoundPhoto = z.object({
+  id: z.number(),
+  /** The photo's own page on Pixabay, and who made it. */
+  page: z.string(),
+  by: z.string(),
+  /** Known to be made with AI. False means "not known". */
+  ai: z.boolean(),
+  /** Its tags name a person or a brand, so Socia does not pick it by itself. */
+  people: z.boolean(),
+  /** A small copy to look at, and the one that goes in the post. */
+  picture: z.string(),
+  file: z.string(),
+});
+export type FoundPhoto = z.infer<typeof FoundPhoto>;
+
+export const FoundPhotos = z.object({ photos: z.array(FoundPhoto) });
+export type FoundPhotos = z.infer<typeof FoundPhotos>;

@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, ImagePlus, LoaderCircle } from 'lucide-react';
-import type { CarouselPackage, ImagePackage } from '../contracts';
+import { ExternalLink, ImagePlus, LoaderCircle, Search, WandSparkles } from 'lucide-react';
+import type { CarouselPackage, FoundPhoto, ImagePackage } from '../contracts';
 import type { Post } from '../db';
 import { shortLabel, todayIST } from '../dates';
 import { pickInk, veilFor, type Ink, type Need, type Shadow } from '../ink';
 import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
 import { useKept } from '../kept';
+import { fetchPhoto, keepUsedPhotos, photoTerms, pickPhotos, searchPhotos, usedPhotos } from '../photos';
 import { drawPhoto, PHOTO, PHOTO_SCALE, toJpeg, type PhotoText, type Place } from '../photoWords';
 import { canWait, captionProblem, isSet, jobClock, planKey, postTimeFor, type PostJob } from '../postJob';
 import { cancelPost, finishPost, loadPosting, sendPhoto, setPost, useJobs, type Posting } from '../posting';
 import { keepLook, loadReelFonts, LOOKS, savedLook, type Look } from '../reelVideo';
 import { toast } from '../toast';
 import { Button, Card, CardHeader, CopyButton } from '../ui';
+import { FindPhotos } from './FindPhotos';
 import { InkChoice, ShadowChoice } from './InkChoice';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { SafeRange } from './SafeRange';
@@ -27,10 +29,12 @@ interface Photo {
   url: string;
   img: HTMLImageElement;
   move: number;
+  /** Where it comes from, when Socia found it. */
+  from?: FoundPhoto;
 }
 
 /** Opens a picked photo, the right way up. */
-async function openPhoto(file: File): Promise<Photo> {
+async function openPhoto(file: File, from?: FoundPhoto): Promise<Photo> {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.src = url;
@@ -40,7 +44,7 @@ async function openPhoto(file: File): Promise<Photo> {
     URL.revokeObjectURL(url);
     throw new Error('This phone cannot open that photo.');
   }
-  return { url, img, move: 0.5 };
+  return { url, img, move: 0.5, from };
 }
 /** How much of a photo is cut to fit 4:5; a sliver is not worth a slider. */
 const cut = ({ img }: Photo) => Math.abs(img.naturalWidth / img.naturalHeight / (PHOTO.width / PHOTO.height) - 1) > 0.03;
@@ -103,6 +107,9 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
   const [message, setMessage] = useState('');
   const list = useRef<HTMLOListElement>(null);
   const [making, setMaking] = useState(false);
+  const [finding, setFinding] = useState(''); // what it is doing, while Socia finds photos
+  const [search, setSearch] = useState<number | null>(null); // the slide you pick another photo for
+  const terms = useMemo(() => photoTerms(pkg.pexels), [pkg]);
   const urls = useRef(new Set<string>());
   const many = words.length > 1;
   const missing = words.map((_, i) => i).filter((i) => !photos[i]);
@@ -149,6 +156,34 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
     if (files.length > spots.length) setMessage(`Only ${spots.length} of the ${files.length} photos fit.`);
   }
 
+  /** Puts a photo from Pixabay on a slide. One you put there yourself meanwhile stays, unless you asked for this one. */
+  async function putOn(i: number, from: FoundPhoto, asked: boolean) {
+    const photo = await openPhoto(await fetchPhoto(from), from);
+    urls.current.add(photo.url);
+    setPhotos((all) => (all[i] && !asked ? all : { ...all, [i]: photo }));
+  }
+
+  /** Finds a photo for every slide that has none. */
+  async function findAll() {
+    setMessage('');
+    setSearch(null);
+    setFinding('Looking on Pixabay…');
+    try {
+      const tried = await Promise.allSettled(terms.map((t) => searchPhotos(t)));
+      const searches = tried.flatMap((t) => (t.status === 'fulfilled' ? [t.value] : []));
+      if (!searches.length) throw (tried[0] as PromiseRejectedResult).reason;
+      const here = Object.values(photos).flatMap((p) => (p.from ? [p.from.id] : []));
+      const found = pickPhotos(missing, searches, new Set([...usedPhotos(), ...here]));
+      setFinding(`Getting ${found.size === 1 ? 'the photo' : `${found.size} photos`}…`);
+      const done = await Promise.allSettled([...found].map(([i, p]) => putOn(i, p, false)));
+      const short = missing.length - done.filter((d) => d.status === 'fulfilled').length;
+      if (short) setMessage(`${!many ? 'No photo came through.' : short === 1 ? 'One slide did not get a photo.' : `${short} slides did not get a photo.`} Tap the button again, or pick one yourself.`);
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+    setFinding('');
+  }
+
   useEffect(() => {
     if (first && !photos[0]) void add(0, [first]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once it is there
@@ -171,7 +206,7 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
   const picker = (i: number) => (
     <label className="relative inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 text-sm font-medium cursor-pointer border border-line-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
       <ImagePlus size={16} aria-hidden="true" />
-      {photos[i] ? 'Change photo' : many && missing.length > 1 ? 'Pick photos' : 'Pick a photo'}
+      {photos[i] ? 'Use my own' : many && missing.length > 1 ? 'Use my photos' : 'Use my own'}
       <input
         type="file"
         accept="image/*"
@@ -191,8 +226,14 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
     <Card>
       <CardHeader title={many ? 'Make the slides' : 'Make the photo'} right={many ? <span className="text-xs text-muted">{words.length - missing.length} of {words.length}</span> : undefined} />
       <p className="m-0 text-xs text-muted">
-        Pick your {many ? 'photos, in order, and Socia puts the words on them' : 'photo and Socia puts the words on it'}.{many ? ' Swipe sideways to see every slide.' : ''}
+        Socia finds free {many ? 'photos on Pixabay and puts the words on them' : 'photos on Pixabay and puts the words on one'}, or you use your own.{many ? ' Swipe sideways to see every slide.' : ''}
       </p>
+      {missing.length > 0 && (
+        <Button variant="primary" disabled={!!finding} onClick={() => void findAll()}>
+          <WandSparkles size={16} aria-hidden="true" />
+          {finding || (!many ? 'Find a photo for me' : missing.length === words.length ? 'Find the photos for me' : missing.length === 1 ? 'Find the last photo for me' : `Find the other ${missing.length} photos for me`)}
+        </Button>
+      )}
 
       <ol ref={list} className={`m-0 p-0 list-none flex gap-3 ${many ? 'overflow-x-auto snap-x -mx-4 px-4 pb-2' : 'justify-center'}`}>
         {words.map((w, i) => {
@@ -226,11 +267,40 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
                   <SafeRange min={0} max={1} step={0.02} value={photo.move} onChange={(move) => setPhotos((all) => ({ ...all, [i]: { ...photo, move } }))} />
                 </label>
               )}
+              <Button disabled={!!finding} aria-pressed={search === i} aria-label={many ? `Search a photo for slide ${i + 1}` : 'Search a photo'} onClick={() => setSearch(search === i ? null : i)}>
+                <Search size={16} aria-hidden="true" />
+                {photo ? 'Another photo' : 'Search a photo'}
+              </Button>
               {picker(i)}
+              {photo?.from && (
+                <p className="m-0 text-xs text-muted">
+                  By {photo.from.by || 'someone'} on{' '}
+                  <a href={photo.from.page} target="_blank" rel="noreferrer" className="quiet-link">
+                    Pixabay
+                  </a>
+                </p>
+              )}
             </li>
           );
         })}
       </ol>
+
+      {search !== null && (
+        <FindPhotos
+          key={search}
+          title={many ? `A photo for slide ${search + 1}` : 'A photo for your post'}
+          terms={terms}
+          start={terms[search % terms.length]}
+          onPick={async (p) => {
+            await putOn(search, p, true);
+            setSearch(null);
+          }}
+          onClose={() => setSearch(null)}
+        />
+      )}
+      {Object.values(photos).some((p) => p.from) && (
+        <p className="m-0 text-xs text-muted">Look at each photo before you go on. Some on Pixabay are made with AI, and Socia cannot always tell: the photo's page on Pixabay says so. If one is, choose AI when you post.</p>
+      )}
 
       {missing.length < words.length && (
         <>
@@ -300,7 +370,13 @@ export default function PhotoPoster({ pkg, handle, day, first, onMade }: Props) 
             setMessage('');
             setMaking(true);
             void asFiles()
-              .then(onMade, (e: Error) => setMessage(e.message))
+              .then(
+                (files) => {
+                  keepUsedPhotos(Object.values(photos).flatMap((p) => (p.from ? [p.from.id] : [])));
+                  onMade(files);
+                },
+                (e: Error) => setMessage(e.message),
+              )
               .finally(() => setMaking(false));
           }}
         >

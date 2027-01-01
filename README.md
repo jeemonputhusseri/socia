@@ -64,7 +64,8 @@ Claude writes a reel as a draft, the owner changes it on the phone, and the phon
 - "Copy this draft for Claude" gives the changed draft back as such a link. Save it in a file and read it with `--read`.
 - Each line has its own animation (`move`: rise, fade, grow, words, typed or none).
 - Music goes in `public/sounds/` as `.m4a`. Only sound we may share: `good-morning-2027.m4a` is our own, made from scratch for this page.
-- The letters come from Google Fonts, all under the SIL Open Font License. The clips are under the Pixabay Content License.
+- The letters come from Google Fonts, all under the SIL Open Font License. The clips, and the photos Socia finds for
+  carousels and single pictures (`src/photos.ts`), are under the Pixabay Content License.
 
 ## License
 

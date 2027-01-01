@@ -5,30 +5,32 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2027-01-01 00:58 UTC. 40 open, 20 done, 0 discarded.
+Copied 2027-01-01 02:37 UTC. 41 open, 20 done, 0 discarded.
 
 ## Going on now
 
-1. **Posts never mention mum, dad, sister or brother** (Claude builds, build, now) `no-family-words`
-   - You asked for this on 1 January. Socia stops writing about family members in posts: in quotes, captions, closing lines and carousel slides. If one slips in, it writes the post again, up to two times. Ready-made ideas about family are hidden, not deleted. Words you type yourself stay as you typed them.
+1. **Socia finds the photos for carousels and single pictures** (Claude builds, build, now) `pixabay-photos`
+   - You asked for this on 1 January. On the Pictures step, one tap finds a free Pixabay photo for each slide. You can swap any of them, or use your own.
 
 ## What comes next, in this order
 
 1. **Should the video clips be made automatically?** (the owner decides, decide, soon) `q-video-making`
    - Now you paste the prompts into Gemini or Grok yourself. A script could make the week's clips every Sunday, but it is paid for by the second of video. You said to decide this later.
-2. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
+2. **Make a new token that reads other pages (the old one has run out)** (the owner does, page, now) `discovery-token`
+   - Netlify still holds the old one, which ran out on 20 December. Checked again on 1 January at 06:29, after a new deploy. Make a new one, tap Extend Access Token, copy the new long one, paste it in Netlify over IG_DISCOVERY_TOKEN, save it and deploy again. It then lasts about 60 days.
+3. **A weekly series with a name** (Claude builds, build, later) `weekly-series`
    - One day gets a name, for example Tiny joys Wednesday, so people come back for it. This adds a new writing rule, so it fits better after the simplifying.
-3. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
+4. **Start the Good Morning Club channel** (the owner does, page, later) `good-morning-club`
    - A broadcast channel on Instagram, with the invite as the link in your bio.
-4. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
+5. **Pick 3 pages your size and 2 brands to comment on** (the owner does, page, later) `engage-pages`
    - Socia already has five big pages to comment on each day. The plan also asked for three pages with 30 to 100 thousand followers, and two brands. Add them in Settings.
-5. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
+6. **A one-page media kit for brands** (Claude builds, page, later) `media-kit`
    - Who follows the page and what it reaches, on one page, with a short message to send to brands.
-6. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
+7. **A short list of pages for Collab posts** (Claude builds, build, later) `collab-partners`
    - Pages of a similar size, with a reminder once a month. On 5 December you said it is not needed now.
-7. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
+8. **Should Socia run more than one page?** (the owner decides, decide, later) `q-more-pages`
    - We spoke of this on 5 December: your own pages first, other people's later. It touches almost every part of the app, so simplifying comes before it.
-8. **Sign in with Google** (Claude builds, build, later) `google-signin`
+9. **Sign in with Google** (Claude builds, build, later) `google-signin`
    - The email link works today, so this is only a comfort. The button exists but is hidden until Google is set up.
 
 ## Waiting
@@ -45,9 +47,6 @@ Copied 2027-01-01 00:58 UTC. 40 open, 20 done, 0 discarded.
 - **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - Live since 27 December. Open a Ready photo or carousel on Plan and scroll to Make the photo (or Make the slides). Socia puts the words on your photos and posts them now or at 7:00, only when you tap. Instagram already lets your token ask about posting, so you may not need a new one; if you do, the screen says so and shows the steps. The first real post still has to prove it, so make it with Post now while you are watching. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
    - Waiting for: you to post one real photo with it, then tick it
-- **Make a new token that reads other pages (the old one has run out)** (the owner does, page, now) `discovery-token`
-   - The one in Netlify ran out on 20 December, the day it was made: it was the short one, not the extended one. So Socia cannot read the posts of the pages you comment on. Make a new one, extend it, copy the new long one, paste it in Netlify as IG_DISCOVERY_TOKEN and deploy again. It then lasts about 60 days.
-   - Waiting for: a new deploy, then a check of the token in Netlify: at 03:16 on 1 January the live site still used the old one
 - **Connect Socia to Life Orbit** (Claude builds, build, later) `life-orbit-link`
    - Life Orbit shows a short summary from Socia, and can send it post ideas. Only once Life Orbit is ready for it.
    - Waiting for: Life Orbit to be ready
@@ -96,6 +95,9 @@ Copied 2027-01-01 00:58 UTC. 40 open, 20 done, 0 discarded.
 - **Play the whole reel before you make the video** (Claude builds, build, now) `play-whole-reel`
    - In a reel draft: all parts one after the other, with the words, the changes between clips and the music. Until now it played one part at a time.
    - Waiting for: you to try it on your phone and tick it. It is live
+- **Posts never mention mum, dad, sister or brother** (Claude builds, build, now) `no-family-words`
+   - You asked for this on 1 January. Socia stops writing about family members in posts: in quotes, captions, closing lines and carousel slides. If one slips in, it writes the post again, up to two times. Ready-made ideas about family are hidden, not deleted. Words you type yourself stay as you typed them.
+   - Waiting for: you to write Saturday's carousel again and see that no family words come. It is live
 
 ## New from Claude, not placed by the owner yet
 
