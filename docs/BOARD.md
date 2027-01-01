@@ -5,12 +5,12 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2027-01-01 13:49 UTC. 43 open, 20 done, 0 discarded.
+Copied 2027-01-01 14:26 UTC. 44 open, 20 done, 0 discarded.
 
 ## Going on now
 
-1. **Change the words and their animation when you make a reel** (Claude builds, build, now) `reel-animation`
-   - You asked for this on 1 January. The screen that makes a post's reel gets an animation choice and boxes to change the words. A new button opens the reel in the full editor, the one you used for Good morning, 2027, with its words, clips, caption and day already in.
+1. **Start a new reel draft yourself** (Claude builds, build, now) `new-reel-draft`
+   - You asked for this on 1 January. A New reel draft button on Plan opens the full editor with one empty part: your words, letters, animations, clips and day, and a box for the caption.
 
 ## What comes next, in this order
 
@@ -104,6 +104,9 @@ Copied 2027-01-01 13:49 UTC. 43 open, 20 done, 0 discarded.
 - **Socia reloads by itself instead of going blank** (Claude builds, fix, now) `blank-page`
    - After a new version goes live, an old copy that is still open could show an empty page. Socia will get the new version by itself.
    - Waiting for: your tick. It is live: close Socia once and open it again to get it
+- **Change the words and their animation when you make a reel** (Claude builds, build, now) `reel-animation`
+   - You asked for this on 1 January. The screen that makes a post's reel gets an animation choice and boxes to change the words. A new button opens the reel in the full editor, the one you used for Good morning, 2027, with its words, clips, caption and day already in.
+   - Waiting for: you to try it on your phone; it is all live
 
 ## New from Claude, not placed by the owner yet
 

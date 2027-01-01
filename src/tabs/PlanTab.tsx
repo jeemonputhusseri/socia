@@ -20,7 +20,8 @@ import { NeedsYou } from '../components/NeedsYou';
 import { NextCard } from '../components/NextCard';
 import { NumberStrip } from '../components/NumberStrip';
 import { ComingUp } from '../components/ComingUp';
-import { ReelDrafts } from '../components/ReelDrafts';
+import { newReel, ReelDrafts } from '../components/ReelDrafts';
+import { untouched } from '../ownDraft';
 import { ChooseSheet } from '../components/ChooseSheet';
 import { Sheet } from '../components/Sheet';
 import { Thumb } from '../components/Thumb';
@@ -239,7 +240,7 @@ export function PlanTab({ settings, posts, first, onCreate, onComments, onNumber
   const steps = nextSteps(now);
   const line = todayLine(now);
   const cardDay = steps[0] && steps[0].kind !== 'comments' ? steps[0].day.key : today;
-  const later = needsYou({ today, thisWeek: true, settings, posts: live, warnings }).length + drafts.filter((d) => !d.day).length;
+  const later = needsYou({ today, thisWeek: true, settings, posts: live, warnings }).length + drafts.filter((d) => !d.day && !untouched(d)).length;
   const empty = days.filter((d) => stageOf(d, known) === 'write');
 
   /** Opens the screen where a day's next step is done. */
@@ -288,6 +289,7 @@ export function PlanTab({ settings, posts, first, onCreate, onComments, onNumber
       <BatchCard week={days} settings={settings} posts={live} today={today} empty={empty} />
 
       <div className={`rounded-2xl border divide-y divide-line ${cardTones.default}`}>
+        <Fold label="New reel draft" detail="Your own words, clips and animations" onClick={() => newReel(onDraft)} />
         <Fold label="When you have time" count={later} onClick={() => go('later')} />
         <Fold label="Week by week" detail="Days already posted, and the weeks ahead" onClick={() => { setMonday(mondayOf(today)); go('weeks'); }} />
       </div>

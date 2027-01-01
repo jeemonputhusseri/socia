@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight, Plus, X } from 'lucide-react';
 import { Button, Card, CardHeader } from '../ui';
 import { allDrafts, removeDraft } from '../draftStore';
+import { startDraft } from '../ownDraft';
 import { lengthOf } from '../reelDraft';
+import { toast } from '../toast';
 import { shortLabel } from '../dates';
 
-/** The reel drafts from Claude, on Plan. Nothing shows while there are none. */
+/** Starts a reel of your own and opens it in the editor. */
+export const newReel = (onOpen: (id: string) => void) => void startDraft().then(onOpen, () => toast('The draft could not be saved on this phone.', 'warn'));
+
+/** The reel drafts, on Plan: from Claude, from a post, and your own. */
 export function ReelDrafts({ onOpen }: { onOpen: (id: string) => void }) {
   const drafts = useLiveQuery(allDrafts, []);
   const [sure, setSure] = useState<string | null>(null);
-  if (!drafts?.length) return null;
+  if (!drafts) return null;
   return (
     <Card>
       <CardHeader title="Reel drafts" />
@@ -46,6 +51,10 @@ export function ReelDrafts({ onOpen }: { onOpen: (id: string) => void }) {
           </li>
         ))}
       </ul>
+      <Button onClick={() => newReel(onOpen)}>
+        <Plus size={16} aria-hidden="true" />
+        New reel draft
+      </Button>
     </Card>
   );
 }

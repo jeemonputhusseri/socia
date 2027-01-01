@@ -10,7 +10,7 @@ import { FPS, LETTERS, lineAt, markFor, markOn, momentAt, SAFE, timeline, type D
 
 const { width: W, height: H } = REEL;
 /** The widest a line may be. A longer one gets smaller letters. */
-const WIDEST = 920;
+export const WIDEST = 920;
 
 interface Laid {
   line: DraftLine;

@@ -13,9 +13,11 @@ import { megabytes } from '../clips';
 import { allDrafts, getClips, keepClip, keptClip, missingClips, saveDraft } from '../draftStore';
 import { openVideo } from '../clipReader';
 import { findLook, inLook, needOfPart, shadeOn } from '../draftLook';
-import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor, type Layout } from '../draftVideo';
-import { draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, termsFor, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
-import { canMakeReels, factsOf, goTo, loadReelFonts, REEL } from '../reelVideo';
+import { drawPicture, drawWords, layOut, makeDraft, needBehind, outside, shadeFor, WIDEST, type Layout } from '../draftVideo';
+import { draftIdOf, draftLink, lengthOf, LETTER_KEYS, LETTERS, MARK_SIZE, markFor, MOST_PARTS, MOVE_KEYS, MOVES, newPart, onCover, PART, SAFE, SIZE, termsFor, wordsOf, type DraftClip, type DraftLine, type DraftMark, type DraftPart, type Letters, type Move, type ReelDraft } from '../reelDraft';
+import { canMakeReels, factsOf, goTo, loadReelFonts, REEL, setQuote } from '../reelVideo';
+import { breakLine, MOST_LINES, named } from '../ownDraft';
+import { familyIn } from '../family';
 import { toast } from '../toast';
 import { madeKey, markMade } from '../made';
 import { keepFiles, keptFiles } from '../madeFiles';
@@ -63,6 +65,16 @@ function Choice<T extends string | number | boolean>({ label, value, options, di
 
 const seconds = (n: number) => `${n.toFixed(1)}s`;
 
+let ruler: CanvasRenderingContext2D | null = null;
+/** How wide some text is on the reel. */
+function wide(text: string, letters: Letters, size: number): number {
+  ruler ??= document.createElement('canvas').getContext('2d')!;
+  ruler.font = LETTERS[letters].font.replace('{}', String(size));
+  return ruler.measureText(text).width;
+}
+/** A line that does not fit is written smaller. By this much it gets hard to read. */
+const tooLong = (l: DraftLine) => l.text.trim().includes(' ') && wide(l.text.trim(), l.letters, l.size) > WIDEST * 1.25;
+
 /** What you change, one group at a time, under the picture. */
 const GROUPS = { words: 'Words', clip: 'Clip', look: 'Look', finish: 'Finish' } as const;
 type Group = keyof typeof GROUPS;
@@ -109,6 +121,8 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
   const [name, setName] = useState<Layout['mark']>(null); // the page name as it lies on this part
   const [playing, setPlaying] = useState(false);
   const terms = termsFor(draft.id, posts);
+  const ofPost = posts.some((p) => draftIdOf(p.id) === draft.id); // its caption is the post's
+  const family = familyIn(`${wordsOf(draft)}\n${draft.caption}`);
   const [finding, setFinding] = useState(() => !first.parts[0].clip && terms.length > 0); // a post's reel without a clip starts there
   const [bare, setBare] = useState(false);
   const [done, setDone] = useState<number | null>(null); // how much is made; null when not making
@@ -150,7 +164,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
     if (now - lastChange.current > 700) setPast((p) => [...p.slice(-29), draft]);
     lastChange.current = now;
     setPlaying(false);
-    setDraft(next);
+    setDraft((d) => named(next(d)));
   }
   const changePart = (patch: Partial<DraftPart>) => change((d) => ({ ...d, parts: d.parts.map((p, i) => (i === index ? { ...p, ...patch } : p)) }));
   const changeLine = (n: number, patch: Partial<DraftLine>) => changePart({ lines: part.lines.map((l, i) => (i === n ? { ...l, ...patch } : l)) });
@@ -290,13 +304,13 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
       gone.current = true;
     };
   }, []);
-  // A new draft gets its look once, as soon as its clips are here.
+  // A new draft gets its look once, as soon as it has clips and they are here.
   useEffect(() => {
-    if (!draft.tune || looked.current || missing === null || missing.length || busy) return;
+    if (!draft.tune || looked.current || missing === null || missing.length || busy || !clipNames.trim()) return;
     looked.current = true;
     void tune();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
-  }, [draft.tune, missing, busy]);
+  }, [draft.tune, missing, busy, clipNames]);
 
   // Only the clip of the part you look at is open.
   useEffect(() => {
@@ -593,6 +607,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
                     maxLength={200}
                     disabled={busy}
                     aria-label={`Line ${n + 1}`}
+                    placeholder="Your words"
                     onChange={(e) => changeLine(n, { text: e.target.value })}
                     className="flex-1 min-w-0 min-h-11 rounded-lg border border-line-strong bg-ground px-3 text-base text-ink scroll-mt-96"
                   />
@@ -600,6 +615,14 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
                     <X size={16} aria-hidden="true" />
                   </Button>
                 </div>
+                {tooLong(l) && part.lines.length < MOST_LINES && (
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs text-warn">
+                    <span>This line is long, so it shows small.</span>
+                    <Button className="shrink-0 px-3 text-xs" disabled={busy} onClick={() => changePart({ lines: part.lines.flatMap((x, i) => (i === n ? breakLine(x, part.seconds, MOST_LINES - part.lines.length + 1, (text) => setQuote(text, 860, (s, px) => wide(s, x.letters, px))) : [x])) })}>
+                      Break it up
+                    </Button>
+                  </div>
+                )}
                 <button type="button" aria-expanded={openLine === `${part.id} ${n}`} onClick={() => setOpenLine((o) => (o === `${part.id} ${n}` ? null : `${part.id} ${n}`))} className="min-h-11 flex items-center gap-1 text-left text-[13px] text-muted cursor-pointer">
                   <span className="flex-1 min-w-0 truncate">
                     {LETTERS[l.letters].label} · {MOVES[l.move]}
@@ -635,7 +658,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
                 )}
               </div>
             ))}
-            <Button disabled={busy || part.lines.length >= 8} onClick={() => changePart({ lines: [...part.lines, { text: '', letters: 'serif', size: 110, at: 0, move: 'rise' }] })}>
+            <Button disabled={busy || part.lines.length >= MOST_LINES} onClick={() => changePart({ lines: [...part.lines, { text: '', letters: 'serif', size: 110, at: 0, move: 'rise' }] })}>
               <Plus size={16} aria-hidden="true" />
               Add a line
             </Button>
@@ -724,7 +747,7 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
                   aria-label={INKS[k].label}
                   aria-pressed={draft.ink === k}
                   disabled={busy}
-                  onClick={() => change((d) => ({ ...d, ink: k }))}
+                  onClick={() => change((d) => ({ ...d, ink: k, tune: undefined }))}
                   className={`min-h-10 rounded-lg border border-line-strong ${draft.ink === k ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
                   style={{ background: INKS[k].fill }}
                 />
@@ -787,6 +810,13 @@ function Editor({ first, handle, posts, settings, onDay }: Omit<Props, 'id' | 'o
                 </button>
               </div>
             )}
+            {!ofPost && (
+              <label className="flex flex-col gap-1 text-sm">
+                Caption
+                <textarea value={draft.caption} rows={5} maxLength={2200} disabled={busy} placeholder="What goes under the reel on Instagram" onChange={(e) => change((d) => ({ ...d, caption: e.target.value }))} className="w-full rounded-xl border border-line-strong bg-ground p-3 text-base leading-relaxed text-ink" />
+              </label>
+            )}
+            {family.length > 0 && <p className="m-0 text-xs text-warn">This reel mentions family: {family.join(', ')}. Your posts leave family members out.</p>}
             <Choice label="Words" value={bare} options={[[false, 'On the video'], [true, 'Add in Edits']]} disabled={busy} onPick={(v) => { setPlaying(false); setBare(v); }} />
             {!ready && (
               <Button disabled={busy || missing === null} onClick={playWhole}>
