@@ -5,12 +5,7 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2027-01-01 02:37 UTC. 41 open, 20 done, 0 discarded.
-
-## Going on now
-
-1. **Socia finds the photos for carousels and single pictures** (Claude builds, build, now) `pixabay-photos`
-   - You asked for this on 1 January. On the Pictures step, one tap finds a free Pixabay photo for each slide. You can swap any of them, or use your own.
+Copied 2027-01-01 03:15 UTC. 42 open, 20 done, 0 discarded.
 
 ## What comes next, in this order
 
@@ -98,6 +93,12 @@ Copied 2027-01-01 02:37 UTC. 41 open, 20 done, 0 discarded.
 - **Posts never mention mum, dad, sister or brother** (Claude builds, build, now) `no-family-words`
    - You asked for this on 1 January. Socia stops writing about family members in posts: in quotes, captions, closing lines and carousel slides. If one slips in, it writes the post again, up to two times. Ready-made ideas about family are hidden, not deleted. Words you type yourself stay as you typed them.
    - Waiting for: you to write Saturday's carousel again and see that no family words come. It is live
+- **Socia finds the photos for carousels and single pictures** (Claude builds, build, now) `pixabay-photos`
+   - You asked for this on 1 January. On the Pictures step, one tap finds a free Pixabay photo for each slide. You can swap any of them, or use your own.
+   - Waiting for: you to try it on Saturday's carousel. It is live
+- **Socia reloads by itself instead of going blank** (Claude builds, fix, now) `blank-page`
+   - After a new version goes live, an old copy that is still open could show an empty page. Socia will get the new version by itself.
+   - Waiting for: your yes to put it live
 
 ## New from Claude, not placed by the owner yet
 
