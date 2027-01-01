@@ -4,8 +4,9 @@ import { sampleReel } from '../netlify/lib/sample';
 import { defaultSettings } from './settings';
 import { madeKey } from './made';
 import { afterOf, buttonOf, crowded, detailOf, kindOf, nextSteps, planDays, stageOf, titleOf, todayLine, trackOf, whenOf, type Now } from './next';
+import { rivalsOn } from './reelDays';
 import { planKey, sevenOn, type PostJob } from './postJob';
-import { ReelDraft } from './reelDraft';
+import { draftIdOf, ReelDraft } from './reelDraft';
 
 const TODAY = '2027-01-01'; // a Friday, with a reel slot
 const post = (date: string, patch: Partial<Post> = {}): Post => ({
@@ -66,6 +67,11 @@ describe('a reel draft on its day', () => {
     expect(crowded(now([], {}, [draft]).days[0])).toBe(false);
     expect(crowded(now([], {}, [draft, { ...draft, id: 'two' }]).days[0])).toBe(true);
     expect(stageOf(n.days[0], { jobs: [], made: () => true })).toBe('post');
+  });
+  it('is not a second post when it is that post’s own reel', () => {
+    const own = { ...draft, id: draftIdOf(TODAY) };
+    expect(crowded(now([post(TODAY)], {}, [own]).days[0])).toBe(false);
+    expect(rivalsOn(now([post(TODAY)], {}, [own, draft]).days[0])).toHaveLength(2);
   });
   it('shows the reel in every list of that day', () => {
     const [d] = now([post(TODAY)], {}, [draft]).days;

@@ -4,7 +4,7 @@ import type { ReelDraft } from './reelDraft';
 import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates';
 import { isSet, jobClock, planKey, type PostJob } from './postJob';
 import { lineOf } from './screenText';
-import { lengthOf } from './reelDraft';
+import { draftIdOf, lengthOf } from './reelDraft';
 import { buildWeek, type DayPlan } from './week';
 
 /**
@@ -165,7 +165,9 @@ export function detailOf(d: PlanDay, stage: Stage | null): string {
 
 const comments = (n: number) => (n === 1 ? '1 comment' : `${n} comments`);
 /** A reel draft from Claude and something else wait for the same place: the owner chooses (reelDays.ts). */
-export const crowded = (d: PlanDay): boolean => !!draftOn(d) && (!!d.post?.pkg || !!d.more?.length);
+export const crowded = (d: PlanDay): boolean => !!draftOn(d) && (!!otherPost(d) || !!d.more?.length);
+/** The written post of the day, unless the draft is that post's own reel. */
+export const otherPost = (d: PlanDay) => (d.post?.pkg && ![d.draft, ...(d.more ?? [])].some((x) => x?.id === draftIdOf(d.post!.id)) ? d.post : undefined);
 
 export function buttonOf(step: Step): string {
   switch (step.kind) {

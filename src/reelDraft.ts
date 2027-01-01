@@ -151,7 +151,7 @@ const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 export const onCover = (line: Pick<DraftLine, 'at'>, first: boolean) => first && line.at <= 0;
 
 /** Seconds from one word or letter to the next, when there is room for them all. */
-const STEP: Partial<Record<Move, number>> = { words: 0.28, typed: 0.07 };
+export const STEP: Partial<Record<Move, number>> = { words: 0.28, typed: 0.07 };
 
 /**
  * How a line looks `t` seconds into its part: how much of it shows, how far below its place it still is, how
@@ -194,6 +194,9 @@ export const markOn = (part: Pick<DraftPart, 'lines'>, mark: DraftMark, handle: 
 
 /** The name's settings on one part: the reel's, or the part's own when each has its own. */
 export const markFor = (d: Pick<ReelDraft, 'mark' | 'markEach'>, part: Pick<DraftPart, 'mark'>): DraftMark => (d.markEach && part.mark) || d.mark;
+
+/** The draft a post's own reel has in the editor (postDraft.ts). It is that post, not a second one for its day. */
+export const draftIdOf = (postId: string) => `post-${postId.replace(/[^\w-]/g, '_')}`.slice(0, 80);
 
 export const newPart = (id: string): DraftPart => ({ id, clip: null, start: 0, seconds: 3, speed: 1, lines: [{ text: 'Your words', letters: 'serif', size: 120, at: 0, move: 'rise' }], place: 0.36, shade: 0.3 });
 

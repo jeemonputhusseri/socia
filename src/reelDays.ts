@@ -3,7 +3,7 @@ import type { ReelDraft } from './reelDraft';
 import type { Settings } from './settings';
 import { addDays } from './dates';
 import { saveDraft } from './draftStore';
-import { draftOn, titleOf, type PlanDay } from './next';
+import { draftOn, otherPost, titleOf, type PlanDay } from './next';
 import { samePlace, slotsOn } from './week';
 
 /**
@@ -19,7 +19,8 @@ export const nameOf = (r: Rival): string => (r.draft ? r.draft.title : titleOf({
 export function rivalsOn(day: PlanDay): Rival[] {
   const first = draftOn(day);
   if (!first) return [];
-  return [first, ...(day.more ?? [])].map((draft): Rival => ({ draft })).concat(day.post?.pkg ? [{ post: day.post }] : []);
+  const post = otherPost(day);
+  return [first, ...(day.more ?? [])].map((draft): Rival => ({ draft })).concat(post ? [{ post }] : []);
 }
 
 const FAR = 60;

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clipRate, fitCards, greetingSize, setQuote, shares, versionInk, wordless, wordsAt, wrapLines } from './reelVideo';
+import { MOVE_KEYS } from './reelDraft';
+import { ALL_IN, clipRate, comingAt, fitCards, greetingSize, piecesOf, setQuote, shares, versionInk, wordless, wordsAt, wrapLines } from './reelVideo';
 
 const letters = (s: string) => s.length;
 
 it('counts as wordless only when nothing at all is written on the video', () => {
-  const none = { cards: [], greeting: '', handle: '', look: 'classic', ink: 'plain-light', shadow: 'strong' } as const;
+  const none = { cards: [], greeting: '', handle: '', look: 'classic', ink: 'plain-light', shadow: 'strong', move: 'none' } as const;
   expect(wordless({ ...none, cards: [] })).toBe(true);
   expect(wordless({ ...none, cards: [], handle: '@page' })).toBe(false);
   expect(wordless({ ...none, cards: [{ text: 'Smile.', from: 0, to: 3 }] })).toBe(false);
@@ -35,6 +36,41 @@ describe('where the lines break', () => {
     for (const l of lines.slice(0, -1)) expect(l).not.toMatch(/ (a|to|your|not)$/);
     expect(lines.join(' ')).toBe('You do not need a map to start following your heart');
     expect(Math.max(...lines.map(letters))).toBeLessThanOrEqual(22);
+  });
+});
+
+describe('how the words come in', () => {
+  const one = [{ text: 'You are doing better than you think, one small step at a time.', from: 0, to: 5 }];
+  const two = [{ ...one[0], to: 4 }, { text: 'Keep going.', from: 4, to: 8 }];
+  const shown = (c: ReturnType<typeof comingAt>) => c.alpha * (c.each ? Math.min(...c.each) : 1);
+  it('has every word on the first picture, which is the cover, and then brings them in', () => {
+    for (const move of MOVE_KEYS) {
+      expect(comingAt(one, 5, 0, 'classic', move), move).toEqual(ALL_IN);
+      if (move === 'none') continue;
+      expect(shown(comingAt(one, 5, 1 / 30, 'classic', move)), move).toBeLessThan(0.3);
+    }
+  });
+  it('has all of them there by half of their time, also in a short reel, and they stay to the end', () => {
+    for (const move of MOVE_KEYS)
+      for (const seconds of [2, 5, 15])
+        for (const t of [seconds / 2, seconds - 0.01]) expect(shown(comingAt([{ ...one[0], to: seconds }], seconds, t, 'classic', move)), `${move} ${seconds}`).toBeGreaterThan(0.99);
+  });
+  it('takes the words away before the next ones come, and never with no animation', () => {
+    expect(shown(comingAt(two, 8, 3.99, 'classic', 'rise'))).toBeLessThan(0.05);
+    expect(shown(comingAt(two, 8, 4.01, 'classic', 'rise'))).toBeLessThan(0.1);
+    expect(shown(comingAt(two, 8, 7.99, 'classic', 'rise'))).toBe(1);
+    expect(comingAt(two, 8, 3.99, 'classic', 'none')).toEqual(ALL_IN);
+  });
+  it('brings the greeting in after the line under it, and with the line above it', () => {
+    expect(comingAt(one, 5, 0.3, 'classic', 'rise').greeting).toBe(0);
+    expect(comingAt(one, 5, 2.5, 'classic', 'rise').greeting).toBeGreaterThan(0.99);
+    expect(comingAt(one, 5, 0.3, 'soft', 'rise').greeting).toBeGreaterThan(0.5);
+    expect(comingAt(two, 8, 5, 'soft', 'rise').greeting).toBe(1);
+  });
+  it('cuts a line into words or letters, and an emoji is one letter', () => {
+    expect(piecesOf('Smile today', 'words')).toEqual(['Smile ', 'today']);
+    expect(piecesOf('Hi ☀️', 'typed')).toEqual(['H', 'i', ' ', '☀️']);
+    expect(piecesOf('Hi', 'rise')).toEqual([]);
   });
 });
 

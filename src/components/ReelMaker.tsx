@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Clapperboard, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowUp, Clapperboard, Pencil, Play, Search, X } from 'lucide-react';
 import type { FoundClip, ReelPackage } from '../contracts';
 import { Button, Card, CardHeader } from '../ui';
 import { splitCover } from '../greetings';
@@ -11,9 +11,10 @@ import { InkChoice, ShadowChoice } from './InkChoice';
 import { NameChoice, NameHandle, NameSpotControls } from './NameSpot';
 import { SafeRange } from './SafeRange';
 import { boxFor, NAME_SIZE, widthOf, type NameSpot } from '../nameSpot';
-import { SAFE } from '../reelDraft';
+import type { PickedClip } from '../postDraft';
+import { MOVE_KEYS, MOVES, SAFE, type Move } from '../reelDraft';
 import { useKept } from '../kept';
-import { canMakeReels, drawReel, drawWords, factsOf, fitCards, goTo, keepLook, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
+import { ALL_IN, canMakeReels, drawReel, drawWords, factsOf, fitCards, goTo, keepLook, layersOf, loadReelFonts, LOOK_KEYS, LOOKS, makeReel, needsOf, REEL, savedLook, shares, versionInk, wordless, wordsAt, type Look } from '../reelVideo';
 
 interface Clip {
   id: number;
@@ -70,7 +71,7 @@ function Behind({ video }: { video: HTMLVideoElement }) {
  * The finished reel, made on the phone: find free clips or pick your own (or the film day's shots), and the
  * package's words go on them with their timings. Or no words, to finish it in Instagram's Edits app. Nothing is uploaded, and the video is not kept in Socia.
  */
-export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPackage; handle: string; /** The post's page keeps the video. */ onMade: (file: File, facts: string, bare: boolean) => void; /** To posting. */ onNext: () => void }) {
+export default function ReelMaker({ pkg, handle, editor, onFull, onMade, onNext }: { pkg: ReelPackage; handle: string; /** The boxes to change the words on the video. */ editor: ReactNode; /** Opens it in the editor for reel drafts, with these clips. */ onFull: (clips: PickedClip[]) => Promise<void>; /** The post's page keeps the video. */ onMade: (file: File, facts: string, bare: boolean) => void; /** To posting. */ onNext: () => void }) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [part, setPart] = useState<number | null>(null); // how much is made; null when not making
   const [message, setMessage] = useState('');
@@ -83,6 +84,12 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
   const [name, setName] = useKept<{ at: 'under' | 'free' | 'off'; spot: NameSpot }>('name-reel', { at: 'under', spot: { x: 0.5, y: 0.6, turn: 0 } }); // where the page's name goes, also next time
   const [finding, setFinding] = useState(false);
   const [bare, setBare] = useState(false); // no words on it: they are added in Edits
+  const [move, setMove] = useKept<Move>('move-reel', 'none'); // how the words come in, also next time
+  const [opening, setOpening] = useState(false); // the full editor
+  const [writing, setWriting] = useState(false); // the boxes with the words are open
+  const show = useRef<(() => void) | null>(null); // plays the words coming in, over the first picture
+  const wanted = useRef(false); // a tap on an animation shows it, once it is drawn
+  const playing = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const small = useRef<Partial<Record<Look, HTMLCanvasElement | null>>>({}); // the three versions to choose from
   const stop = useRef<AbortController | null>(null);
@@ -95,8 +102,8 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
   const text = useMemo(() => {
     const p = splitCover(pkg) as ReelPackage; // older reels keep the greeting inside the first card
     const words = { cards: p.cards, greeting: p.greeting ?? '', handle: handle && name.at !== 'off' ? `@${handle}` : '', spot: name.at === 'free' ? name.spot : null };
-    return { ...(bare ? { cards: [], greeting: '', handle: '', spot: null } : words), look, ink: shown, shadow };
-  }, [pkg, handle, look, shown, bare, name, shadow]);
+    return { ...(bare ? { cards: [], greeting: '', handle: '', spot: null } : words), look, ink: shown, shadow, move: bare || !MOVE_KEYS.includes(move) ? 'none' : move };
+  }, [pkg, handle, look, shown, bare, name, shadow, move]);
   const seconds = shares(clips.map((c) => c.video.duration));
   const total = seconds.reduce((a, b) => a + b, 0);
   const key = JSON.stringify([text, cut]);
@@ -118,7 +125,7 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
     if (!first || busy) return;
     let old = false;
     void (async () => {
-      await loadReelFonts();
+      await Promise.all([loadReelFonts(), new Promise((r) => setTimeout(r, 120))]); // not again for every letter you type
       if (old) return;
       const layer = document.createElement('canvas');
       const words = wordsAt(fitCards(text.cards, total), text.greeting, total, 0, text.look); // the first card: the same words in each version
@@ -138,14 +145,48 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
       const ctx = full.getContext('2d', { alpha: false })!;
       for (const l of LOOK_KEYS) {
         const own = ink ?? versionInk(l, pick);
-        const end = drawWords(layer, words, text.handle, l, own, text.spot, text.shadow);
+        const end = drawWords(layer, words, text.handle, l, own, text.spot, text.shadow, 1, text.move === 'none' ? undefined : { move: text.move, coming: ALL_IN });
         drawReel(ctx, first.video, layer, { amount: wordless(text) || text.shadow === 'none' ? 0 : veilFor(needs[0], own), end, ink: own });
         if (l === text.look) setHard(veilFor(together(needs), own) > 0.04);
         for (const to of [small.current[l], l === text.look ? canvas.current : null]) to?.getContext('2d', { alpha: false })?.drawImage(full, 0, 0, to.width, to.height);
+        if (l !== text.look || text.move === 'none') continue;
+        // The same first picture without its words, for them to come in over.
+        const under = Object.assign(document.createElement('canvas'), { width: REEL.width, height: REEL.height });
+        layer.width = 1; // empties it
+        drawReel(under.getContext('2d', { alpha: false })!, first.video, layer, { amount: text.shadow === 'none' ? 0 : veilFor(needs[0], own), end, ink: own });
+        const cards = fitCards(text.cards, total);
+        const at = layersOf({ ...text, ink: own }, cards, total);
+        const until = Math.min(total, cards[0]?.to ?? 1);
+        const whole = Object.assign(document.createElement('canvas'), { width: REEL.width, height: REEL.height });
+        whole.getContext('2d', { alpha: false })!.drawImage(full, 0, 0);
+        show.current = () => {
+          cancelAnimationFrame(playing.current);
+          const began = performance.now();
+          const tick = (now: number) => {
+            const time = (now - began) / 1000;
+            if (old) return;
+            const done = time >= until * 0.75;
+            const words = done ? null : at(Math.max(0.001, time), 0.6);
+            // Also on the small picture of this version: the large one may be out of sight.
+            for (const to of [canvas.current, small.current[l]]) {
+              const on = to?.getContext('2d', { alpha: false });
+              if (!to || !on) continue;
+              on.drawImage(done ? whole : under, 0, 0, to.width, to.height);
+              if (words) on.drawImage(words, 0, 0, to.width, to.height);
+            }
+            if (done) return;
+            playing.current = requestAnimationFrame(tick);
+          };
+          playing.current = requestAnimationFrame(tick);
+        };
       }
+      if (wanted.current) show.current?.();
+      wanted.current = false;
     })();
     return () => {
       old = true;
+      show.current = null;
+      cancelAnimationFrame(playing.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key holds the words, the clips and their starts
   }, [key, busy]);
@@ -252,6 +293,11 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
           {bare && <p className="m-0 text-xs text-muted">Socia joins and trims the clips and leaves the words off. You add them in Instagram's Edits app, where you can change everything.</p>}
           {!bare && (
             <>
+              {writing && !busy && editor}
+              <Button disabled={busy} aria-expanded={writing && !busy} onClick={() => setWriting(!writing)}>
+                <Pencil size={16} aria-hidden="true" />
+                {writing && !busy ? 'Done' : 'Change the words'}
+              </Button>
               <div className="text-[13px] font-semibold">Pick a version</div>
               <div role="group" aria-label="Version" className="-mt-1 grid grid-cols-3 gap-2">
                 {LOOK_KEYS.map((l) => (
@@ -279,6 +325,34 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
                   </button>
                 ))}
               </div>
+              <div className="flex items-center justify-between gap-2 min-h-8">
+                <span className="text-[13px] font-semibold">Animation of the words</span>
+                {text.move !== 'none' && (
+                  <button type="button" disabled={busy} onClick={() => show.current?.()} className="min-h-8 inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-medium quiet-link">
+                    <Play size={12} aria-hidden="true" />
+                    Show it again
+                  </button>
+                )}
+              </div>
+              <div role="group" aria-label="Animation of the words" className="-mt-1 grid grid-cols-3 gap-1 rounded-xl border border-line bg-ground p-1">
+                {MOVE_KEYS.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={text.move === m}
+                    disabled={busy}
+                    onClick={() => {
+                      if (m === text.move) return show.current?.();
+                      wanted.current = m !== 'none';
+                      setMove(m);
+                    }}
+                    className={`min-h-9 rounded-lg border-0 bg-transparent px-1 text-[13px] ${text.move === m ? 'bg-raised text-ink font-semibold' : 'text-muted'}`}
+                  >
+                    {m === 'none' ? 'None' : MOVES[m]}
+                  </button>
+                ))}
+              </div>
+              {text.move !== 'none' && <p className="m-0 text-xs text-muted">The very first picture still shows all the words, because Instagram uses it as the cover.</p>}
               <InkChoice picked={[picked]} own={ink} disabled={busy} what={clips.length > 1 ? 'clips' : 'clip'} onPick={setInk} />
               <ShadowChoice value={shadow} hard={hard} disabled={busy} onPick={setShadow} />
               {handle && (
@@ -358,6 +432,23 @@ export default function ReelMaker({ pkg, handle, onMade, onNext }: { pkg: ReelPa
         <Button variant="primary" disabled={busy || (!ink && seen?.of !== cut)} onClick={() => void make()}>
           {busy ? `Making it… ${Math.round(part * 100)}%` : made ? 'Something changed: make it again' : `Make the reel · ${total.toFixed(1)}s`}
         </Button>
+      )}
+      {!busy && (
+        <div className="flex flex-col gap-1">
+          <Button
+            disabled={opening}
+            onClick={() => {
+              setMessage('');
+              setOpening(true);
+              void onFull(clips.map((c) => ({ url: c.url, start: c.start, seconds: c.video.duration, from: c.from })))
+                .catch((e: Error) => setMessage(e.message))
+                .finally(() => setOpening(false));
+            }}
+          >
+            {opening ? 'Opening…' : 'Open it in the full editor'}
+          </Button>
+          <p className="m-0 text-xs text-muted">The one your reel drafts use: letters, size, animation and time for each line.</p>
+        </div>
       )}
       {busy && <p className="m-0 text-xs text-muted">Stay on this screen until it is done.</p>}
       <p role="status" className={`m-0 text-sm ${message === 'Opening…' ? 'text-muted' : 'went-wrong'} ${message ? '' : 'hidden'}`}>

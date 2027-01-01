@@ -1,7 +1,8 @@
 import type { Card } from './cards';
-import { INKS, needOf, putWords, together, veilFor, type Ink, type Need, type Shadow } from './ink';
+import { INKS, needOf, putWords, shadowsOf, together, veilFor, type Ink, type Need, type Shadow } from './ink';
 import { atSpot, boxFor, NAME_SIZE, nameFont, widthOf, type NameSpot } from './nameSpot';
 import { mp4, type Mp4Picture, type Mp4Sound, type Mp4Track } from './mp4';
+import { lineAt, STEP, type Move } from './reelDraft';
 
 /**
  * Lays text over a clip and gives back a finished reel (BACKLOG.md, 1). It steps through the clip one
@@ -33,6 +34,8 @@ export interface ReelText {
   ink: Ink;
   /** 'none' also leaves the picture behind the words as it is. */
   shadow: Shadow;
+  /** How each set of words comes in. */
+  move: Move;
 }
 
 /** Pure: a video with nothing on it, to finish in another app. It gets no veil either. */
@@ -64,6 +67,48 @@ export function wordsAt(cards: Card[], greeting: string, seconds: number, time: 
   const greet = look === 'soft' || at === 0 || !cards.length || time >= seconds - 1;
   return { line: cards[at]?.text ?? '', greeting: greet ? greeting.trim() : '' };
 }
+
+/** How far the words have come in. */
+export interface Coming {
+  /** The line: as in lineAt (reelDraft.ts). */
+  alpha: number;
+  below: number;
+  scale: number;
+  each: number[] | null;
+  greeting: number;
+}
+/** All of them in their place. */
+export const ALL_IN: Coming = { alpha: 1, below: 0, scale: 1, each: null, greeting: 1 };
+const isIn = (c: Coming) => c.alpha === 1 && c.scale === 1 && !c.below && !c.each && c.greeting === 1;
+
+/** The words are all there by this part of their time, so there is time left to read them. */
+const IN_BY = 0.45;
+
+/**
+ * Pure: how far the words are in at a moment. Each card's words come in as it starts and leave before the next
+ * one; the last ones stay. The greeting follows the line. The first picture of the reel has them all: it is the cover.
+ */
+export function comingAt(cards: Card[], seconds: number, time: number, look: Look, move: Move): Coming {
+  if (move === 'none' || time <= 0) return ALL_IN;
+  const i = cards.findLastIndex((c) => time >= c.from && time < c.to); // as in wordsAt
+  const open = { seconds: 1000, first: false, last: true };
+  const fade = (from: number, pace = 1) => lineAt({ at: 0, move: 'fade' }, (time - from) * pace, open).alpha;
+  if (i < 0) return { ...ALL_IN, greeting: fade(cards.length ? seconds - 1 : 0) };
+  const { from, to, text } = cards[i];
+  const pieces = piecesOf(text, move).length;
+  const need = 0.5 + (STEP[move] ?? 0) * Math.max(0, pieces - 1);
+  const pace = Math.max(1, need / ((to - from) * IN_BY));
+  const line = lineAt({ at: 0, move }, (time - from) * pace, open, pieces);
+  const leave = lineAt({ at: 0, move: 'none' }, time - from, { seconds: to - from, first: true, last: i === cards.length - 1 }).alpha;
+  // Soft has the greeting above the line, where it stays for the whole reel. Elsewhere it signs off under the line.
+  const greeting = look === 'soft' ? (i ? 1 : fade(from)) : leave * (i ? fade(Math.max(from, seconds - 1)) : fade(from + need / pace, pace));
+  return { ...line, alpha: line.alpha * leave, greeting };
+}
+
+/** One letter as a reader sees it: an emoji is often several characters. */
+const lettersOf = (text: string) => (typeof Intl.Segmenter === 'function' ? Array.from(new Intl.Segmenter().segment(text), (s) => s.segment) : Array.from(text));
+/** Pure: the words or letters a line comes in by; none for one that comes in whole. */
+export const piecesOf = (text: string, move: Move): string[] => (move === 'words' ? (text.match(/\S+\s*/g) ?? []) : move === 'typed' ? lettersOf(text) : []);
 
 /** Pure: how long each clip runs when they are joined: all of it, or a fair share of the longest reel. */
 export function shares(lengths: number[], longest = REEL.longest): number[] {
@@ -215,16 +260,17 @@ export function loadReelFonts(): Promise<void> {
 /**
  * Centred words in the upper half, clear of what Instagram puts on top (its first 14%, last 35% and right
  * side) and inside the profile grid's 3:4 crop. The page's name signs off right under them, unless it was given
- * a place of its own. Gives back where the words end.
+ * a place of its own. Gives back where the words end. With `moving`, the words are as far in as it says.
  */
-export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, spot?: NameSpot | null, shadow: Shadow = 'strong', scale = 1): number {
+export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: string, look: Look, ink: Ink, spot?: NameSpot | null, shadow: Shadow = 'strong', scale = 1, moving?: Moving): number {
   const { width: W, height: H } = REEL;
   canvas.width = W * scale; // also clears it
   canvas.height = H * scale;
   const c = canvas.getContext('2d')!;
   c.scale(scale, scale);
   c.textAlign = 'center';
-  const put = (text: string, y: number) => putWords(c, text, W / 2, y, ink, shadow);
+  const rows: Row[] = [];
+  const put = (text: string, y: number, greeting = false) => (moving ? void rows.push({ text, y, greeting, font: c.font, spacing: c.letterSpacing }) : putWords(c, text, W / 2, y, ink, shadow));
   const { font } = LOOKS[look];
   const { size, lines } = setQuote(words.line, 860, (s, px) => {
     c.font = font.replace('{}', String(px));
@@ -236,7 +282,7 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
   let y = 330;
   if (words.greeting && look === 'soft') {
     c.font = script;
-    put(words.greeting, (y += greeting * 0.75));
+    put(words.greeting, (y += greeting * 0.75), true);
     y += 64;
   }
   c.font = font.replace('{}', String(size));
@@ -244,19 +290,70 @@ export function drawWords(canvas: HTMLCanvasElement, words: Words, handle: strin
   lines.forEach((l, i) => put(l, (y += i ? size * LEADING[look] : 0)));
   if (words.greeting && look === 'classic') {
     c.font = script;
-    put(words.greeting, (y += greeting * 1.45));
+    put(words.greeting, (y += greeting * 1.45), true);
   }
   if (words.greeting && look === 'modern') {
     c.font = font.replace('{}', '40');
     c.letterSpacing = '6px';
-    put(words.greeting.toUpperCase(), (y += 100));
+    put(words.greeting.toUpperCase(), (y += 100), true);
     c.letterSpacing = '0px';
+  }
+  if (moving) {
+    // All the shadows first, or a later word's shadow would lie on an earlier word.
+    shadowsOf(c, ink, shadow, () => writeRows(c, rows, moving, ink));
+    writeRows(c, rows, moving, ink);
   }
   c.font = nameFont(NAME_SIZE);
   c.globalAlpha = 0.6; // the owner's choice (28 Dec 2026); at half strength so small a name is lost on pale or busy clips
   if (handle && spot) atSpot(c, boxFor(spot, widthOf(handle, NAME_SIZE), NAME_SIZE, REEL), spot.turn, NAME_SIZE, (at) => putWords(c, handle, 0, at, ink, shadow));
-  else if (handle) put(handle, (y += 88));
+  else if (handle) putWords(c, handle, W / 2, (y += 88), ink, shadow);
   return Math.round(y + 40);
+}
+
+/** Words that come in: how, and how far they are. */
+export interface Moving {
+  move: Move;
+  coming: Coming;
+}
+interface Row {
+  text: string;
+  y: number;
+  greeting: boolean;
+  font: string;
+  spacing: string;
+}
+function writeRows(c: CanvasRenderingContext2D, rows: Row[], { move, coming }: Moving, ink: Ink) {
+  const lines = rows.filter((r) => !r.greeting);
+  const middle = lines.reduce((n, r) => n + r.y, 0) / Math.max(1, lines.length); // the lines grow as one block
+  const x = REEL.width / 2;
+  let n = 0;
+  for (const { text, y, greeting, font, spacing } of rows) {
+    c.save();
+    c.fillStyle = INKS[ink].fill;
+    c.font = font;
+    c.letterSpacing = spacing;
+    c.globalAlpha = greeting ? coming.greeting : coming.alpha;
+    if (greeting) c.fillText(text, x, y, 880);
+    else if (coming.each) {
+      const pieces = piecesOf(text, move);
+      const each = coming.each.slice(n, (n += pieces.length));
+      const left = x - c.measureText(text).width / 2;
+      const whole = each.findIndex((e) => e < 1);
+      const full = whole < 0 ? pieces.length : whole;
+      c.textAlign = 'left';
+      // What is there already is written in one go.
+      if (full) c.fillText(pieces.slice(0, full).join(''), left, y);
+      for (let i = full; i < pieces.length && each[i] > 0; i++) {
+        c.globalAlpha = coming.alpha * each[i];
+        c.fillText(pieces[i], left + c.measureText(pieces.slice(0, i).join('')).width, y);
+      }
+    } else {
+      c.translate(x, middle + coming.below);
+      c.scale(coming.scale, coming.scale);
+      c.fillText(text, 0, y - middle, 880);
+    }
+    c.restore();
+  }
 }
 
 /** The veil behind the words of one clip: `amount` down to `end`, then fading out. */
@@ -390,6 +487,24 @@ export interface MadeReel {
 /** The made video in a few words: its length, size and weight. */
 export const factsOf = ({ blob, fps, pictures, width, height }: MadeReel) => `${(pictures / fps).toFixed(1)} seconds · ${width > REEL.width ? '2K, ' : ''}${width} x ${height} · ${(blob.size / 1e6).toFixed(1)} MB`;
 
+/** Gives the words at a moment, as a picture to lay over the clip. Words that stand still are drawn once. */
+export function layersOf(text: ReelText, cards: Card[], seconds: number): (time: number, scale: number) => HTMLCanvasElement {
+  const drawn = new Map<string, HTMLCanvasElement>();
+  const aside = document.createElement('canvas'); // for words on the move
+  return (time, scale) => {
+    const words = wordsAt(cards, text.greeting, seconds, time, text.look);
+    const coming = comingAt(cards, seconds, time, text.look, text.move);
+    const still = isIn(coming);
+    const key = JSON.stringify([words, scale]);
+    const had = still && drawn.get(key);
+    if (had) return had;
+    const made = still ? document.createElement('canvas') : aside;
+    drawWords(made, words, text.handle, text.look, text.ink, text.spot, text.shadow, scale, text.move === 'none' ? undefined : { move: text.move, coming });
+    if (still) drawn.set(key, made);
+    return made;
+  };
+}
+
 /** Joins the shots, lays the words over them, and packs the video. `signal` stops it when the screen is left. */
 export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvasElement, onStep: (part: number) => void, signal: AbortSignal): Promise<MadeReel> {
   if (!shots.length) throw new Error('Pick a clip first.');
@@ -399,19 +514,8 @@ export async function makeReel(shots: Shot[], text: ReelText, canvas: HTMLCanvas
   const count = counts.reduce((a, b) => a + b, 0);
   const seconds = count / fps;
   const cards = fitCards(text.cards, seconds);
-  const drawn = new Map<string, HTMLCanvasElement>(); // each set of words is drawn once
+  const layer = layersOf(text, cards, seconds);
   let end = 0;
-  const layer = (time: number, scale: number) => {
-    const words = wordsAt(cards, text.greeting, seconds, time, text.look);
-    const key = JSON.stringify([words, scale]);
-    let made = drawn.get(key);
-    if (!made) {
-      made = document.createElement('canvas');
-      drawWords(made, words, text.handle, text.look, text.ink, text.spot, text.shadow, scale);
-      drawn.set(key, made);
-    }
-    return made;
-  };
   // Drawn once aside, to know how far down the words go.
   for (const c of cards) end = Math.max(end, drawWords(document.createElement('canvas'), wordsAt(cards, text.greeting, seconds, c.from, text.look), text.handle, text.look, text.ink, text.spot));
   const seen: Need[] = [];

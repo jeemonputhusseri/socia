@@ -25,6 +25,7 @@ import { CoverWords } from './CoverWords';
 import { CheckLine } from './NextCard';
 import { BeforePosting, PackageView } from './PackageView';
 import { PostPreview } from './PostPreview';
+import { draftOfPost } from '../postDraft';
 import { ReadyReel } from './ReadyReel';
 import { Track } from './Track';
 
@@ -52,6 +53,8 @@ interface Props {
   post: Post;
   posts: Post[];
   settings: Settings;
+  /** Opens a reel in the editor for drafts. */
+  onDraft: (id: string) => void;
   /** Opens Create on this day, to change what the post is about. */
   onChangeIdea: () => void;
 }
@@ -60,7 +63,7 @@ interface Props {
  * One post, in three short steps: read the words, make the video or pictures, post it. Every change is saved as
  * you make it, and what you make stays on this phone.
  */
-export function PostPage({ post, posts, settings, onChangeIdea }: Props) {
+export function PostPage({ post, posts, settings, onDraft, onChangeIdea }: Props) {
   const today = todayIST();
   const handle = (settings.pageName ?? '').replace(/^@/, '');
   const [words, setWords] = useState<Words>(() => ({ pkg: splitCover(post.pkg!), caption: post.caption ?? '' }));
@@ -329,7 +332,7 @@ export function PostPage({ post, posts, settings, onChangeIdea }: Props) {
         )}
         <Suspense fallback={null}>
           {pkg.kind === 'reel' ? (
-            <ReelMaker pkg={pkg} handle={handle} onMade={(file, facts, bare) => keep([file], facts, bare)} onNext={() => go(2)} />
+            <ReelMaker pkg={pkg} handle={handle} editor={<VideoWords words={{ pkg, caption }} onChange={change} />} onFull={async (clips) => { save(); onDraft(await draftOfPost(post, pkg, caption, clips)); }} onMade={(file, facts, bare) => keep([file], facts, bare)} onNext={() => go(2)} />
           ) : (
             <PhotoPoster
               pkg={pkg}
@@ -403,6 +406,35 @@ function CaptionText({ text }: { text: string }) {
 }
 
 const box = 'w-full rounded-xl border border-line bg-ground p-3 text-[15px] leading-relaxed';
+
+function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm text-muted">
+      {label}
+      <textarea value={value} rows={value.length > 60 ? 3 : 2} onChange={(e) => onChange(e.target.value)} className={`${box} text-ink`} />
+    </label>
+  );
+}
+
+/** The boxes for the words on a video, also on the screen where it is made. */
+function VideoWords({ words: { pkg: all, caption }, onChange }: { words: Words; onChange: (w: Words) => void }) {
+  const pkg = all as Extract<Pkg, { kind: 'reel' }>;
+  const [at] = useState(() => tiedAt(pkg, caption));
+  const edit = (fn: (p: typeof pkg) => void) => {
+    const next = structuredClone(pkg);
+    fn(next);
+    onChange({ pkg: next, caption });
+  };
+  return (
+    <>
+      {pkg.cards.map((c, i) => (
+        <Field key={i} label={pkg.cards.length > 1 ? `On the video, ${c.from} to ${c.to} seconds` : 'On the video'} value={i ? c.text : coverLine(pkg)} onChange={(v) => (i ? edit((p) => (p.cards[i].text = v)) : onChange(typeCover(pkg, caption, at, v)))} />
+      ))}
+      <Field label="Greeting under it" value={pkg.greeting ?? ''} onChange={(v) => edit((p) => (p.greeting = v))} />
+      <p className="m-0 text-xs text-muted">Saved as you type. Where the caption has the same line, it changes too.</p>
+    </>
+  );
+}
 
 /** The words on the video or pictures, and the caption. A line that stands in both changes in both. */
 function WordsEditor({ words, onChange, onDone }: { words: Words; onChange: (w: Words) => void; onDone: () => void }) {

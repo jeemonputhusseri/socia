@@ -2,7 +2,7 @@ import { INKS, lum, needOf, shadowsOf, type Ink, type Need, type Shadow } from '
 import type { Mp4Sound } from './mp4';
 import { readClip, type ClipReader } from './clipReader';
 import { keptClip } from './draftStore';
-import { drawVeil, fillWith, loadReelFonts, pack, REEL, type MadeReel } from './reelVideo';
+import { drawVeil, fillWith, loadReelFonts, pack, piecesOf, REEL, type MadeReel } from './reelVideo';
 import { atSpot, boxFor, nameFont, type NameBox } from './nameSpot';
 import { FPS, LETTERS, lineAt, markFor, markOn, momentAt, SAFE, timeline, type DraftLine, type DraftMark, type DraftPart, type ReelDraft } from './reelDraft';
 
@@ -29,17 +29,13 @@ export interface Layout {
   bottom: number;
 }
 
-/** One letter as a reader sees it: an emoji is often several characters. */
-const lettersOf = (text: string) => (typeof Intl.Segmenter === 'function' ? Array.from(new Intl.Segmenter().segment(text), (s) => s.segment) : Array.from(text));
-
 /** Cuts a line where it comes in. The font must be set. Each piece stands exactly where it does in the whole line. */
 function cut(ctx: CanvasRenderingContext2D, line: DraftLine): Laid['pieces'] {
-  if (line.move !== 'words' && line.move !== 'typed') return [];
   const text = line.text.trim();
   const wide = (s: string) => ctx.measureText(s).width;
   const left = (W - wide(text)) / 2;
   let before = '';
-  return (line.move === 'words' ? (text.match(/\S+\s*/g) ?? []) : lettersOf(text)).map((piece) => {
+  return piecesOf(text, line.move).map((piece) => {
     before += piece;
     return { text: piece, x: left + wide(before) - wide(piece) };
   });

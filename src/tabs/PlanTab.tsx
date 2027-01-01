@@ -144,7 +144,7 @@ export function PlanTab({ settings, posts, first, onCreate, onComments, onNumber
   }, [heading]);
 
   if (open?.pkg && open.format !== 'story' && open.status !== 'posted')
-    return <PostPage key={open.id} post={open} posts={live} settings={settings} onChangeIdea={() => onCreate(open.date, open.format === 'reel' ? undefined : 'photo')} />;
+    return <PostPage key={open.id} post={open} posts={live} settings={settings} onDraft={onDraft} onChangeIdea={() => onCreate(open.date, open.format === 'reel' ? undefined : 'photo')} />;
   if (open) {
     return (
       <div className="flex flex-col gap-3">
