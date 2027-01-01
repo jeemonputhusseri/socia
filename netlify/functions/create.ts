@@ -8,6 +8,7 @@ import { FORMULAS } from '../../src/hooks';
 import { HOUSE_LOOK } from '../../src/scenes';
 import { SOFT_WORDS } from '../../src/fresh';
 import { CLICHES, clichesIn } from '../../src/cliches';
+import { familyIn, NO_FAMILY } from '../../src/family';
 import { fail } from '../lib/problems';
 import { SIMPLE_ENGLISH } from '../../src/simple';
 import { lockQuote, withoutQuote } from '../../src/quoteMode';
@@ -70,8 +71,9 @@ export async function writePackage(
   const left = () => o.budgetMs - (Date.now() - t0);
   let shapeFails = 0;
   let first = true;
-  // A good package that used clichés: kept while the AI rewrites those lines once.
+  // A good package that used clichés or family words: kept while the AI rewrites those lines once.
   let kept: CreateResponse | null = null;
+  let rewrites = 0;
   while ((first || left() > 8000) && shapeFails < 2) {
     first = false;
     let text: string;
@@ -93,11 +95,16 @@ export async function writePackage(
     if (checked.success) {
       // My quote: the creator's line goes back in word for word, and only the rest is checked for clichés.
       const pkg = brief.quote ? lockQuote(checked.data satisfies CreateResponse, brief.quote, brief.quoteBy, brief.captionOpen === 'lead') : (checked.data satisfies CreateResponse);
-      const found = clichesIn(withoutQuote(writtenText(pkg), brief.quote));
-      // One rewrite of clichéd lines, when there is time for it (the background job has minutes).
-      if (!found.length || kept || left() < 45000) return pkg;
+      const written = withoutQuote(writtenText(pkg), brief.quote);
+      const worn = clichesIn(written);
+      // The creator's own quote may hold a family word; nothing else may.
+      const family = familyIn(written);
+      const found = [...worn, ...family];
+      // One rewrite of those lines, a second one for a family word, when there is time (the background job has minutes).
+      if (!found.length || rewrites >= (family.length ? 2 : 1) || left() < 45000) return pkg;
+      rewrites++;
       kept = pkg;
-      user += `\n\nYour answer was valid, but it used these clichés: ${found.map((c) => `"${c}"`).join(', ')}. Rewrite every line that uses one (hooks, cards, slides, caption) with fresh, concrete words, and keep everything else as it was. Return the full corrected JSON only.`;
+      user += `\n\nYour answer was valid, but it used ${[worn.length && `these clichés: ${worn.map((c) => `"${c}"`).join(', ')}`, family.length && `these family words: ${family.map((c) => `"${c}"`).join(', ')}`].filter(Boolean).join(' and ')}. Rewrite every line that uses one (hooks, cards, slides, caption) with fresh, concrete words, and keep everything else as it was. Return the full corrected JSON only.`;
       continue;
     }
     shapeFails++;
@@ -129,7 +136,8 @@ export const CRAFT = [
   '- Positive and hopeful: it leaves the reader lighter than it found them. It can name something hard, but it ends on hope.',
   '- One concrete thing the reader can see in their own life beats any abstract word (happiness, positivity, blessings, peace of mind). Take it from the quote itself first; the EVERYDAY DETAIL given below is only an option, used when it fits the quote. Avoid tea, coffee or morning light unless the theme or the quote asks for it.',
   '- A small turn: the second half of the line reframes or surprises the first. "You don\'t need a perfect morning. You need a kind one." Not two halves that say the same thing.',
-  '- Real adult life, tired and tender: work, kids, parents, sleep, the commute, money worries, being the strong one. Not motivational-poster talk.',
+  '- Real adult life, tired and tender: work, sleep, the commute, money worries, being the strong one. Not motivational-poster talk.',
+  NO_FAMILY,
   '- Read it aloud: it should land on its last word. Cut every word that does not earn its place. Simple words anyone can read in one go.',
   '- Say it the way nobody has said it yet. If the line could sit on a thousand other quote pages, it is not good enough.',
   `- Never these clichés: ${CLICHES.join(', ')}.`,
@@ -162,7 +170,7 @@ export function captionOpening(b: CreateRequest): string[] {
   if (b.captionOpen !== 'lead') return ["The caption's first line must equal hooks[0].line."];
   return [
     'CAPTION OPENING (a test): the caption does NOT start with the quote. Viewers already read the quote on the video, so the first line is a short LEAD LINE that gives them something new and makes them want to tap "more".',
-    '- The lead line: 15 to 50 characters, starts with a word, at most one emoji at its end. It says who this post is for or the moment it fits, in the page voice, e.g. "For everyone who had a long week ☕" or "This one is for the tired moms 🌸". Make it fit this quote and day; do not copy the examples.',
+    '- The lead line: 15 to 50 characters, starts with a word, at most one emoji at its end. It says who this post is for or the moment it fits, in the page voice, e.g. "For everyone who had a long week ☕" or "This one is for the early risers 🌸". Make it fit this quote and day; do not copy the examples.',
     '- It is not the day greeting (that keeps its own line), not a question, not bait, and never asks people to send, share, save, tag or comment.',
     '- Then a blank line, then the quote: exactly hooks[0].line, word for word. Then the rest of the caption as the template says.',
     '- The cover card and hooks[0] stay the quote. Only the caption gets the lead line.',
@@ -336,15 +344,15 @@ function imagePrompt(b: CreateRequest): string {
     .join('\n');
 }
 
-function carouselPrompt(b: CreateRequest): string {
+export function carouselPrompt(b: CreateRequest): string {
   return [
     `Write one carousel post for ${b.weekday} ${b.date} at ${b.time} IST: 5 to 7 slides that a tired reader swipes through slowly.`,
     'Slide 1 is the cover: hooks[0].line, short enough to read in one glance, and it must make the swipe feel worth it.',
     "This page's quote-slide carousels did only 0.28x the usual, so this is a monthly test of a different, sendable style:",
-    'a list the reader forwards, such as "7 good morning wishes for the people you love": each slide is one short wish meant for someone specific (Mum, a friend, someone having a hard week), not a quote slide.',
+    'a list the reader forwards, such as "7 good morning wishes for the people you love": each slide is one short wish meant for someone specific (a friend, someone far away, someone having a hard week), not a quote slide.',
     'One wish per slide, 15 words or fewer, in the page voice; the slides build to a gentle close.',
     'The last slide carries the closing line in its own words, as a "For …" dedication, never "send this" or "share this" (the caption ends with the same line).',
-    'Keep the photos one calm family (same light and palette) so the carousel feels like one piece.',
+    'Keep the photos one calm set (same light and palette) so the carousel feels like one piece.',
     ...captionRules(b),
     '',
     ...visualRules(b),

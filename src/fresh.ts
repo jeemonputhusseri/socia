@@ -14,7 +14,7 @@ export const ANGLES = [
   'friendship: the people who stay, and telling them so',
   'your own pace is fine; stop comparing your life to others',
   'courage: starting small still counts as starting',
-  'family and home: the people who were there first',
+  'home: the place where you can just be yourself',
   'forgiving yourself for yesterday',
   'patience: good things take time to grow',
   'kindness you give away comes back to you',

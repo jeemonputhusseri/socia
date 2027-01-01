@@ -2,6 +2,7 @@ import { endLines, isAskLine, OLD_FOLLOW_LINES } from './settings';
 import type { Settings } from './settings';
 import type { CreateResponse } from './contracts';
 import { checkCards } from './cards';
+import { familyIn } from './family';
 import { scoreHook } from './hooks';
 import { ownQuote } from './quoteMode';
 import { longSentences } from './simple';
@@ -159,6 +160,8 @@ export function checkPost(text: string, ctx: CheckContext, settings: Settings, p
   const tired = tiredWords(`${unlocked(bodyText(text, settings), locked)}\n${screen}`, settings.stockPhrases);
   words.add('warn', tired.words.length, `Tired or hard: ${tired.words.map((w) => `"${w}"`).join(', ')}. Say it in a plain, fresh way.`);
   for (const p of tired.patterns) words.add('warn', true, `${p.name}: ${p.fix}.`);
+  const family = familyIn(`${unlocked(text, locked)}\n${screen}`);
+  words.add('warn', family.length, `Mentions family: ${family.map((w) => `"${w}"`).join(', ')}. You asked for posts without that.`);
   words.add('warn', /\bhealing\b/i.test(text) && !ctx.hardDay, '"Healing" is for hard-day posts only.');
 
   const flow = new Notes();

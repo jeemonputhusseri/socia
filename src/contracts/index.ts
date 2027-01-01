@@ -27,7 +27,7 @@ export const CreateRequest = z.object({
   scene: z.string().max(200).optional(),
   /** What recent posts showed, so the visual doesn't repeat them. */
   recentLooks: z.array(z.string().max(200)).max(20).optional(),
-  /** Written for the reader to send to this person ("your mom"). */
+  /** Written for the reader to send to this person ("your best friend"). */
   sendTo: z.string().max(80).optional(),
   /** What the first line is: a positive life thought (any day) or a wish for the reader's day. */
   lineType: z.enum(['thought', 'wish']).optional(),

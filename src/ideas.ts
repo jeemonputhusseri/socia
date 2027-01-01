@@ -1,3 +1,4 @@
+import { familyIn } from './family';
 import { editItem } from './itemStore';
 
 /**
@@ -39,7 +40,10 @@ export function mergeIdeas(a: Idea[] = [], b: Idea[] = [], at = Date.now()): Ide
     .sort((x, y) => y.createdAt.localeCompare(x.createdAt));
 }
 
-export const liveIdeas = (ideas: Idea[] = []) => ideas.filter((i) => !i.deletedAt);
+/** The ready-made ideas about family stay saved but are not shown or used (family.ts). Ideas you added yourself always are. */
+const hidden = (i: Idea) => /^(viral|mine)-/.test(i.id) && familyIn(`${i.text} ${i.note ?? ''}`).length > 0;
+
+export const liveIdeas = (ideas: Idea[] = []) => ideas.filter((i) => !i.deletedAt && !hidden(i));
 export const unusedIdeas = (ideas: Idea[] = []) => liveIdeas(ideas).filter((i) => !i.usedAt);
 
 export async function addIdea(i: Omit<Idea, 'id' | 'createdAt' | 'updatedAt'>): Promise<Idea> {

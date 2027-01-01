@@ -5,7 +5,12 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2026-12-31 20:54 UTC. 39 open, 20 done, 0 discarded.
+Copied 2027-01-01 00:58 UTC. 40 open, 20 done, 0 discarded.
+
+## Going on now
+
+1. **Posts never mention mum, dad, sister or brother** (Claude builds, build, now) `no-family-words`
+   - You asked for this on 1 January. Socia stops writing about family members in posts: in quotes, captions, closing lines and carousel slides. If one slips in, it writes the post again, up to two times. Ready-made ideas about family are hidden, not deleted. Words you type yourself stay as you typed them.
 
 ## What comes next, in this order
 
@@ -40,9 +45,9 @@ Copied 2026-12-31 20:54 UTC. 39 open, 20 done, 0 discarded.
 - **Post images and carousels from Socia** (Claude builds, build, soon) `post-images`
    - Live since 27 December. Open a Ready photo or carousel on Plan and scroll to Make the photo (or Make the slides). Socia puts the words on your photos and posts them now or at 7:00, only when you tap. Instagram already lets your token ask about posting, so you may not need a new one; if you do, the screen says so and shows the steps. The first real post still has to prove it, so make it with Post now while you are watching. Reels stay with Instagram's own scheduler, because Socia cannot use its music.
    - Waiting for: you to post one real photo with it, then tick it
-- **Renew the token that reads other pages** (the owner does, page, soon) `discovery-token`
-   - The one made on 20 December runs out around 18 February. Without it, Engage cannot read other pages' posts. The steps are in Socia's To do list.
-   - Waiting for: 10 February, the day to renew it
+- **Make a new token that reads other pages (the old one has run out)** (the owner does, page, now) `discovery-token`
+   - The one in Netlify ran out on 20 December, the day it was made: it was the short one, not the extended one. So Socia cannot read the posts of the pages you comment on. Make a new one, extend it, copy the new long one, paste it in Netlify as IG_DISCOVERY_TOKEN and deploy again. It then lasts about 60 days.
+   - Waiting for: a new deploy, then a check of the token in Netlify: at 03:16 on 1 January the live site still used the old one
 - **Connect Socia to Life Orbit** (Claude builds, build, later) `life-orbit-link`
    - Life Orbit shows a short summary from Socia, and can send it post ideas. Only once Life Orbit is ready for it.
    - Waiting for: Life Orbit to be ready
@@ -114,7 +119,8 @@ Copied 2026-12-31 20:54 UTC. 39 open, 20 done, 0 discarded.
    - You asked for this on 1 January. A new draft from Claude picks its colour, darkness and shadow from its clips. A part you give another clip sets its darkness again. Any draft has a button for it, under Look.
    - Waiting for: you to try it on your phone and tick it
 - **Reset the Good morning, 2027 draft and make it as good as it can be** (Claude builds, simple, now) `good-morning-reset`
-   - You asked for this on 1 January. Sharper clips where they exist, and the right colour, darkness and shadow for each part.
+   - You asked for this on 1 January. Three clips are sharper, the first part has no shadow, and the busy clips have a light one. The words, timing and music stay. On your phone it replaces the draft you have; if you had changed that one, it is kept as "(before)".
+   - Waiting for: you to make the reel on your phone and tick it
 
 ## Done
 

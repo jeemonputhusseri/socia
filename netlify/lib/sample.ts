@@ -60,7 +60,7 @@ export const sampleCarousel: CarouselPackage = {
   ],
   slides: [
     { n: 1, imageType: 'Sunrise through a window, empty sill', text: 'Six good morning wishes to send to someone you love this week.', prompt: 'Portrait 4:5 photo. Soft sunrise light through a window, an empty wooden sill, warm and calm. The upper half is plain light for text. No people, no hands, no text.' },
-    { n: 2, imageType: 'A cup of tea with steam', text: 'For Mum: may your tea stay warm and your morning stay slow.', prompt: 'Portrait 4:5 photo. A cup of tea with soft steam on a wooden table, warm morning light, calm. Upper third plain for text. No people, no hands, no text.' },
+    { n: 2, imageType: 'A cup of tea with steam', text: 'For someone who always listens: may your tea stay warm and your morning stay slow.', prompt: 'Portrait 4:5 photo. A cup of tea with soft steam on a wooden table, warm morning light, calm. Upper third plain for text. No people, no hands, no text.' },
     { n: 3, imageType: 'Two cups side by side', text: 'For a friend: good morning. I am glad you are in my life.', prompt: 'Portrait 4:5 photo. Two coffee cups side by side on a sunny table, calm. Upper third plain for text. No people, no hands, no text.' },
     { n: 4, imageType: 'Rain on a window', text: 'For someone having a hard week: today only asks for one small step.', prompt: 'Portrait 4:5 photo. Gentle rain on a window, soft grey light, a small plant on the sill. Upper third plain for text. No people, no hands, no text.' },
     { n: 5, imageType: 'Soft flowers in a jar', text: 'For yourself: you are allowed to start this day gently.', prompt: 'Portrait 4:5 photo. Soft pink flowers in a glass jar, morning light, calm. Upper third plain for text. No people, no hands, no text.' },

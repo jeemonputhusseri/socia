@@ -9,7 +9,7 @@ import { daysBetween, weekdayOf } from './dates';
 const dayIndex = (date: string) => Math.abs(daysBetween('2026-01-01', date));
 
 /** One in three Send posts is written for a particular person: those are the ones people forward. */
-const SEND_TO = ['your mom', 'your best friend', 'your sister', 'a friend who lives far away', 'someone having a hard week', 'the person you share your morning coffee with'];
+const SEND_TO = ['a friend you miss', 'your best friend', 'someone who always listens', 'a friend who lives far away', 'someone having a hard week', 'the person you share your morning coffee with'];
 
 /** Light and colour rotate; softness, slow camera and the empty upper half stay (the house look). */
 export const LIGHT_MOODS = [
@@ -44,7 +44,7 @@ export const LINE_TYPES: Record<LineType, string> = { thought: 'Life thought', w
  */
 export const DETAILS = [
   'keys in your hand at the door',
-  'a voice note from your mother',
+  'a voice note from an old friend',
   'the first bus of the day',
   'shoes lined up by the door',
   'a windowsill plant that finally flowered',
@@ -52,16 +52,16 @@ export const DETAILS = [
   'a half-read book by the bed',
   'clothes drying on the balcony',
   'a message you have not replied to yet',
-  "a child's drawing on the fridge",
+  'a postcard on the fridge',
   'rain on the window',
   'the walk to the corner shop',
   'an old photo that came up on your phone',
-  'your father\'s reading glasses on the table',
+  'reading glasses left on an open book',
   'a to-do list with one thing ticked',
   "a friend's name lighting up your screen",
   'the pressure cooker whistle',
   'a streetlight switching off at dawn',
-  "your grandmother's recipe",
+  'a recipe written by hand',
   'a sticky note on the mirror',
   'birds on the electric wire',
   'a lunchbox packed for someone',
@@ -137,5 +137,5 @@ export function swapQuoteLine(caption: string, hookLines: string[], line: string
   return lines.join('\n');
 }
 
-/** The closing line for a post written for someone: "For your mom 🤍" (a dedication, never "send this"). */
+/** The closing line for a post written for someone: "For your best friend 🤍" (a dedication, never "send this"). */
 export const sendToAsk = (who: string) => `For ${who} 🤍`;
