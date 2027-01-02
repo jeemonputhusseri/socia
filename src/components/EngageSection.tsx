@@ -7,6 +7,7 @@ import { daysBetween, todayIST } from '../dates';
 import { draftEngageComment, type OtherPost } from '../comments';
 import { shrinkImage } from '../ideas';
 import { useKept } from '../kept';
+import { replyIsForeign, replyKey, useEnglish, useSettled } from '../english';
 import { learn } from '../learned';
 import { InEnglish } from './InEnglish';
 
@@ -91,6 +92,15 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
   const setCaptions = (next: Record<string, string>) => setTyped({ day: today, captions: next });
   const [saved, setSaved] = useState<Today>(() => savedToday(today));
   const { drafts, posts, notes, asked } = saved;
+  const settled = useSettled(drafts);
+  // Comments you changed: what they say now.
+  const english = useEnglish(
+    pages.flatMap((p) =>
+      (settled[p] ?? []).flatMap((o, i) =>
+        o !== asked[p]?.options[i] && replyIsForeign(o, !!asked[p]?.captionEnglish || !!asked[p]?.english) ? [{ key: replyKey(p, o), text: o, post: asked[p]?.captionEnglish }] : [],
+      ),
+    ),
+  );
   const [shots, setShots] = useState<Record<string, string>>({});
   const [reads, setReads] = useState(() => stored(READS_KEY) === '1');
   const keep = (fn: (t: Today) => Today) =>
@@ -262,7 +272,7 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
                           {copied === `${page}-${i}` ? 'Copied' : 'Copy'}
                         </button>
                       </div>
-                      <InEnglish text={asked[page]?.english?.[asked[page].options[i]]} label={option === asked[page]?.options[i] ? 'In English' : 'Before your change, in English'} />
+                      <InEnglish text={asked[page]?.english?.[option] ?? english[replyKey(page, option)]} />
                     </div>
                   ))}
                   {ready > 0 && <p className="m-0 text-[13px] text-muted">Change the words here before you copy. Socia learns from it.</p>}

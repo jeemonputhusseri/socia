@@ -35,7 +35,7 @@ export const Engage = z.object({
   voice: z.string().max(12000),
   learned: Learned,
 });
-const English = z.object({ action: z.literal('english'), items: z.array(z.object({ id: z.string().max(60), text: z.string().min(1).max(2200) })).min(1).max(30) });
+const English = z.object({ action: z.literal('english'), items: z.array(z.object({ id: z.string().max(60), text: z.string().min(1).max(2200), post: z.string().max(300).optional() })).min(1).max(30) });
 const Reply = z.object({ action: z.literal('reply'), commentId: z.string().regex(/^\d+$/), message: z.string().trim().min(1).max(2200) });
 
 export default async (req: Request): Promise<Response> => {

@@ -14,7 +14,7 @@ import { Thumb } from '../components/Thumb';
 import { toast } from '../toast';
 import { Swipe } from '../components/Swipe';
 import { useKept } from '../kept';
-import { useEnglish } from '../english';
+import { maybeForeign, replyIsForeign, replyKey, useEnglish, useSettled } from '../english';
 import { learn } from '../learned';
 import { InEnglish } from '../components/InEnglish';
 import { draftReplies, firstOnes, loadComments, sendReply, skipComment, useComments, type PostComments, type Suggested, type WaitingComment } from '../comments';
@@ -99,7 +99,21 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   const at = useComments().at;
   const updated = at ? Math.round((Date.now() - at) / 60_000) : null;
 
-  const english = useEnglish((data?.posts ?? []).flatMap((p) => p.waiting).map((c) => ({ key: c.lastId ?? c.id, text: c.text })));
+  const settled = useSettled(drafts);
+  /** What Socia said its own suggestion means, while that is still what is in the box. */
+  const given = (c: WaitingComment) => (drafts[c.id] === suggested[c.id]?.reply ? suggested[c.id]?.english : undefined);
+  const english = useEnglish(
+    (data?.posts ?? []).flatMap((p) =>
+      p.waiting.flatMap((c) => {
+        const reply = settled[c.id]?.trim();
+        const post = titleOf(p) ?? undefined;
+        return [
+          { key: c.lastId ?? c.id, text: c.text, post },
+          ...(reply && !given(c) && replyIsForeign(reply, maybeForeign(c.text) || !!suggested[c.id]?.english) ? [{ key: replyKey(c.id, reply), text: reply, post }] : []),
+        ];
+      }),
+    ),
+  );
   const fresh = only(data?.posts ?? [], (c) => !c.followUp);
   const followUps = only(data?.posts ?? [], (c) => !!c.followUp);
   const total = fresh.reduce((n, p) => n + p.waiting.length, 0);
@@ -197,7 +211,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
             onChange={(e) => setDrafts((d) => ({ ...d, [c.id]: e.target.value }))}
             className="w-full rounded-xl border border-line bg-ground p-2.5 text-base leading-normal"
           />
-          <InEnglish text={suggested[c.id]?.english} label={drafts[c.id] === suggested[c.id]?.reply ? 'In English' : 'Before your change, in English'} />
+          <InEnglish text={given(c) ?? english[replyKey(c.id, drafts[c.id] ?? '')]} />
         </>
       )}
       {itemError[c.id] && <p className="m-0 text-[13px] went-wrong">{itemError[c.id]}</p>}

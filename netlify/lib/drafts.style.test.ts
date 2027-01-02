@@ -78,7 +78,9 @@ describe('English for other languages', () => {
   });
   it('translates comments, leaving out English ones and ids it was not asked about', async () => {
     answers.push({ comments: [{ id: '1', english: 'Happy New Year!' }, { id: '2', english: '' }, { id: '9', english: 'Someone else' }, { id: '3', english: 'Good day' }] });
-    const out = await toEnglish([{ id: '1', text: 'La mulți ani!' }, { id: '2', text: 'Hi' }, { id: '3', text: 'Good day!' }]);
+    const out = await toEnglish([{ id: '1', text: 'La mulți ani!', post: 'Good morning, 2027' }, { id: '2', text: 'Hi' }, { id: '3', text: 'Good day!' }]);
     expect(out).toEqual([{ id: '1', english: 'Happy New Year!' }]);
+    expect(asked[0].user).toContain('Good morning, 2027');
+    expect(asked[0].system).toContain('Never two choices');
   });
 });

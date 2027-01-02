@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maybeForeign } from './english';
+import { maybeForeign, replyIsForeign, replyKey } from './english';
 import { changeOf, latestLearned, MOST_LEARNED } from './learned';
 
 describe('learning from a changed comment', () => {
@@ -16,6 +16,24 @@ describe('learning from a changed comment', () => {
     const out = latestLearned(items);
     expect(out).toHaveLength(MOST_LEARNED);
     expect(out[0]).toEqual({ to: '', was: 'a', now: 'n11' });
+  });
+});
+
+describe('which replies need English', () => {
+  it('shows it for a reply in their language, also an old or a changed one', () => {
+    expect(replyIsForeign('La mulți ani și ție. Fie ca acest an să-ți aducă pace și dimineți liniștite 🌸', true)).toBe(true);
+    expect(replyIsForeign('Que la paz llegue a ti', true)).toBe(true);
+    expect(replyIsForeign('Que así sea ❤️', false)).toBe(true);
+  });
+  it('does not ask for English replies', () => {
+    expect(replyIsForeign('Keep your heart open. Good things will come in time 🌸', false)).toBe(false);
+    expect(replyIsForeign('Peace begins at home — don’t rush ❤️☀️🙌🏻', false)).toBe(false);
+    expect(replyIsForeign('Happy New Year to you too ❤️', true)).toBe(false);
+  });
+  it('asks again once the words change, and not for a space', () => {
+    expect(replyKey('1', 'Así sea ')).toBe(replyKey('1', 'Así sea'));
+    expect(replyKey('1', 'Así sea')).not.toBe(replyKey('1', 'Así será'));
+    expect(replyKey('18164567065511962', 'x'.repeat(500)).length).toBeLessThan(60);
   });
 });
 
