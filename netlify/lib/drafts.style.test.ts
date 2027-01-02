@@ -42,6 +42,24 @@ describe('the owner’s way of writing', () => {
   });
 });
 
+describe('no family words in comments', () => {
+  it('is in both prompts, and a reply with one is written again', async () => {
+    answers.push({ drafts: [{ id: '1', reply: 'Good health to you and your family ❤️' }] }, { drafts: [{ id: '1', reply: 'Good health to you and yours ❤️' }] });
+    expect(await draftReplies('v', [{ id: '1', text: 'Wishing you and yours a good year', username: '' }])).toEqual([{ id: '1', reply: 'Good health to you and yours ❤️' }]);
+    expect(asked[0].system).toContain('Never write a family word');
+    expect(asked[1].user).toContain('has a family word');
+  });
+  it('is found in other languages through the English', () => {
+    expect([...needsRedo([{ id: '1', reply: 'Paz para tu familia', english: 'Peace to your family' }]).keys()]).toEqual(['1']);
+  });
+  it('leaves such a comment for a bigger page out, if another is there', async () => {
+    answers.push({ comments: ['Call your mother today 🤍', 'Peace starts with us 🌍'] }, { comments: ['Call your mother today 🤍'] });
+    expect((await draftEngage('v', 'p', 'x')).options).toEqual(['Peace starts with us 🌍']);
+    expect(asked[0].system).toContain('Never write a family word');
+    expect((await draftEngage('v', 'p', 'x')).options).toHaveLength(1);
+  });
+});
+
 describe('English for other languages', () => {
   it('comes with a reply only when it says something new', () => {
     const items = [{ id: '1', text: 'a', username: '' }, { id: '2', text: 'b', username: '' }];

@@ -5,16 +5,13 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2027-01-02 02:15 UTC. 46 open, 20 done, 0 discarded.
+Copied 2027-01-02 02:21 UTC. 46 open, 20 done, 0 discarded.
 
 ## Going on now
 
 1. **Suggest comments the way you write them** (Claude builds, build, now) `comment-style`
-   - Suggestions now follow how you write: say it straight, agree first, end on one hope. Socia also remembers each change you make before you send or copy, and learns from it. Not live yet.
-   - Waiting for: Your yes to put it live, then your try
-2. **English under comments in other languages** (Claude builds, build, now) `comment-translate`
-   - In Comments, anything not in English shows what it means in English under it: readers' comments, suggested replies, and bigger pages. Not live yet.
-   - Waiting for: Your yes to put it live, then your try
+   - Live: suggestions follow how you write (say it straight, agree first, end on one hope), and Socia learns from each change you make before you send or copy. Ready, not live yet: no family words in comments either.
+   - Waiting for: Your yes to put the no-family fix live, and your try
 
 ## What comes next, in this order
 
@@ -114,6 +111,9 @@ Copied 2027-01-02 02:15 UTC. 46 open, 20 done, 0 discarded.
 - **Start a new reel draft yourself** (Claude builds, build, now) `new-reel-draft`
    - You asked for this on 1 January. A New reel draft button on Plan opens the full editor with one empty part: your words, letters, animations, clips and day, and a box for the caption.
    - Waiting for: you to try it on your phone; it is live
+- **English under comments in other languages** (Claude builds, build, now) `comment-translate`
+   - Live: in Comments, anything not in English shows what it means in English under it: readers' comments, suggested replies, and bigger pages.
+   - Waiting for: Your try on the phone
 
 ## New from Claude, not placed by the owner yet
 

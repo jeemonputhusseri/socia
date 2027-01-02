@@ -11,6 +11,10 @@ export function familyIn(text: string): string[] {
   return [...new Set((text.match(FAMILY) ?? []).map((w) => w.toLowerCase()))];
 }
 
+/** The same rule for replies and for comments on other pages. */
+export const NO_FAMILY_IN_COMMENTS =
+  '- Never write a family word (no mum, mom, dad, parents, sister, brother, son, daughter, husband, wife, "your family"), in any language, also when they or their post use one. Wish it to "you and yours", or say "someone you love".';
+
 /** The rule the post writer and the reviewer carry. */
 export const NO_FAMILY =
   '- Never mention family members or family anywhere in the post (no mum, mom, dad, parents, sister, brother, son, daughter, grandparents, husband, wife, "your family"). Speak to "you", or say "a friend", "someone you love". If the theme, the idea or a past post names one, keep its feeling and leave the family word out. Only the creator\'s own quote, word for word, may hold one.';

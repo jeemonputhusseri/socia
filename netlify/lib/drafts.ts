@@ -1,4 +1,5 @@
 import { aiJson } from './ai';
+import { familyIn, NO_FAMILY_IN_COMMENTS } from '../../src/family';
 import { SIMPLE_ENGLISH } from '../../src/simple';
 
 export interface DraftItem {
@@ -66,6 +67,7 @@ export const MY_WAY = [
   '- When they say something real (about life, people, faith, peace, the world), agree first in plain words, like "Yes," or "That is a wise way to live." Then say clearly what I believe, and end on one hope. This one may take three short sentences, up to 30 words.',
   '  Mine, under a post about peace: "Yes, the world doesn\'t need more powerful weapons. It needs more compassionate hearts. Imagine a planet where humanity comes before borders, and peace is our greatest victory. ❤️🌍"',
   '- When they only send a greeting or a feeling, keep it short: 5 to 12 words.',
+  NO_FAMILY_IN_COMMENTS,
   '- Warm emoji are welcome: ❤️ 🙌 🤗 as well as the quiet ones. 🎊 only for a festival, 🌍 only for peace or the world. Two together are fine when the feeling is strong.',
 ];
 
@@ -167,6 +169,9 @@ function systemPrompt(voice: string, recent: string[], learned: Learned[]): stri
   ].join('\n');
 }
 
+/** A family word in the comment, or in what it says in English. */
+const namesFamily = (text: string, english?: string) => familyIn(`${text} ${english ?? ''}`).length > 0;
+
 /** Pure: lower-case words of a reply, without emoji or punctuation. */
 function words(s: string): string[] {
   return s
@@ -178,11 +183,11 @@ function words(s: string): string[] {
 
 /**
  * Pure: which drafts to redo, and why. A draft is redone when it uses a businessy phrase, talks
- * about the emoji or sticker they sent, opens
+ * about the emoji or sticker they sent, names family, opens
  * with the same two words as another draft or a recent reply, or ends with the same three words.
  * Short replies (under three words) only count when they are word for word the same.
  */
-export function needsRedo(drafts: { id: string; reply: string }[], recent: string[] = []): Map<string, string> {
+export function needsRedo(drafts: Drafted[], recent: string[] = []): Map<string, string> {
   const out = new Map<string, string>();
   const seenStart = new Set<string>();
   const seenEnd = new Set<string>();
@@ -202,6 +207,7 @@ export function needsRedo(drafts: { id: string; reply: string }[], recent: strin
     const low = ` ${w.join(' ')} `;
     const phrase = BUSINESSY.find((p) => low.includes(` ${p} `));
     if (phrase) out.set(d.id, `sounds like a brand ("${phrase}")`);
+    else if (namesFamily(d.reply, d.english)) out.set(d.id, 'has a family word; say "you and yours" or "someone you love"');
     else if (describesSymbols(d.reply)) out.set(d.id, 'talks about the emoji or sticker instead of answering the feeling');
     else if (w.length && seenWhole.has(w.join(' '))) out.set(d.id, 'same as another reply');
     else if (w.length >= 3 && seenStart.has(w.slice(0, 2).join(' '))) out.set(d.id, `opens like another reply ("${w.slice(0, 2).join(' ')}")`);
@@ -341,7 +347,9 @@ export async function draftEngage(voice: string, page: string, caption?: string,
   const text = await aiJson(system, user, { temperature: 1, budgetMs, image: pic ? { mime: pic[1], data: pic[2] } : undefined });
   const out = parseEngage(text);
   if (!out.options.length) throw new Error('The AI comments came back empty. Try again.');
-  return out;
+  // Of three, one with a family word is left out, unless nothing else came back: you read it before you post.
+  const clean = out.options.filter((o) => !namesFamily(o, out.english?.[o]));
+  return clean.length ? { ...out, options: clean } : out;
 }
 
 /** Comments for another page's post, and what they and the post say in English when they are in another language. */
