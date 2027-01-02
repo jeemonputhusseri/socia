@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { serverDb } from '../lib/db';
 import { authError, json } from '../lib/http';
 import { loadComments, loadSkips, postReply } from '../lib/comments';
-import { draftReplies } from '../lib/drafts';
+import { draftReplies, toEnglish } from '../lib/drafts';
 import { engageFor } from '../lib/engagePosts';
 import { isPermissionError } from '../lib/instagram';
 import { fail } from '../lib/problems';
@@ -12,15 +12,19 @@ import { fail } from '../lib/problems';
  * /api/comments (signed in):
  *   GET                  comments on the last 14 days of posts that are still waiting for a reply
  *   POST {action:"draft", items, voice}   the AI drafts a reply for each, in the page voice
+ *   POST {action:"english", items}   what comments in other languages say in English
  *   POST {action:"reply", commentId, message}   posts one reply as the account (only on your tap)
  */
 
+/** Comments you changed before sending: the next drafts follow them. */
+const Learned = z.array(z.object({ to: z.string().max(300), was: z.string().max(600), now: z.string().max(600) })).max(10).optional();
 export const Draft = z.object({
   action: z.literal('draft'),
   voice: z.string().max(12000),
   items: z.array(z.object({ id: z.string(), text: z.string().max(2200), username: z.string().max(60), post: z.string().max(300).optional() })).min(1).max(30),
   /** Your latest replies, so drafts don't repeat them. */
   recent: z.array(z.string().max(300)).max(30).optional(),
+  learned: Learned,
 });
 export const Engage = z.object({
   action: z.literal('engage'),
@@ -29,7 +33,9 @@ export const Engage = z.object({
   /** A screenshot of their post. Without it (or a caption), Socia reads their latest post itself when the token allows. */
   image: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(4_000_000).optional(),
   voice: z.string().max(12000),
+  learned: Learned,
 });
+const English = z.object({ action: z.literal('english'), items: z.array(z.object({ id: z.string().max(60), text: z.string().min(1).max(2200) })).min(1).max(30) });
 const Reply = z.object({ action: z.literal('reply'), commentId: z.string().regex(/^\d+$/), message: z.string().trim().min(1).max(2200) });
 
 export default async (req: Request): Promise<Response> => {
@@ -57,6 +63,18 @@ export default async (req: Request): Promise<Response> => {
     }
   }
 
+  const english = English.safeParse(body);
+  if (english.success) {
+    if (process.env.MOCK_AI === '1') return json({ comments: english.data.items.map((i) => ({ id: i.id, english: `(in English) ${i.text}` })) });
+    const missing = aiMissing();
+    if (missing) return json({ error: missing }, 500);
+    try {
+      return json({ comments: await toEnglish(english.data.items) });
+    } catch (e) {
+      return fail('Comments: English', (e as Error).message);
+    }
+  }
+
   const engage = Engage.safeParse(body);
   if (engage.success) {
     const missing = aiMissing();
@@ -77,7 +95,7 @@ export default async (req: Request): Promise<Response> => {
   if (missing) return json({ error: missing }, 500);
 
   try {
-    return json({ drafts: await draftReplies(draft.data.voice, draft.data.items, draft.data.recent ?? []) });
+    return json({ drafts: await draftReplies(draft.data.voice, draft.data.items, draft.data.recent ?? [], 22000, draft.data.learned) });
   } catch (e) {
     const message = (e as Error).message;
     await logDraftError(db, message, draft.data.items.length).catch(() => {});

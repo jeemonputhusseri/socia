@@ -61,9 +61,9 @@ describe('famous quotes pack', () => {
 
 describe('comments for other pages', () => {
   it('returns up to three different options, questions dropped', () => {
-    expect(parseEngage('{"comments":["This stayed with me 🌸","Saving this one. Who else needed it?","This stayed with me 🌸","Needed this"]}')).toEqual(['This stayed with me 🌸', 'Saving this one.', 'Needed this']);
-    expect(parseEngage('{"comment":"Lovely words 🤍"}')).toEqual(['Lovely words 🤍']);
-    expect(parseEngage('not json')).toEqual([]);
+    expect(parseEngage('{"comments":["This stayed with me 🌸","Saving this one. Who else needed it?","This stayed with me 🌸","Needed this"]}').options).toEqual(['This stayed with me 🌸', 'Saving this one.', 'Needed this']);
+    expect(parseEngage('{"comment":"Lovely words 🤍"}').options).toEqual(['Lovely words 🤍']);
+    expect(parseEngage('not json').options).toEqual([]);
   });
 });
 

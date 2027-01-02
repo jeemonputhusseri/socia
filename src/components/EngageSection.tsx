@@ -7,6 +7,8 @@ import { daysBetween, todayIST } from '../dates';
 import { draftEngageComment, type OtherPost } from '../comments';
 import { shrinkImage } from '../ideas';
 import { useKept } from '../kept';
+import { learn } from '../learned';
+import { InEnglish } from './InEnglish';
 
 const DONE_KEY = 'socia.engageDone';
 const DRAFTS_KEY = 'socia.engageDrafts';
@@ -18,17 +20,19 @@ interface Today {
   drafts: Record<string, string[]>;
   posts: Record<string, OtherPost>;
   notes: Record<string, string>;
+  /** The suggestions before you changed any words, and what they say in English. */
+  asked: Record<string, { options: string[]; english?: Record<string, string>; captionEnglish?: string }>;
 }
 
 /** Today's drafted options and the posts they're for, kept on this device for the day. */
 function savedToday(today: string): Today {
   try {
     const v = JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? 'null') as ({ day: string } & Partial<Today>) | null;
-    if (v?.day === today) return { drafts: v.drafts ?? {}, posts: v.posts ?? {}, notes: v.notes ?? {} };
+    if (v?.day === today) return { drafts: v.drafts ?? {}, posts: v.posts ?? {}, notes: v.notes ?? {}, asked: v.asked ?? {} };
   } catch {
     /* start fresh */
   }
-  return { drafts: {}, posts: {}, notes: {} };
+  return { drafts: {}, posts: {}, notes: {}, asked: {} };
 }
 
 const stored = (key: string): string | null => {
@@ -86,7 +90,7 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
   const captions = (typed.day === today && typed.captions) || {};
   const setCaptions = (next: Record<string, string>) => setTyped({ day: today, captions: next });
   const [saved, setSaved] = useState<Today>(() => savedToday(today));
-  const { drafts, posts, notes } = saved;
+  const { drafts, posts, notes, asked } = saved;
   const [shots, setShots] = useState<Record<string, string>>({});
   const [reads, setReads] = useState(() => stored(READS_KEY) === '1');
   const keep = (fn: (t: Today) => Today) =>
@@ -121,6 +125,7 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
           drafts: { ...t.drafts, [page]: r.options },
           posts: r.post ? { ...otherPosts, [page]: r.post } : otherPosts,
           notes: r.note ? { ...otherNotes, [page]: r.note } : otherNotes,
+          asked: { ...t.asked, [page]: { options: r.options, english: r.english, captionEnglish: r.captionEnglish } },
         };
       });
       if (r.post && !reads) {
@@ -168,7 +173,12 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
     }
   }
 
-  async function copy(key: string, text: string) {
+  const change = (page: string, i: number, text: string) =>
+    keep((t) => ({ ...t, drafts: { ...t.drafts, [page]: t.drafts[page].map((o, n) => (n === i ? text : o)) } }));
+
+  async function copy(page: string, i: number, text: string) {
+    const key = `${page}-${i}`;
+    void learn(`${page}-${today}-${i}`, posts[page]?.caption || captions[page] || '', asked[page]?.options[i], text);
     try {
       await navigator.clipboard.writeText(text.trim());
     } catch {
@@ -234,17 +244,28 @@ export function EngageSection({ settings, quiet = false }: { settings: Settings;
                     <div className="text-[13px] text-ink-soft">
                       <span className="text-muted">Their latest post, {postAge(posts[page].timestamp)}</span>
                       {posts[page].caption && <p className="m-0 mt-0.5 line-clamp-2">{posts[page].caption}</p>}
+                      <InEnglish text={asked[page]?.captionEnglish} />
                     </div>
                   )}
                   {(drafts[page] ?? []).map((option, i) => (
-                    <div key={i} className="flex items-start gap-2 rounded-xl border border-accent-line bg-accent-ground py-1 pl-3">
-                      <span className="flex-1 min-w-0 py-2 text-[15px] leading-snug break-words">{option}</span>
-                      <button type="button" className="shrink-0 min-h-11 px-3 inline-flex items-center gap-1.5 text-sm font-semibold quiet-link cursor-pointer" onClick={() => void copy(`${page}-${i}`, option)}>
-                        <Copy size={14} aria-hidden="true" />
-                        {copied === `${page}-${i}` ? 'Copied' : 'Copy'}
-                      </button>
+                    <div key={i} className="flex flex-col gap-1">
+                      <div className="flex items-start gap-2 rounded-xl border border-accent-line bg-accent-ground py-1 pl-3">
+                        <textarea
+                          aria-label={`Comment ${i + 1} for @${page}`}
+                          rows={Math.min(7, Math.ceil(option.length / 26) || 1)}
+                          value={option}
+                          onChange={(e) => change(page, i, e.target.value)}
+                          className="flex-1 min-w-0 py-2 border-0 bg-transparent resize-none field-sizing-content text-base leading-snug break-words"
+                        />
+                        <button type="button" className="shrink-0 min-h-11 px-3 inline-flex items-center gap-1.5 text-sm font-semibold quiet-link cursor-pointer" disabled={!option.trim()} onClick={() => void copy(page, i, option)}>
+                          <Copy size={14} aria-hidden="true" />
+                          {copied === `${page}-${i}` ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <InEnglish text={asked[page]?.english?.[asked[page].options[i]]} label={option === asked[page]?.options[i] ? 'In English' : 'Before your change, in English'} />
                     </div>
                   ))}
+                  {ready > 0 && <p className="m-0 text-[13px] text-muted">Change the words here before you copy. Socia learns from it.</p>}
                   <a href={posts[page]?.permalink ?? `https://www.instagram.com/${page}/`} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl text-sm font-medium border border-line-strong text-ink no-underline">
                     <ExternalLink size={16} aria-hidden="true" />
                     {posts[page]?.permalink ? 'Open their post' : 'Open their page'}

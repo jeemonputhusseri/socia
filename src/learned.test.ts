@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { maybeForeign } from './english';
+import { changeOf, latestLearned, MOST_LEARNED } from './learned';
+
+describe('learning from a changed comment', () => {
+  it('remembers the suggestion next to what was sent, without names', () => {
+    expect(changeOf('@some.one Peace for all', 'May peace open softly 🌿', '@some.one  Yes, we need peace ❤️')).toEqual({ to: 'Peace for all', was: 'May peace open softly 🌿', now: 'Yes, we need peace ❤️' });
+  });
+  it('has nothing to learn when it went out as suggested, or there was no suggestion', () => {
+    expect(changeOf('Hi', 'Good morning ☀️', ' Good morning  ☀️ ')).toBeNull();
+    expect(changeOf('Hi', undefined, 'My own words')).toBeNull();
+    expect(changeOf('Hi', 'Good morning', ' ')).toBeNull();
+  });
+  it('sends the newest first, and only a few', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, at: `2027-01-${String(i + 1).padStart(2, '0')}`, to: '', was: 'a', now: `n${i}` }));
+    const out = latestLearned(items);
+    expect(out).toHaveLength(MOST_LEARNED);
+    expect(out[0]).toEqual({ to: '', was: 'a', now: 'n11' });
+  });
+});
+
+describe('which comments may need English', () => {
+  it('asks for other languages', () => {
+    for (const t of ['LA MULTI ANI!', 'Que asi sea. Con la ayuda de Dios', 'Feliz Ano Novo! 💙', 'शुभ प्रभात', 'നന്ദി', 'Bom dia a todos', 'Buon Anno 2027 a tutti voi', 'صباح الخير', 'Guten Morgen']) expect(maybeForeign(t), t).toBe(true);
+  });
+  it('leaves English, names and emoji alone', () => {
+    for (const t of ['🙌❤️', 'Amen 🙏', '@life.is.beautiful_._ 😊', 'Happy New Year❤️', 'Thank you Lord for a New Year. Amen ❤️', 'Good morning dear', 'So true', 'Same to you my friend', '@a_b thank you so much!', "It's what I needed today"]) expect(maybeForeign(t), t).toBe(false);
+  });
+});

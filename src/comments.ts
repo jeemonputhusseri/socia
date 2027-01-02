@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { apiFetch, canCallServer, inBackground, NotStarted, serverError } from './api';
 import { editItem } from './itemStore';
+import { myChanges } from './learned';
 
 /** Comments waiting for a reply: fetched from /api/comments, shared by Plan and the Comments screen. */
 
@@ -110,7 +111,13 @@ function drop(id: string) {
   set({ data: { ...state.data, posts, totals: { ...state.data.totals, waiting, followUps: all.length - waiting } } });
 }
 
-export async function draftReplies(items: { id: string; text: string; username: string; post?: string }[], voice: string, retry = true): Promise<Record<string, string>> {
+/** A suggested reply, and what it says in English when it is in another language. */
+export interface Suggested {
+  reply: string;
+  english?: string;
+}
+
+export async function draftReplies(items: { id: string; text: string; username: string; post?: string }[], voice: string, retry = true): Promise<Record<string, Suggested>> {
   try {
     return await draftOnce(items, voice);
   } catch (e) {
@@ -121,21 +128,22 @@ export async function draftReplies(items: { id: string; text: string; username: 
   }
 }
 
-async function draftOnce(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, string>> {
+async function draftOnce(items: { id: string; text: string; username: string; post?: string }[], voice: string): Promise<Record<string, Suggested>> {
   // Your latest replies go along, so the new drafts don't open or close the same way.
   const recent = (state.data?.recentReplies ?? []).map((r) => r.slice(0, 300)).slice(0, 20);
-  const payload = { action: 'draft', items, voice, recent };
-  const toMap = (drafts: { id: string; reply: string }[]) => Object.fromEntries(drafts.map((d) => [d.id, d.reply]));
+  const payload = { action: 'draft', items, voice, recent, learned: await myChanges() };
+  type Answer = ({ id: string } & Suggested)[];
+  const toMap = (drafts: Answer) => Object.fromEntries(drafts.map((d) => [d.id, { reply: d.reply, ...(d.english ? { english: d.english } : {}) }]));
   // In the background: the best model with full thinking, no 30-second rush.
   try {
-    return await inBackground('comments-background', { payload }, (v) => toMap((v as { drafts: { id: string; reply: string }[] }).drafts));
+    return await inBackground('comments-background', { payload }, (v) => toMap((v as { drafts: Answer }).drafts));
   } catch (e) {
     if (!(e instanceof NotStarted)) throw e;
   }
   const res = await apiFetch('/api/comments', { method: 'POST', body: JSON.stringify(payload) });
   const body = await res.json().catch(() => ({ error: serverError(res.status) }));
   if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
-  return Object.fromEntries((body.drafts as { id: string; reply: string }[]).map((d) => [d.id, d.reply]));
+  return toMap(body.drafts as Answer);
 }
 
 /** Posts the reply on Instagram. Only ever called from your tap on Send. */
@@ -155,18 +163,28 @@ export interface EngageDraft {
   post: OtherPost | null;
   /** Why Socia couldn't read their post, in plain words. */
   note?: string;
+  /** What a comment says in English, by its own words, when it is in another language. */
+  english?: Record<string, string>;
+  /** The same for their caption. */
+  captionEnglish?: string;
 }
 
 /** Pure: the server's answer as options, the post read and any note. */
 export function readEngage(v: unknown): EngageDraft {
-  const b = (v ?? {}) as { comment?: string; options?: string[]; post?: OtherPost | null; note?: string };
+  const b = (v ?? {}) as { comment?: string; options?: string[]; post?: OtherPost | null; note?: string; english?: Record<string, string>; captionEnglish?: string };
   const options = b.options?.length ? b.options : b.comment ? [b.comment] : [];
   const post = b.post && typeof b.post.id === 'string' ? b.post : null;
-  return { options, post, ...(typeof b.note === 'string' && b.note ? { note: b.note } : {}) };
+  return {
+    options,
+    post,
+    ...(typeof b.note === 'string' && b.note ? { note: b.note } : {}),
+    ...(b.english && typeof b.english === 'object' ? { english: b.english } : {}),
+    ...(typeof b.captionEnglish === 'string' && b.captionEnglish ? { captionEnglish: b.captionEnglish } : {}),
+  };
 }
 
 export async function draftEngageComment(page: string, caption: string, voice: string, image?: string): Promise<EngageDraft> {
-  const payload = { action: 'engage', page, caption: caption || undefined, image, voice };
+  const payload = { action: 'engage', page, caption: caption || undefined, image, voice, learned: await myChanges() };
   const pick = readEngage;
   try {
     return await inBackground('comments-background', { payload }, pick);

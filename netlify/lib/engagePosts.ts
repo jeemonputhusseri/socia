@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Ig } from './instagram';
 import { loadToken } from './pull';
-import { draftEngage } from './drafts';
+import { draftEngage, type Learned } from './drafts';
 
 /**
  * Another page's latest post, through Instagram's own Business Discovery API (no scraping).
@@ -98,6 +98,9 @@ export interface EngageResult {
   options: string[];
   /** The post the comments were written for, when Socia read it itself. */
   post: Omit<OtherPost, 'imageUrl'> | null;
+  /** What a comment says in English, by its own words, when it is in another language. */
+  english?: Record<string, string>;
+  captionEnglish?: string;
   note?: string;
 }
 
@@ -107,7 +110,7 @@ export interface EngageResult {
  */
 export async function engageFor(
   db: SupabaseClient<any, 'socia'>,
-  d: { page: string; caption?: string; image?: string; voice: string },
+  d: { page: string; caption?: string; image?: string; voice: string; learned?: Learned[] },
   budgetMs: number,
 ): Promise<EngageResult> {
   let { caption, image } = d;
@@ -120,7 +123,7 @@ export async function engageFor(
       image = await pictureOf(latest.post.imageUrl);
     }
   }
-  const options = await draftEngage(d.voice, d.page, caption, budgetMs, image);
+  const { options, ...means } = await draftEngage(d.voice, d.page, caption, budgetMs, image, d.learned);
   const post = latest.post ? (({ imageUrl: _, ...rest }) => ({ ...rest, caption: rest.caption.slice(0, 300) }))(latest.post) : null;
-  return { comment: options[0], options, post, ...(latest.note ? { note: latest.note } : {}) };
+  return { comment: options[0], options, post, ...means, ...(latest.note ? { note: latest.note } : {}) };
 }

@@ -14,7 +14,10 @@ import { Thumb } from '../components/Thumb';
 import { toast } from '../toast';
 import { Swipe } from '../components/Swipe';
 import { useKept } from '../kept';
-import { draftReplies, firstOnes, loadComments, sendReply, skipComment, useComments, type PostComments, type WaitingComment } from '../comments';
+import { useEnglish } from '../english';
+import { learn } from '../learned';
+import { InEnglish } from '../components/InEnglish';
+import { draftReplies, firstOnes, loadComments, sendReply, skipComment, useComments, type PostComments, type Suggested, type WaitingComment } from '../comments';
 
 const ago = (iso: string) => {
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
@@ -68,7 +71,13 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   const [drafts, setAll] = useKept<Record<string, string>>('replies', {});
   const setDrafts = (next: (d: Record<string, string>) => Record<string, string>) =>
     setAll((d) => Object.fromEntries(Object.entries(next(d)).filter(([, t]) => t.trim()).slice(-60)));
-  const letGo = (id: string) => setDrafts(({ [id]: _, ...rest }) => rest);
+  // What Socia suggested, next to what you made of it: a change teaches the next suggestions.
+  const [suggested, setSuggested] = useKept<Record<string, Suggested>>('suggested', {});
+  const letGo = (id: string) => {
+    setDrafts(({ [id]: _, ...rest }) => rest);
+    setSuggested(({ [id]: _, ...rest }) => rest);
+  };
+  const learnFrom = (c: WaitingComment) => learn(c.lastId ?? c.id, c.text, suggested[c.id]?.reply, drafts[c.id] ?? '');
   const [drafting, setDrafting] = useState<string | null>(null); // 'all' or a comment id
   const [draftError, setDraftError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -90,6 +99,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
   const at = useComments().at;
   const updated = at ? Math.round((Date.now() - at) / 60_000) : null;
 
+  const english = useEnglish((data?.posts ?? []).flatMap((p) => p.waiting).map((c) => ({ key: c.lastId ?? c.id, text: c.text })));
   const fresh = only(data?.posts ?? [], (c) => !c.followUp);
   const followUps = only(data?.posts ?? [], (c) => !!c.followUp);
   const total = fresh.reduce((n, p) => n + p.waiting.length, 0);
@@ -103,7 +113,8 @@ export function CommentsTab({ settings }: { settings: Settings }) {
       const items = posts.flatMap((p) => p.waiting.filter((c) => !drafts[c.id]).map((c) => ({ id: c.id, text: isMediaOnly(c) ? MEDIA_ONLY : c.text, username: c.username, post: titleOf(p) ?? undefined })));
       if (items.length) {
         const out = await draftReplies(items.slice(0, 30), settings.voice);
-        setDrafts((d) => ({ ...d, ...out }));
+        setDrafts((d) => ({ ...d, ...Object.fromEntries(Object.entries(out).map(([id, s]) => [id, s.reply])) }));
+        setSuggested((d) => Object.fromEntries(Object.entries({ ...d, ...out }).slice(-60)));
       }
     } catch (e) {
       if (key === 'all') setDraftError((e as Error).message);
@@ -120,6 +131,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
     setItemError((x) => ({ ...x, [c.id]: '' }));
     try {
       await sendReply(c.id, message);
+      await learnFrom(c);
       letGo(c.id);
       setSent((n) => n + 1);
       toast('Reply posted on Instagram');
@@ -164,7 +176,10 @@ export function CommentsTab({ settings }: { settings: Settings }) {
       {isMediaOnly(c) ? (
         <div className="text-[15px] leading-snug text-muted italic">GIF or sticker · you can answer with one of your own in Instagram</div>
       ) : (
-        <div className="text-[15px] leading-snug break-words">{c.text}</div>
+        <div className="flex flex-col gap-1">
+          <div className="text-[15px] leading-snug break-words">{c.text}</div>
+          <InEnglish text={english[c.lastId ?? c.id]} />
+        </div>
       )}
       {(has(c) || writing === c.id) && (
         <>
@@ -182,6 +197,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
             onChange={(e) => setDrafts((d) => ({ ...d, [c.id]: e.target.value }))}
             className="w-full rounded-xl border border-line bg-ground p-2.5 text-base leading-normal"
           />
+          <InEnglish text={suggested[c.id]?.english} label={drafts[c.id] === suggested[c.id]?.reply ? 'In English' : 'Before your change, in English'} />
         </>
       )}
       {itemError[c.id] && <p className="m-0 text-[13px] went-wrong">{itemError[c.id]}</p>}
@@ -206,7 +222,7 @@ export function CommentsTab({ settings }: { settings: Settings }) {
           Skip
         </Button>
       </div>
-      {(has(c) || writing === c.id || isMediaOnly(c)) && <ReplyInInstagram text={drafts[c.id] ?? ''} href={commentLink(p.permalink, c.id)} />}
+      {(has(c) || writing === c.id || isMediaOnly(c)) && <ReplyInInstagram text={drafts[c.id] ?? ''} href={commentLink(p.permalink, c.id)} onCopy={() => void learnFrom(c)} />}
     </div>
     </Swipe>
   );
@@ -295,11 +311,12 @@ export function CommentsTab({ settings }: { settings: Settings }) {
  * Reply in Instagram yourself: copy the draft, then open the comment there (paste, or send a GIF).
  * Once you reply there, the next refresh drops the comment from this list.
  */
-function ReplyInInstagram({ text, href }: { text: string; href: string | null }) {
+function ReplyInInstagram({ text, href, onCopy }: { text: string; href: string | null; onCopy: () => void }) {
   const [copied, setCopied] = useState(false);
   const has = !!text.trim();
   async function copy() {
     await copyText(text.trim());
+    onCopy();
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
@@ -314,7 +331,7 @@ function ReplyInInstagram({ text, href }: { text: string; href: string | null })
         </button>
       )}
       {href && (
-        <a href={href} target="_blank" rel="noreferrer" className={link} onClick={() => { if (has) void copyText(text.trim()); }}>
+        <a href={href} target="_blank" rel="noreferrer" className={link} onClick={() => { if (has) void copyText(text.trim()).then(onCopy); }}>
           <ExternalLink size={14} aria-hidden="true" />
           {has ? 'Copy it and open Instagram' : 'Answer in Instagram'}
         </a>

@@ -70,19 +70,19 @@ describe('engageFor', () => {
       }
       return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
     });
-    const spy = vi.spyOn(drafts, 'draftEngage').mockResolvedValue(['One 🌸', 'Two', 'Three']);
+    const spy = vi.spyOn(drafts, 'draftEngage').mockResolvedValue({ options: ['One 🌸', 'Two', 'Três'], english: { 'Três': 'Three' }, captionEnglish: 'Be kind' });
     const r = await engageFor({} as never, { page: 'quotes.daily', voice: 'v' }, 20000);
     expect(seen.some((u) => u.includes('178?') && u.includes('business_discovery.username(quotes.daily)'))).toBe(true);
     expect(spy.mock.calls[0][2]).toBe('Be gentle with yourself today');
     expect(spy.mock.calls[0][4]).toBe('data:image/jpeg;base64,AQID');
-    expect(r).toMatchObject({ comment: 'One 🌸', post: { id: '5', permalink: 'https://www.instagram.com/p/5/' } });
+    expect(r).toMatchObject({ comment: 'One 🌸', english: { 'Três': 'Three' }, captionEnglish: 'Be kind', post: { id: '5', permalink: 'https://www.instagram.com/p/5/' } });
     expect(r.post).not.toHaveProperty('imageUrl');
   });
 
   it('uses your caption as is, without reading anything', async () => {
     const f = vi.fn();
     vi.stubGlobal('fetch', f);
-    const spy = vi.spyOn(drafts, 'draftEngage').mockResolvedValue(['A']);
+    const spy = vi.spyOn(drafts, 'draftEngage').mockResolvedValue({ options: ['A'] });
     const r = await engageFor({} as never, { page: 'x', caption: 'Their words', voice: 'v' }, 20000);
     expect(f).not.toHaveBeenCalled();
     expect(spy.mock.calls[0][2]).toBe('Their words');
