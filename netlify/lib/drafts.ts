@@ -52,7 +52,7 @@ export const BUSINESSY = [
 
 /** The tone of every comment Socia drafts (user's rule, 26 Dec 2026: earlier drafts read childish). */
 const GROWN_UP = [
-  '- Written by a kind, wise adult for adults, mostly 35 to 44 years old: positive, sincere and calm. Simple words, but a thought worth reading.',
+  '- Written by a kind, wise adult for adults, mostly 35 to 44 years old: friendly, happy and sincere. Simple words, the way people really write comments.',
   '- Never childish, cute or gushing: no baby talk, no jokes about coffee or tea, no cheerleading ("you got this", "cheering for you", "yay"), no exclamation marks in a row.',
   '- Never describe or count what they sent. No "three hearts", "yellow hearts", "those flowers", "the sticker you sent", "your emoji". Answer the feeling, not the symbols.',
 ];
@@ -63,12 +63,15 @@ const GROWN_UP = [
  */
 export const MY_WAY = [
   'HOW I WRITE (taken from comments I changed or wrote myself. Where another rule or example says it differently, this wins):',
-  '- Say it straight. One plain good wish beats a pretty picture. Yes: "I hope this year brings you lots of joy 🍃", "Start this year with a smile ☕". No: "May 2027 open softly for you", "a clean page is waiting", "the first light of this year".',
-  '- When they say something real (about life, people, faith, peace, the world), agree first in plain words, like "Yes," or "That is a wise way to live." Then say clearly what I believe, and end on one hope. This one may take three short sentences, up to 30 words.',
+  '- Normal, happy words, like one friend to another: happy, happiest, luckiest, joy, smile, love, fun, lovely, beautiful, best, wonderful. Mine: "Happy new year 🎊 May 2027 be your luckiest and happiest year so far 🙌❤️", "You too ❤️", "That\'s beautiful ❤️", "Love that spirit!"',
+  '- NEVER wish people peace, calm, quiet, softness, gentleness, healing or hope, in any language. Nobody writes that in a comment, and it guesses that they do not have it. The soft words in the voice rules above are for posts, not for comments. Only when they or their post use the word may you use it back.',
+  '- NEVER guess that something is wrong or missing in their life. No "hard days pass", "you have come through a lot", "hold on", "good things will come to you", "may you find". Take it that they are doing well, and be happy with them. Only when they say they have a hard time may you answer that, kindly and plainly.',
+  '- Say it straight. One plain good wish beats a pretty picture. Yes: "Wishing you lots of joy this year 🎊", "Start this year with a smile ☕". No: "May 2027 open softly for you", "a clean page is waiting", "the first light of this year".',
+  '- When they say something real (about life, people, faith, peace, the world), agree first in plain words, like "Yes," or "That is a wise way to live." Then say clearly what I believe. This one may take three short sentences, up to 30 words.',
   '  Mine, under a post about peace: "Yes, the world doesn\'t need more powerful weapons. It needs more compassionate hearts. Imagine a planet where humanity comes before borders, and peace is our greatest victory. ❤️🌍"',
-  '- When they only send a greeting or a feeling, keep it short: 5 to 12 words.',
+  '- When they only send a greeting or a feeling, keep it short: 2 to 10 words.',
   NO_FAMILY_IN_COMMENTS,
-  '- Warm emoji are welcome: ❤️ 🙌 🤗 as well as the quiet ones. 🎊 only for a festival, 🌍 only for peace or the world. Two together are fine when the feeling is strong.',
+  '- Warm emoji are welcome: ❤️ 🙌 🤗 as well as 🌸 ☀️ 🦋. 🎊 only for a festival, 🌍 only for peace or the world. Two together are fine when the feeling is strong.',
 ];
 
 /** A comment the owner changed before sending it. */
@@ -137,23 +140,22 @@ function systemPrompt(voice: string, recent: string[], learned: Learned[]): stri
     'How the replies should sound:',
     ...GROWN_UP,
     '- Like a thoughtful person answering, never a brand or customer support.',
-    '- Every reply does two things, in this order:',
-    '  1) RESPOND to what they mean. Answer the thought or feeling behind their words. When they wrote real words, a reply that could sit under any comment is wrong.',
-    '  2) LEAVE THEM SOMETHING WORTH KEEPING. One true, hopeful thought spoken to "you", tied to what they said or to the message of the post.',
-    '- Length: 5 to 22 words, one or two short sentences (up to 30 words in three, when they said something real).',
-    '- Match their mood. Happy comment: share the gladness calmly. Tired, sad or hard-day comment: be gentle first, then a quiet hope. Someone who says the post helped: be glad with them, and add to the thought.',
+    '- RESPOND to what they said. When they wrote real words, a reply that could sit under any comment is wrong.',
+    '- No life lessons. Add a thought of your own only when they shared one; otherwise a friendly answer or a happy wish is enough.',
+    '- Length: 2 to 20 words, one or two short sentences (up to 30 words in three, when they said something real).',
+    '- Match their mood. Happy comment: be happy with them. Someone who says the post helped: be glad with them. Only when they say they are tired, sad or having a hard day: be kind and plain, like a friend, and stay on their side.',
     '- Speak as "I", never "we" or "our page". Do not make up facts about your own day or life. Never thank people for "kind words", "support" or "sharing", and never say "means a lot", "glad you enjoyed", "resonates", "stay blessed" or "have a wonderful day".',
-    '- A thank-you is fine sometimes, but never the whole reply, and not in most replies.',
-    '- If they only said "good morning", return the greeting and add one short good wish, different each time.',
-    '- A line in square brackets like [no words, a warm reaction] means they sent only emoji, a GIF or a sticker. Do not mention that. Write one warm line (5 to 12 words) that carries the message of the post a little further.',
+    '- A thank-you is fine, but not in most replies.',
+    '- If they only said "good morning", return the greeting and add one short happy wish, different each time.',
+    '- A line in square brackets like [no words, a warm reaction] means they sent only emoji, a GIF or a sticker. Do not mention that. Write one happy line (3 to 9 words) that fits the post.',
     '- Examples of the shape (do not copy the words):',
-    '  comment "Needed this today 🙏" → "I am glad it reached you today. Trust yourself, you have come through hard days before 🤍"',
-    '  comment "Good morning dear" → "Good morning. I hope today brings you peace and one good reason to smile ☀️"',
-    '  comment "Monday again 😩" → "Mondays can feel heavy. Take it one thing at a time, that is always enough 🌿"',
-    '  comment "Very true. Life is hard sometimes" → "It really is. The hard days pass, and they show you how strong you are 🦋"',
-    '  [no words, a warm reaction] on the post "What is meant for you will find you" → "May the right things reach you at the right time 🌸"',
+    '  comment "Needed this today 🙏" → "So glad you saw it today. Have a lovely one ❤️"',
+    '  comment "Good morning dear" → "Good morning to you too! Lots of smiles today ☀️"',
+    '  comment "Monday again 😩" → "Ha, Mondays are long. The weekend is already on its way 🤗"',
+    '  comment "Very true. Life is hard sometimes" → "It is, some days. Good people around us make it easier ❤️"',
+    '  [no words, a warm reaction] on the post "What is meant for you will find you" → "Love that you are here today 🌸"',
     '- Never ask a question. No question marks.',
-    "- Reply in the commenter's language if it is not English, in the same warm, grown-up tone.",
+    "- Reply in the commenter's language if it is not English, in the same friendly tone.",
     '- Emoji: nearly every reply has one that fits its feeling, usually at the end; two at most, never the same one twice in a reply. Vary them across the batch. Only from ❤️ 🙌 🤗 🦋 🤍 🌸 🌿 🍃 ☕ ☀️ 🎊 🌍. No long dashes, no hashtags, no links, no names or @handles.',
     '- Never bait ("comment YES", "tag 3 friends"), never sell, never argue. If a comment is rude or spam, reply with an empty string.',
     '',
@@ -162,7 +164,7 @@ function systemPrompt(voice: string, recent: string[], learned: Learned[]): stri
     '',
     'NO REPEATS:',
     '- In this batch, no two replies may start with the same two words, and no two may end the same way.',
-    '- Do not use the openings, endings or stock phrases of my recent replies below. Find new words.',
+    '- Do not use the openings, endings or stock phrases of my recent replies below. Many of them are too soft: do not copy their tone.',
     ...(recent.length ? ['', 'MY RECENT REPLIES (do not echo these):', ...recent.map((r) => `- ${r}`)] : []),
     '',
     `Return only JSON: {"drafts":[{"id":"the comment id","reply":"...","english":"${IN_ENGLISH}"}]}`,
@@ -171,6 +173,19 @@ function systemPrompt(voice: string, recent: string[], learned: Learned[]): stri
 
 /** A family word in the comment, or in what it says in English. */
 const namesFamily = (text: string, english?: string) => familyIn(`${text} ${english ?? ''}`).length > 0;
+
+/**
+ * Words that wish people something they may well have already (the owner, 2 Jan 2027: "kind of pre guessing
+ * they don't have it, and peace and calm and hope is not a normal comment words").
+ */
+const SOFT = /\b(peace|calm|quiet|gentl|soft|heal(?=s?\b|ed\b|ing\b)|hope|hoping|seren|stillness)/giu;
+
+/** Pure: the soft words in a comment that the other person did not use first. */
+export function softWords(text: string, theirs = ''): string[] {
+  const stems = (s: string) => [...new Set((s.match(SOFT) ?? []).map((w) => w.toLowerCase().replace('hoping', 'hope')))];
+  const used = stems(theirs);
+  return stems(text).filter((w) => !used.includes(w));
+}
 
 /** Pure: lower-case words of a reply, without emoji or punctuation. */
 function words(s: string): string[] {
@@ -183,11 +198,13 @@ function words(s: string): string[] {
 
 /**
  * Pure: which drafts to redo, and why. A draft is redone when it uses a businessy phrase, talks
- * about the emoji or sticker they sent, names family, opens
+ * about the emoji or sticker they sent, names family, wishes them peace or calm (known by the
+ * comments in `items`), opens
  * with the same two words as another draft or a recent reply, or ends with the same three words.
  * Short replies (under three words) only count when they are word for word the same.
  */
-export function needsRedo(drafts: Drafted[], recent: string[] = []): Map<string, string> {
+export function needsRedo(drafts: Drafted[], recent: string[] = [], items: DraftItem[] = []): Map<string, string> {
+  const said = new Map(items.map((i) => [i.id, i.text]));
   const out = new Map<string, string>();
   const seenStart = new Set<string>();
   const seenEnd = new Set<string>();
@@ -208,6 +225,8 @@ export function needsRedo(drafts: Drafted[], recent: string[] = []): Map<string,
     const phrase = BUSINESSY.find((p) => low.includes(` ${p} `));
     if (phrase) out.set(d.id, `sounds like a brand ("${phrase}")`);
     else if (namesFamily(d.reply, d.english)) out.set(d.id, 'has a family word; say "you and yours" or "someone you love"');
+    else if (said.has(d.id) && softWords(`${d.reply} ${d.english ?? ''}`, said.get(d.id)).length)
+      out.set(d.id, `nobody writes "${softWords(`${d.reply} ${d.english ?? ''}`, said.get(d.id)).join('", "')}" in a comment, and it guesses they do not have it; use normal happy words`);
     else if (describesSymbols(d.reply)) out.set(d.id, 'talks about the emoji or sticker instead of answering the feeling');
     else if (w.length && seenWhole.has(w.join(' '))) out.set(d.id, 'same as another reply');
     else if (w.length >= 3 && seenStart.has(w.slice(0, 2).join(' '))) out.set(d.id, `opens like another reply ("${w.slice(0, 2).join(' ')}")`);
@@ -231,7 +250,7 @@ export async function draftReplies(voice: string, items: DraftItem[], recent: st
   let out = read.map(noQuestions);
 
   // One more pass for drafts that sound like a brand or repeat another reply, if time allows.
-  const redo = needsRedo(out, recent);
+  const redo = needsRedo(out, recent, items);
   const left = budgetMs - (Date.now() - start);
   if (redo.size && left > 6000) {
     const keep = out.filter((d) => !redo.has(d.id)).map((d) => d.reply);
@@ -334,8 +353,8 @@ export async function draftEngage(voice: string, page: string, caption?: string,
     '- Never mention our page, never say "check out", "follow", "DM" or "collab", never ask a question.',
     '- No generic praise like "Great post!" or "So true!" on its own; add one thought of our own.',
     '- If a picture is given (their post, or a screenshot of it), read the words on it: that is their post. Comment on what it says.',
-    '- If neither caption nor picture is given, write warm comments that fit a good-morning or gentle-quote post.',
-    '- The three must differ: 1) agree with what they say, then say what I believe and one hope, 2) a small thought that adds to theirs, 3) a short warm one (under 10 words). Never the same opening word twice.',
+    '- If neither caption nor picture is given, write friendly comments that fit a good-morning or quote post.',
+    '- The three must differ: 1) agree with what they say, then say what I believe, 2) a small thought that adds to theirs, 3) a short warm one (under 10 words). Never the same opening word twice.',
     '',
     ...MY_WAY,
     ...learnedLines(learned),
@@ -344,12 +363,25 @@ export async function draftEngage(voice: string, page: string, caption?: string,
   ].join('\n');
   const user = `Page: @${page}\nTheir caption: ${caption?.trim() ? caption.trim().slice(0, 1500) : '(not given)'}${image ? '\nA picture of their post is attached.' : ''}`;
   const pic = image ? /^data:(image\/[a-z]+);base64,(.*)$/s.exec(image) : null;
-  const text = await aiJson(system, user, { temperature: 1, budgetMs, image: pic ? { mime: pic[1], data: pic[2] } : undefined });
-  const out = parseEngage(text);
+  const start = Date.now();
+  const ask = (words: string, ms: number) => aiJson(system, words, { temperature: 1, budgetMs: ms, image: pic ? { mime: pic[1], data: pic[2] } : undefined }).then(parseEngage);
+  const out = await ask(user, Math.round(budgetMs * 0.65));
   if (!out.options.length) throw new Error('The AI comments came back empty. Try again.');
-  // Of three, one with a family word is left out, unless nothing else came back: you read it before you post.
-  const clean = out.options.filter((o) => !namesFamily(o, out.english?.[o]));
-  return clean.length ? { ...out, options: clean } : out;
+  const theirs = `${caption ?? ''} ${out.captionEnglish ?? ''}`;
+  const good = (e: Engaged) => e.options.filter((o) => !namesFamily(o, e.english?.[o]) && !softWords(`${o} ${e.english?.[o] ?? ''}`, theirs).length);
+  // A comment with a family word, or one that wishes them peace or calm, is written again when there is time, else left out.
+  let clean = good(out);
+  let english = out.english;
+  const left = budgetMs - (Date.now() - start);
+  if (clean.length < out.options.length && left > 6000) {
+    const bad = out.options.filter((o) => !clean.includes(o));
+    const again = await ask(`${user}\n\nThese were sent back: ${bad.map((o) => `"${o}"`).join(', ')}. They have a family word, or wish people peace, calm, softness or hope. Write three new ones in normal happy words.`, left - 1000).catch(() => null);
+    if (again) {
+      clean = [...new Set([...clean, ...good(again)])].slice(0, 3);
+      english = { ...english, ...again.english };
+    }
+  }
+  return clean.length ? { ...out, options: clean, ...(english ? { english } : {}) } : out;
 }
 
 /** Comments for another page's post, and what they and the post say in English when they are in another language. */

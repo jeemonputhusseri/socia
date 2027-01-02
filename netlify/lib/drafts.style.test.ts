@@ -10,7 +10,7 @@ vi.mock('./ai', () => ({
   },
 }));
 
-import { draftEngage, draftReplies, learnedLines, needsRedo, parseEngage, readDrafts, toEnglish } from './drafts';
+import { draftEngage, draftReplies, learnedLines, needsRedo, parseEngage, readDrafts, softWords, toEnglish } from './drafts';
 import { Draft, Engage } from '../functions/comments';
 
 beforeEach(() => {
@@ -21,7 +21,7 @@ const change = { to: '@peace.page No more war', was: 'May the world open softly 
 
 describe('the owner’s way of writing', () => {
   it('is in both prompts, with their latest changes and nobody’s name', async () => {
-    answers.push({ drafts: [{ id: '1', reply: 'I hope your day is kind ❤️' }] }, { comments: [{ text: 'Yes, peace begins with us 🌍' }] });
+    answers.push({ drafts: [{ id: '1', reply: 'Happy to have you here ❤️' }] }, { comments: [{ text: 'Yes, peace begins with us 🌍' }] });
     await draftReplies('voice', [{ id: '1', text: 'Peace to all', username: 'x' }], [], 22000, [change]);
     await draftEngage('voice', 'page', 'Peace', 22000, undefined, [change]);
     expect(asked).toHaveLength(2);
@@ -53,10 +53,34 @@ describe('no family words in comments', () => {
     expect([...needsRedo([{ id: '1', reply: 'Paz para tu familia', english: 'Peace to your family' }]).keys()]).toEqual(['1']);
   });
   it('leaves such a comment for a bigger page out, if another is there', async () => {
-    answers.push({ comments: ['Call your mother today 🤍', 'Peace starts with us 🌍'] }, { comments: ['Call your mother today 🤍'] });
-    expect((await draftEngage('v', 'p', 'x')).options).toEqual(['Peace starts with us 🌍']);
+    answers.push({ comments: ['Call your mother today 🤍', 'Love starts with us 🌍'] }, { comments: [] });
+    expect((await draftEngage('v', 'p', 'x')).options).toEqual(['Love starts with us 🌍']);
+    expect(asked[1].user).toContain('Call your mother today');
+    answers.push({ comments: ['Call your mother today 🤍'] }, { comments: [] });
     expect(asked[0].system).toContain('Never write a family word');
     expect((await draftEngage('v', 'p', 'x')).options).toHaveLength(1);
+  });
+});
+
+describe('no peace, calm or hope they did not ask for', () => {
+  it('finds the words, also through the English, and leaves normal ones alone', () => {
+    expect(softWords('May this year bring you peace and quiet mornings')).toEqual(['peace', 'quiet']);
+    expect(softWords('Here is to calm mornings, softly and gently')).toEqual(['calm', 'soft', 'gentl']);
+    expect(softWords('May 2027 be your luckiest and happiest year so far. Good health and lots of joy 🙌❤️')).toEqual([]);
+  });
+  it('lets a word back when they used it first', () => {
+    expect(softWords('Yes, peace is our greatest victory', 'Peace for the world')).toEqual([]);
+    expect(softWords('Yes, peace and calm', 'Peace for the world')).toEqual(['calm']);
+  });
+  it('sends such a reply back, with the reason', async () => {
+    answers.push({ drafts: [{ id: '1', reply: 'La mulți ani și ție', english: 'May you have peace and quiet mornings' }] }, { drafts: [{ id: '1', reply: 'La mulți ani! 🎊', english: 'Happy New Year!' }] });
+    expect(await draftReplies('v', [{ id: '1', text: 'LA MULTI ANI!', username: '' }])).toEqual([{ id: '1', reply: 'La mulți ani! 🎊', english: 'Happy New Year!' }]);
+    expect(asked[1].user).toContain('nobody writes "peace", "quiet"');
+    expect(asked[0].system).toContain('NEVER wish people peace');
+  });
+  it('writes new comments for a bigger page in place of the soft ones', async () => {
+    answers.push({ comments: ['May calm find you 🌿', 'Love this one ❤️'] }, { comments: [{ text: 'Me encanta ❤️', english: 'I love it' }, 'Stay soft 🤍'] });
+    expect(await draftEngage('v', 'p', 'A smile is free')).toMatchObject({ options: ['Love this one ❤️', 'Me encanta ❤️'], english: { 'Me encanta ❤️': 'I love it' } });
   });
 });
 

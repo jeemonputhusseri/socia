@@ -5,13 +5,13 @@ left, in what order, and what the owner has told Claude about each task. This pa
 cannot open the board, and to put the board back if it is lost (`docs/board_items.json` holds every row). **Never edit it by
 hand:** change the board, then run `scratchpad/board_snapshot.py`.
 
-Copied 2027-01-02 02:36 UTC. 46 open, 20 done, 0 discarded.
+Copied 2027-01-02 02:49 UTC. 46 open, 20 done, 0 discarded.
 
 ## Going on now
 
-1. **English under comments in other languages** (Claude builds, build, now) `comment-translate`
-   - Live: in Comments, anything not in English shows its English under it. Ready, not live yet: every reply in another language shows it too, also one written earlier, changed, or typed by you.
-   - Waiting for: Your yes to put the reply fix live, and your try
+1. **Suggest comments the way you write them** (Claude builds, build, now) `comment-style`
+   - Live: suggestions follow how you write, with no family words, and Socia learns from your changes. Ready, not live yet: normal happy words, no wishing people peace, calm or hope, and no guessing that they struggle.
+   - Waiting for: Your yes to put the happier words live, and your try
 
 ## What comes next, in this order
 
@@ -111,8 +111,8 @@ Copied 2027-01-02 02:36 UTC. 46 open, 20 done, 0 discarded.
 - **Start a new reel draft yourself** (Claude builds, build, now) `new-reel-draft`
    - You asked for this on 1 January. A New reel draft button on Plan opens the full editor with one empty part: your words, letters, animations, clips and day, and a box for the caption.
    - Waiting for: you to try it on your phone; it is live
-- **Suggest comments the way you write them** (Claude builds, build, now) `comment-style`
-   - Live: suggestions follow how you write (say it straight, agree first, end on one hope), with no family words. Socia learns from each change you make before you send or copy.
+- **English under comments in other languages** (Claude builds, build, now) `comment-translate`
+   - Live: in Comments, anything not in English shows its English under it: readers' comments, every reply (suggested, older, changed or typed by you), and bigger pages.
    - Waiting for: Your try on the phone
 
 ## New from Claude, not placed by the owner yet

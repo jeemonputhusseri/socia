@@ -24,7 +24,7 @@ export default (req: Request): Promise<void> =>
       if (process.env.MOCK_AI === '1') return { comment: 'This one stayed with me all morning 🌸', options: ['This one stayed with me all morning 🌸', 'Saving this for the days I forget it 🤍', 'Needed these words before the day began ☀️'], post: { id: '1', caption: 'Que la paz llegue a cada casa', mediaType: 'IMAGE', timestamp: new Date().toISOString() }, captionEnglish: 'May peace reach every home' };
       const db = serverDb();
       if (!db) throw new Error('Supabase is not configured on the server.');
-      return engageFor(db, engage.data, 60000);
+      return engageFor(db, engage.data, 110000);
     }
     throw new Error('Bad request.');
   });
